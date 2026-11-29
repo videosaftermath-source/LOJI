@@ -226,9 +226,10 @@ class LojiChat(commands.Cog):
             I = Answer["reply_to"]
             Chosen = Live[I] if I is not None and 0 <= I < len(Live) else None
             Outgoing = [(M, Chosen if Chosen and Chosen["author"] != "LOJI" and Chosen.get("id") else None) for M in Answer["messages"][:1]]
-        Outgoing = [(M, T) for M, T in Outgoing if not (T and T.get("author_id") in Trolls)]  # no normal answer for them
-        for Line in Trolls.values():
-            await self.Troll(guild, channel, s, Line, "insultos o acoso a LOJI (según la IA)")
+        Comebacks = {T["author_id"]: M for M, T in Outgoing if T and T.get("author_id") in Trolls}  # her answer to them = the comeback
+        Outgoing = [(M, T) for M, T in Outgoing if not (T and T.get("author_id") in Trolls)]
+        for Uid, Line in Trolls.items():
+            await self.Troll(guild, channel, s, Line, "insultos o trolleo a LOJI (según la IA)", Comebacks.get(Uid))
         if Outgoing and Rest:  # more people tagged her than she answers
             Phrase = RestPhrase(s, self.used_phrases.setdefault(guild.id, []), random)
             if Phrase:
@@ -249,19 +250,23 @@ class LojiChat(commands.Cog):
 
     # ---------------- anti-troll ----------------
 
-    async def Troll(self, guild: discord.Guild, channel, s: dict, line: dict, why: str):
-        """Spam or insults aimed at her: a warning the first time; if they keep going, reported to staff and ignored."""
-        from core.lojichat_phrases import REPORTED_PHRASES, WARN_PHRASES
+    async def Troll(self, guild: discord.Guild, channel, s: dict, line: dict, why: str, comeback: str | None = None):
+        """Spam or insults aimed at her: a comeback the first times (the AI's, or one of the spam phrases);
+        then "te ignoro" and she ignores them for a while (reported to staff only if troll_report is on)."""
+        from core.lojichat_phrases import SPAM_PHRASES
 
         What = Strike(self.trolls.setdefault((guild.id, line["author_id"]), {}), Now(), s)
         if What == "ignore":
             return
-        Phrase = PickFresh(WARN_PHRASES if What == "warn" else REPORTED_PHRASES, self.used_phrases.setdefault(f"{guild.id}:{What}", []), random)
-        if await self.Send(channel, Phrase, line):
+        if What == "warn":
+            Phrase = comeback or PickFresh(SPAM_PHRASES, self.used_phrases.setdefault(f"{guild.id}:spam", []), random)
+        else:
+            Phrase = (s.get("troll_text") or "").strip()
+        if Phrase and await self.Send(channel, Phrase, line):
             Said = {"author": "LOJI", "author_id": self.client.user.id, "content": Phrase}
             self.live.setdefault(guild.id, deque(maxlen=LIVE)).append(Said)
             await self.Remember(guild.id, Said)
-        if What == "report":
+        if What == "ignore_now" and s.get("troll_report"):
             try:
                 await self.TrollReport(guild, channel, s, line, why)
             except Exception as e:
@@ -288,8 +293,9 @@ class LojiChat(commands.Cog):
         embed.set_author(name=f"{line['author']} ({line['author_id']})", icon_url=Member.display_avatar.url if Member else None)
         embed.description = Quote("\n".join(L["content"][:200] for L in Theirs), 1500) + f"\n\n🔗 [Ir al último mensaje]({Jump}) · {channel.mention}"
         embed.add_field(name="⚠️ Motivo", value=why[:1024], inline=False)
-        embed.add_field(name="📋 Qué pasó", value=f"LOJI le avisó y siguió en menos de {s['troll_followup']} min. "
-                                                    f"Lo ignora durante {s['troll_ignore']} min.", inline=False)
+        Hours = int(s["troll_followup"]) / 60
+        embed.add_field(name="📋 Qué pasó", value=f"Lo hizo {s['troll_strikes']} veces en menos de {Hours:g} h. "
+                                                    f"LOJI lo ignora durante {s['troll_ignore']} min.", inline=False)
         embed.set_footer(text=f"Reportado por LOJI · revisa el contexto · ID {Report['_id']}", icon_url=guild.me.display_avatar.url if guild.me else None)
         await Db()[REPORTS].insert_one(Report)
         Sent = await Staff.send(embed=embed, view=CardView(Report["_id"]), allowed_mentions=discord.AllowedMentions.none())

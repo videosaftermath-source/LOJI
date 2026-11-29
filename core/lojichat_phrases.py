@@ -119,7 +119,7 @@ REST_PHRASES = [
 ]
 
 
-# Anti-troll: first time (warning) and when they keep going (reported to staff).
+# Old anti-troll phrases (warning / reported); not used now, kept in case they come back.
 WARN_PHRASES = [
     'oye, para ya o te reporto 😒',
     'ey, eso no está bien. una más y le aviso al staff',
@@ -184,4 +184,24 @@ REPORTED_PHRASES = [
     'te avisé bonito y no quisiste. reportado',
     'listo, ahora el staff se encarga',
     'ya, avisé. sigamos con lo bonito, chat',
+]
+
+
+# Anti-troll: what she says to someone spamming her, the first times (then "te ignoro").
+SPAM_PHRASES = [
+    "uy alguien quiere atención jsjs",
+    "te escuché a la primera eh",
+    "spamear no te hace más interesante, pero sigue",
+    "mm sí sí, qué interesante",
+    "ok y?",
+    "dímelo más veces a ver si así te hago caso jsjs",
+    "estoy aquí, no sorda",
+    "wow qué insistencia, casi me conmueve",
+    "eso no funciona conmigo, pero es tierno q lo intentes",
+    "procesando tu spam... no, no me importa",
+    "mi paciencia es infinita, tu pulgar no creo",
+    "te ves muy ocupado escribiendo lo mismo",
+    "anotado en la lista de cosas q ignoro",
+    "qué miedo jsjs",
+    "sigue sigue, me estoy quedando dormida",
 ]

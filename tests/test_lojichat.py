@@ -339,24 +339,24 @@ def test_spam_and_strikes():
     def At(s):
         return T0 + timedelta(seconds=s)
     H = deque()
-    assert [SpamCheck(H, At(I * 4), f"loji {I}", S) for I in range(3)] == [None] * 3  # 3 in 30 s: fine
-    assert "4 mensajes" in SpamCheck(H, At(20), "loji?", S)
+    assert [SpamCheck(H, At(I * 4), f"loji {I}", S) for I in range(5)] == [None] * 5  # 5 in 30 s: fine
+    assert "6 mensajes" in SpamCheck(H, At(20), "loji?", S)
     H = deque()
-    assert [SpamCheck(H, At(I * 40), "LOJI!!", S) for I in range(2)] == [None] * 2
-    assert "mismo mensaje 3" in SpamCheck(H, At(80), "loji", S)  # "LOJI!!" and "loji" are the same message
+    assert [SpamCheck(H, At(I * 20), "LOJI!!", S) for I in range(3)] == [None] * 3
+    assert "mismo mensaje 4" in SpamCheck(H, At(60), "loji", S)  # "LOJI!!" and "loji" are the same message
     R = {}
-    assert Strike(R, T0, S) == "warn"
-    assert Strike(R, T0 + timedelta(minutes=14), S) == "report"  # kept going within 15 min
-    assert Strike(R, T0 + timedelta(minutes=20), S) == "ignore"  # ignored for 30 min
-    assert Strike(R, T0 + timedelta(minutes=45), S) == "warn"  # afterwards: a fresh start
-    assert Strike(R, T0 + timedelta(minutes=61), S) == "warn"  # too long after the warning: another warning
+    assert Strike(R, T0, S) == "warn"  # 1st: a comeback
+    assert Strike(R, T0 + timedelta(minutes=10), S) == "warn"  # 2nd: another
+    assert Strike(R, T0 + timedelta(minutes=20), S) == "ignore_now"  # 3rd within 30 min of the last: "te ignoro"
+    assert Strike(R, T0 + timedelta(minutes=40), S) == "ignore"  # ignored for 30 min
+    assert Strike(R, T0 + timedelta(minutes=51), S) == "warn"  # afterwards: back to comebacks
+    assert Strike(R, T0 + timedelta(minutes=90), S) == "warn"  # more than 30 min apart: they don't add up
     assert ParseReply('{"mensajes": ["a"], "molestan": ["Pepe", ""]}')["trolls"] == ["Pepe"]
 
 
-def test_a_troll_is_warned_then_reported_without_ping(monkeypatch):
+def test_a_troll_gets_comebacks_then_ignored(monkeypatch):
     import cogs.Modules.Growth.lojichat as lc
     import cogs.Modules.Guide.autoreport as ar
-    from core.lojichat_phrases import REPORTED_PHRASES, WARN_PHRASES
     from tests.economy.fakes import DB
 
     D = DB()
@@ -388,21 +388,27 @@ def test_a_troll_is_warned_then_reported_without_ping(monkeypatch):
     Cog.trolls, Cog.used_phrases, Cog.live = {}, {}, {1: deque(maxlen=40)}
     Line = {"author": "Pepe", "author_id": 5, "content": "loji idiota", "id": 70}
     Cog.live[1].append(Line)
-    asyncio.run(Cog.Troll(Guild, Channel(), dict(S), Line, "insultos"))
-    assert Sent[-1][0] in WARN_PHRASES and Sent[-1][1] == 70 and not Staff  # first: a warning, as a reply
-    asyncio.run(Cog.Troll(Guild, Channel(), dict(S), Line, "insultos"))
-    assert Sent[-1][0] in REPORTED_PHRASES and len(Staff) == 1
-    assert Staff[0].get("content") is None and Staff[0]["allowed_mentions"].roles is False  # no ping
+    from core.lojichat_phrases import SPAM_PHRASES
+
+    asyncio.run(Cog.Troll(Guild, Channel(), dict(S), Line, "spam"))
+    assert Sent[-1][0] in SPAM_PHRASES and Sent[-1][1] == 70  # 1st: a comeback, as a reply
+    asyncio.run(Cog.Troll(Guild, Channel(), dict(S), Line, "insultos", "ok y?"))
+    assert Sent[-1] == ("ok y?", 70)  # 2nd: the AI's comeback
+    asyncio.run(Cog.Troll(Guild, Channel(), dict(S), Line, "spam"))
+    assert Sent[-1] == ("te ignoro", 70) and not Staff  # 3rd: ignored, no report (troll_report off)
+    asyncio.run(Cog.Troll(Guild, Channel(), dict(S), Line, "spam"))
+    assert len(Sent) == 3  # ignored
+    Cog.trolls = {}
+    for _ in range(3):  # with reports on, the 3rd also sends the card (no ping)
+        asyncio.run(Cog.Troll(Guild, Channel(), {**S, "troll_report": True}, Line, "spam"))
+    assert len(Staff) == 1 and Staff[0].get("content") is None and Staff[0]["allowed_mentions"].roles is False
     Report = asyncio.run(D[ar.REPORTS].find_one({}))
     assert Report["author_id"] == 5 and Report["source"] == "lojichat" and Report["card"]["id"] == 777
-    asyncio.run(Cog.Troll(Guild, Channel(), dict(S), Line, "insultos"))
-    assert len(Sent) == 2  # now ignored
 
 
 def test_the_ai_flags_an_insult(monkeypatch):
     import cogs.Modules.Growth.lojichat as lc
     import core.guide
-    from core.lojichat_phrases import WARN_PHRASES
     from tests.economy.fakes import DB
 
     D = DB()
@@ -448,5 +454,5 @@ def test_the_ai_flags_an_insult(monkeypatch):
     Cog.live = {1: deque([{"author": "Ana", "author_id": 1, "content": "loji holaa", "to_loji": True, "id": 11},
                           {"author": "Pepe", "author_id": 2, "content": "loji eres idiota", "to_loji": True, "id": 12}], maxlen=40)}
     asyncio.run(Cog.Reply(N(id=1, name="S"), Channel(), dict(S), opening=False))
-    assert Sent[0][0] in WARN_PHRASES and Sent[0][1] == 12  # Pepe gets the warning, not "jaja pepe"
+    assert Sent[0] == ("jaja pepe", 12)  # Pepe's answer is the comeback (1st time), sent through the anti-troll
     assert Sent[1:] == [("holi Ana", 11)]
