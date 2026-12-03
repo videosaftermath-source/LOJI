@@ -192,6 +192,7 @@ class Client(commands.AutoShardedBot):
             "cogs.Modules.Growth.anime",
             "cogs.Modules.Growth.lojichat",
             "cogs.Modules.roleban",
+            "cogs.Modules.afk",
             "cogs.Modules.Supporters.supporters",
             "cogs.Modules.Economy.basics",
             "cogs.Modules.Economy.admin",
