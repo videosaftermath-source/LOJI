@@ -77,6 +77,14 @@ async def MainEmbed(guild: discord.Guild) -> discord.Embed:
         + "\n-# Colores degradados que solo los boosters pueden ponerse (uno a la vez).",
         inline=False,
     )
+    Vip = C["vip"]
+    Tiers = sum(1 for T in ("icono", "estrella", "leyenda") if Vip.get(f"role_{T}"))
+    embed.add_field(
+        name="💸 Tienda VIP",
+        value=f"{Tiers}/3 tiers con rol · " + (f"publicada en <#{Vip['channel']}>" if Vip.get("message_id") else "*sin publicar*")
+        + "\n-# Ícono, Estrella y Leyenda (Ko-fi): LOJI hace cumplir los beneficios.",
+        inline=False,
+    )
     embed.add_field(
         name="💬 Chat extra (General 2)",
         value=(("🟢 Abierto ahora" if O["is_open"] else "✅ Activado") if O["enabled"] else "⏸️ Desactivado")
@@ -114,6 +122,12 @@ class MainPanel(Owned):
     @discord.ui.button(label="Chat extra", emoji="💬", style=discord.ButtonStyle.blurple)
     async def Overflow(self, interaction: discord.Interaction, _):
         await OverflowPanel.Open(interaction, self.author)
+
+    @discord.ui.button(label="Tienda VIP", emoji="💸", style=discord.ButtonStyle.blurple)
+    async def Vip(self, interaction: discord.Interaction, _):
+        from cogs.Modules.Community.vip_panel import VipPanel
+
+        await VipPanel.Open(interaction, self.author)
 
     @classmethod
     async def Open(cls, interaction: discord.Interaction, author, note: str | None = None):

@@ -39,6 +39,13 @@ def IsBooster(member) -> bool:
     return getattr(member, "premium_since", None) is not None or bool(Role and Role in getattr(member, "roles", []))
 
 
+def CanUsePerks(member) -> bool:
+    """Boosters, and the VIP tiers that include the booster perks (Estrella, Leyenda)."""
+    from core.vip import BoosterPerks
+
+    return IsBooster(member) or BoosterPerks(member)
+
+
 def BoosterMention(guild: discord.Guild) -> str:
     Role = guild.premium_subscriber_role
     return Role.mention if Role else "quien boostea"
@@ -170,9 +177,9 @@ class IconButton(ui.DynamicItem[ui.Button], template=r"bicon:(?P<role>\d{15,21})
 
     async def callback(self, interaction: discord.Interaction):
         Member, Guild = interaction.user, interaction.guild
-        if not IsBooster(Member):
+        if not CanUsePerks(Member):
             return await interaction.response.send_message(
-                f"💎 Los iconos son solo para {BoosterMention(Guild)}. ¡Boostea el servidor para elegir uno!",
+                f"💎 Los iconos son solo para {BoosterMention(Guild)} (y los tiers Estrella y Leyenda). ¡Boostea el servidor para elegir uno!",
                 ephemeral=True, allowed_mentions=discord.AllowedMentions.none(),
             )
         Icons = await IconRoles(Guild.id)
@@ -237,7 +244,7 @@ class BoosterIcons(commands.Cog):
         if not Gone.deleted_count:
             return
         Member = guild.get_member(user_id)
-        Removed = await self.StripIcons(Member) if Member else []
+        Removed = await self.StripIcons(Member) if Member and not CanUsePerks(Member) else []  # a VIP tier keeps them
         if Member:
             try:
                 await Member.send(LOST_DM.replace("{server}", guild.name))
@@ -304,12 +311,12 @@ class BoosterIcons(commands.Cog):
             for Id in New:
                 await self.Remember(guild.id, Id)
                 await self.Missed(guild.get_member(Id))
-        # Anyone wearing an icon or a gradient without boosting (given by hand, or missed events) loses it.
+        # Anyone wearing an icon or a gradient without boosting or a VIP tier with booster perks loses it.
         Icons = await BoosterRoles(guild.id)
         for RoleId in Icons:
             Role = guild.get_role(RoleId)
             for Member in list(Role.members) if Role else []:
-                if not IsBooster(Member):
+                if not CanUsePerks(Member):
                     await self.StripIcons(Member)
 
     async def Missed(self, member: discord.Member | None):

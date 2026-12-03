@@ -406,3 +406,6 @@ SECTIONS["anime"] = _ANIME_SETTINGS
 from core.lojichat import SETTINGS as _CHAT_SETTINGS  # noqa: E402
 
 SECTIONS["lojichat"] = _CHAT_SETTINGS
+from core.vip import SETTINGS as _VIP_SETTINGS  # noqa: E402
+
+SECTIONS["vip"] = _VIP_SETTINGS

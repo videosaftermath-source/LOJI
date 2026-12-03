@@ -15,7 +15,7 @@ import discord
 from discord import ui
 from discord.ext import commands
 
-from cogs.Modules.Community.icons import BoosterMention, IsBooster
+from cogs.Modules.Community.icons import BoosterMention, CanUsePerks
 from cogs.Modules.Community.panel import Back, Field, Owned, Show
 from core.community import COLOR_EMOJIS, MAX_COLORS, ColorKey, Color, Fill, IconSwap, Store, ValidColor
 from core.staff.medals import CleanName
@@ -183,9 +183,9 @@ class ColorButton(ui.DynamicItem[ui.Button], template=r"bcolor:(?P<role>\d{15,21
 
     async def callback(self, interaction: discord.Interaction):
         Guild, Member = interaction.guild, interaction.user
-        if not IsBooster(Member):
+        if not CanUsePerks(Member):
             return await interaction.response.send_message(
-                f"💎 Los colores degradados son solo para {BoosterMention(Guild)}. ¡Boostea el servidor para elegir uno!",
+                f"💎 Los colores degradados son solo para {BoosterMention(Guild)} (y los tiers Estrella y Leyenda). ¡Boostea el servidor para elegir uno!",
                 ephemeral=True, allowed_mentions=discord.AllowedMentions.none(),
             )
         Palette = set((await Store().Get(Guild.id))["colors"]["roles"] or [])

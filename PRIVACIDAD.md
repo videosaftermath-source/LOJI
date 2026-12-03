@@ -1,6 +1,6 @@
 # Política de privacidad de LOJI · LOJI Privacy Policy
 
-*Última actualización / Last updated: 28/11/2026*
+*Última actualización / Last updated: 03/12/2026*
 
 [Español](#español) · [English](#english)
 
@@ -20,6 +20,7 @@ En una base de datos privada (MongoDB) que solo usa el bot:
 - **Feedback:** la puntuación y el comentario que escribes al valorar a un miembro del staff.
 - **Economía:** saldo, objetos, mascotas y fechas de los comandos que usas.
 - **Recompensas por vanity o tag:** solo **si cumples o no** y desde cuándo. **Nunca guardamos el texto de tu estado.**
+- **Tiers VIP (Ko-fi):** tu tier, tu rol personalizado y a quién se lo diste, tu canal de voz VIP, las mascotas que elegiste y cuándo recibiste las monedas del mes. Ko-fi gestiona el pago; LOJI no ve ni guarda datos de pago.
 
 ### Qué datos NO guardamos
 
@@ -67,6 +68,7 @@ In a private MongoDB database used only by the bot:
 - **Feedback:** the rating and comment you write when rating a staff member.
 - **Economy:** balance, items, pets and when you used commands.
 - **Vanity/tag rewards:** only **whether you qualify** and since when. **We never store your status text.**
+- **VIP tiers (Ko-fi):** your tier, your custom role and who you gave it to, your VIP voice channel, the pets you picked and when you got the monthly coins. Ko-fi handles payment; LOJI never sees or stores payment data.
 
 ### What we do NOT store
 

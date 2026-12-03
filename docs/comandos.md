@@ -15,6 +15,9 @@ Todo se **configura en `/config`** y todo se **explica en `/ayuda`**.
 | `/juegos` | Guía de los juegos del casino |
 | `/tutorial marcha` | Práctica gratis de La Larga Marcha |
 | `/privacidad` | Tus datos y si participas en las recompensas por vanity o tag |
+| `/vip beneficios · voz · mencion · mascota` | Tiers VIP: tus beneficios, tu canal, tu respuesta al mencionarte, tus mascotas |
+| `/vip rol crear · editar · dar · quitar · ver` · `/vip historico dar · quitar · ver` | Tu rol personalizado y el Histórico (Leyenda) |
+| `/vip regalar · asociar · transferir` | Solo con la credencial del Tenno |
 
 ## Staff
 | Comando | Para qué |

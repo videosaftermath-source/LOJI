@@ -187,6 +187,7 @@ class Client(commands.AutoShardedBot):
             "cogs.Modules.Community.community",
             "cogs.Modules.Community.icons",
             "cogs.Modules.Community.colors",
+            "cogs.Modules.Community.vip",
             "cogs.Modules.Growth.events",
             "cogs.Modules.Growth.anime",
             "cogs.Modules.Growth.lojichat",
