@@ -1,0 +1,185 @@
+import asyncio
+import random
+from collections import Counter
+from datetime import timedelta
+from types import SimpleNamespace as N
+
+import pytest
+
+from core import giveaways as G
+
+
+def test_duration_eligibility_weights():
+    assert G.ParseDuration("1d 2h 30m") == timedelta(days=1, hours=2, minutes=30)
+    assert G.ParseDuration("90m") == timedelta(minutes=90) and G.ParseDuration("3 días") == timedelta(days=3)
+    for Bad in ("mañana", "30s", "61d", "5 lunas"):
+        with pytest.raises(ValueError):
+            G.ParseDuration(Bad)
+    assert G.Eligible({1, 2}, [1, 2], [3]) == (True, "")
+    assert not G.Eligible({1}, [1, 2], [])[0] and not G.Eligible({1, 2, 3}, [1], [3])[0]
+    Bonuses = [{"role": 10, "x": 1.2}, {"role": 11, "x": 2.0}]
+    assert G.Weight({10}, Bonuses) == (1.2, 10) and G.Weight({10, 11}, Bonuses) == (2.0, 11) and G.Weight({5}, Bonuses) == (1.0, None)
+    assert G.ParseBonus("x1.2") == 1.2 and G.ParseBonus("2,5") == 2.5
+    for Bad in ("1", "0.5", "11", "mucho"):
+        with pytest.raises(ValueError):
+            G.ParseBonus(Bad)
+
+
+def test_the_draw_is_fair_and_never_repeats():
+    Rng = random.Random(7)
+    assert sorted(G.Draw([(1, 1), (2, 1), (3, 1)], 3, Rng)) == [1, 2, 3]
+    assert len(G.Draw([(1, 1), (2, 1)], 5, Rng)) == 2  # fewer people than winners
+    assert G.Draw([], 3, Rng) == []
+    Wins = Counter(G.Draw([(1, 1.0), (2, 2.0)], 1, Rng)[0] for _ in range(6000))
+    assert 1.8 < Wins[2] / Wins[1] < 2.2  # x2 wins about twice as often
+    assert G.Chance(2, 10, 1) == 0.2 and G.Chance(5, 5, 3) == 1.0
+
+
+# ---------------- the cog ----------------
+
+
+class Role:
+    def __init__(self, id):
+        self.id = id
+
+
+class Member:
+    def __init__(self, id, roles=()):
+        self.id, self.roles = id, [Role(R) for R in roles]
+        self.dms = []
+
+    async def send(self, embed=None, **kw):
+        self.dms.append(embed.title)
+
+
+class Interaction:
+    def __init__(self, guild, user):
+        self.guild, self.user, self.said = guild, user, []
+        Self = self
+
+        class Response:
+            done = False
+
+            async def defer(self, **kw):
+                Response.done = True
+
+            async def send_message(self, text=None, **kw):
+                Self.said.append(text)
+
+            async def edit_message(self, content=None, **kw):
+                Self.said.append(content)
+
+            def is_done(self):
+                return Response.done
+
+        class Followup:
+            async def send(self, text=None, **kw):
+                Self.said.append(text)
+        self.response, self.followup = Response(), Followup()
+
+
+@pytest.fixture
+def X(monkeypatch):
+    import cogs.Modules.Growth.giveaways as gc
+    import core.economy.service as Service
+    from tests.economy.fakes import DB
+
+    D = DB()
+    monkeypatch.setattr(gc, "Db", lambda: D)
+    Balances, Sent, Edits = {}, [], []
+
+    class Eco:
+        async def Remove(self, guild_id, user_id, amount, reason, **kw):
+            if Balances.get(user_id, 0) < amount:
+                raise Service.InsufficientFunds("no")
+            Balances[user_id] -= amount
+
+        async def Add(self, guild_id, user_id, amount, reason, **kw):
+            Balances[user_id] = Balances.get(user_id, 0) + amount
+    monkeypatch.setattr(Service, "Economy", lambda: Eco())
+
+    async def EditRaw(http, channel_id, message_id, components):
+        Edits.append(components)
+    monkeypatch.setattr(gc, "EditRaw", EditRaw)
+
+    class Channel:
+        id = 9
+
+        def get_partial_message(self, i):
+            return N(id=i)
+
+        async def send(self, text, **kw):
+            Sent.append((text, kw.get("allowed_mentions")))
+    Members = {}
+    Guild = N(id=1, name="Sótano", get_member=lambda i: Members.get(i), get_channel=lambda i: Channel() if i == 9 else None)
+    Cog = gc.Giveaways.__new__(gc.Giveaways)
+    Cog.client = N(get_guild=lambda i: Guild, http=None)
+    Cog.pending, Cog.locks = {}, {}
+    Cog.UpdateSoon = lambda gw: None
+    Gw = {"_id": "ABCD1234", "guild_id": 1, "channel_id": 9, "message_id": 55, "host": 7, "prize": "Nitro", "description": "",
+          "winners_count": 1, "cost": 100, "required": [1], "blocked": [3], "bonuses": [{"role": 2, "x": 2.0}], "json": None,
+          "banner": "", "color": "#BBA896", "ping": None, "phrase": "x", "status": "active", "ends_at": G.Now() + timedelta(hours=1),
+          "created_at": G.Now(), "winners": [], "rerolled": []}
+    asyncio.run(D[G.GIVEAWAYS].insert_one(Gw))
+    return N(gc=gc, D=D, Cog=Cog, Guild=Guild, Members=Members, Balances=Balances, Sent=Sent, Edits=Edits)
+
+
+def run(c):
+    return asyncio.run(c)
+
+
+def test_joining_with_fee_requirements_and_leaving(X):
+    Ana = X.Members[10] = Member(10, [1, 2])
+    Poor = X.Members[11] = Member(11, [1])
+    Banned = X.Members[12] = Member(12, [1, 3])
+    NoRole = X.Members[13] = Member(13, [])
+    X.Balances.update({10: 500, 11: 50})
+    I = Interaction(X.Guild, Ana)
+    run(X.Cog.Join(I, "ABCD1234"))
+    assert "Estás dentro" in I.said[-1] and "x2" in I.said[-1] and X.Balances[10] == 400
+    run(X.Cog.Join(I, "ABCD1234"))  # again: asks if they want to leave, no second charge
+    assert "Ya estás dentro" in I.said[-1] and X.Balances[10] == 400
+    for Who, Expect in ((Poor, "No te alcanza"), (Banned, "no puedes participar"), (NoRole, "Te falta")):
+        J = Interaction(X.Guild, Who)
+        run(X.Cog.Join(J, "ABCD1234"))
+        assert Expect in J.said[-1]
+    assert X.Balances[11] == 50 and run(X.gc.Participants("ABCD1234")) == 1
+    run(X.Cog.Leave(I, "ABCD1234"))
+    assert "devolví" in I.said[-1] and X.Balances[10] == 500 and run(X.gc.Participants("ABCD1234")) == 0
+
+
+def test_ending_rerolling_and_cancelling(X):
+    People = [Member(20 + K, [1]) for K in range(4)]
+    for P in People:
+        X.Members[P.id] = P
+        X.Balances[P.id] = 100
+        run(X.Cog.Join(Interaction(X.Guild, P), "ABCD1234"))
+    del X.Members[23]  # left the server: can't win
+    X.Members[22].roles.append(Role(3))  # now blocked: can't win
+    Note = run(X.Cog.End("ABCD1234", by=7))
+    Gw = run(X.D[G.GIVEAWAYS].find_one({"_id": "ABCD1234"}))
+    assert Gw["status"] == "ended" and len(Gw["winners"]) == 1 and Gw["winners"][0] in (20, 21) and "4 participantes" in Note
+    Winner = Gw["winners"][0]
+    assert f"<@{Winner}>" in X.Sent[-1][0] and X.Members[Winner].dms == ["Ganaste un sorteo"]
+    assert run(X.Cog.End("ABCD1234")) == "Ese sorteo ya no está en curso."  # never twice
+    assert X.Edits and any(B.get("label") == "Terminado" for B in X.Edits[-1][0]["components"][-1]["components"])
+
+    I = Interaction(X.Guild, N(id=7, guild_permissions=N(administrator=True, manage_guild=True, manage_events=True)))
+    run(X.gc.Giveaways.repetir.callback(X.Cog, I, "ABCD1234", 1))
+    Gw = run(X.D[G.GIVEAWAYS].find_one({"_id": "ABCD1234"}))
+    assert Gw["winners"] == [41 - Winner] and Gw["rerolled"] == [Winner]  # the other valid person
+    run(X.gc.Giveaways.repetir.callback(X.Cog, I, "ABCD1234", 1))
+    assert "No queda nadie" in I.said[-1]
+
+
+def test_cancelling_refunds_everyone_once(X):
+    for K in range(3):
+        P = X.Members[30 + K] = Member(30 + K, [1])
+        X.Balances[P.id] = 100
+        run(X.Cog.Join(Interaction(X.Guild, P), "ABCD1234"))
+    assert all(X.Balances[30 + K] == 0 for K in range(3))
+    I = Interaction(X.Guild, N(id=7, guild_permissions=N(administrator=True, manage_guild=True, manage_events=True)))
+    run(X.gc.Giveaways.cancelar.callback(X.Cog, I, "ABCD1234"))
+    assert "a 3 personas" in I.said[-1] and all(X.Balances[30 + K] == 100 for K in range(3))
+    run(X.gc.Giveaways.cancelar.callback(X.Cog, I, "ABCD1234"))  # again: nothing
+    assert "no está en curso" in I.said[-1] and all(X.Balances[30 + K] == 100 for K in range(3))

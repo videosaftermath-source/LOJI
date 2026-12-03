@@ -21,6 +21,7 @@ En una base de datos privada (MongoDB) que solo usa el bot:
 - **Economía:** saldo, objetos, mascotas y fechas de los comandos que usas.
 - **Recompensas por vanity o tag:** solo **si cumples o no** y desde cuándo. **Nunca guardamos el texto de tu estado.**
 - **AFK (`/afk`):** mientras estás AFK, tu razón, desde cuándo, tu apodo anterior y quién te mencionó (con el enlace al mensaje, nunca su texto). Se borra en cuanto vuelves a escribir.
+- **Sorteos:** en qué sorteos participas, cuándo entraste, lo que pagaste de entrada y si ganaste.
 - **Tiers VIP (Ko-fi):** tu tier, tu rol personalizado y a quién se lo diste, tu canal de voz VIP, las mascotas que elegiste y cuándo recibiste las monedas del mes. Ko-fi gestiona el pago; LOJI no ve ni guarda datos de pago.
 
 ### Qué datos NO guardamos
@@ -70,6 +71,7 @@ In a private MongoDB database used only by the bot:
 - **Economy:** balance, items, pets and when you used commands.
 - **Vanity/tag rewards:** only **whether you qualify** and since when. **We never store your status text.**
 - **AFK (`/afk`):** while you're AFK, your reason, since when, your previous nickname and who mentioned you (with the message link, never its text). Deleted as soon as you write again.
+- **Giveaways:** which giveaways you entered, when, the entry fee you paid and whether you won.
 - **VIP tiers (Ko-fi):** your tier, your custom role and who you gave it to, your VIP voice channel, the pets you picked and when you got the monthly coins. Ko-fi handles payment; LOJI never sees or stores payment data.
 
 ### What we do NOT store

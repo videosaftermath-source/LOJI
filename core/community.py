@@ -409,3 +409,6 @@ SECTIONS["lojichat"] = _CHAT_SETTINGS
 from core.vip import SETTINGS as _VIP_SETTINGS  # noqa: E402
 
 SECTIONS["vip"] = _VIP_SETTINGS
+from core.giveaways import SETTINGS as _GIVEAWAY_SETTINGS  # noqa: E402
+
+SECTIONS["giveaways"] = _GIVEAWAY_SETTINGS

@@ -31,6 +31,7 @@ Todo se **configura en `/config`** y todo se **explica en `/ayuda`**.
 | `/anime añadir · editar · quitar` · `/horario anime` | Horario semanal de anime: avisos al encargado y al público, inicio y cuenta de episodios; `/horario anime` en imagen. Ver `docs/anime.md` |
 | `/staff list add · remove · send` | Staff lists con el estilo de siempre. Opción **`lista`**: vacío = la principal; escribe un nombre (p. ej. `eventos`) para crear **otra rama** con sus propios rangos. `send` la publica en el canal donde lo uses (con `titulo` opcional) y cada lista se actualiza sola cada 30 min |
 | `/roleban add · varios · pardon · ver · lista` | Cuarentena: quita todos los roles menos el de cuarentena (se guardan y `pardon` los devuelve), eligiendo a qué canal de cuarentena va. `varios`: hasta 25 menciones o IDs a la vez, para raids. Si alguien sale del servidor en cuarentena, queda baneado. Admins: `/roleban configurar` (hasta 3 canales, cada uno con su rol, y el registro; LOJI ajusta solo los permisos del rol para que vea únicamente su canal, los revisa cada 3 h y en cada canal nuevo, y avisa en el registro) y `/roleban quitar-canal` |
+| `/sorteo crear · terminar · repetir · cancelar · lista · participantes` | Sorteos con requisitos, bonus por rol, entrada en monedas y diseño propio (Gestionar eventos) |
 
 ## Administración
 | Comando | Para qué |
