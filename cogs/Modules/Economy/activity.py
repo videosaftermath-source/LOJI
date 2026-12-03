@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 STREAK_EMOJI = "🔥"
 STREAK_CHECK_MINUTES = 30
 STREAK_WARNING_HOURS = 24  # after completing a streak, warn if it isn't renewed by then
+STREAK_MIN_DAYS = 5  # shorter streaks get no reminder and no 🔥 (so LOJI isn't a pain)
+STREAK_REMINDER_EVERY = timedelta(days=7)  # at most one reminder a week per person
 
 
 def WelcomeText(guild: discord.Guild, balance: int, config: dict) -> str:
@@ -112,7 +114,7 @@ class EconomyActivity(commands.Cog):
         if Settings["welcome_dm"] and int(Account.get("balance", 0)) >= Settings["welcome_at"] and not Account.get("welcome_dm"):
             await self.Welcome(message.author, int(Account["balance"]), Config)
 
-        if Payout.qualified_now and Settings["react_streak"]:
+        if Payout.qualified_now and Settings["react_streak"] and int(Payout.fields.get("streak") or 0) >= STREAK_MIN_DAYS:
             try:
                 await message.add_reaction(STREAK_EMOJI)
             except discord.HTTPException:
@@ -143,7 +145,8 @@ class EconomyActivity(commands.Cog):
         await self.client.wait_until_ready()
 
     async def WarnStreaks(self, guild: discord.Guild, now: datetime | None = None) -> int:
-        """DMs people whose chat streak will be lost today: 24 h after completing it, once per streak day."""
+        """DMs people whose chat streak (of STREAK_MIN_DAYS days or more) will be lost today: 24 h after completing it,
+        and at most once every STREAK_REMINDER_EVERY per person."""
         Config = await EcoConfig().Get(guild.id)
         Settings = Config["activity"]
         if not Settings["streak_reminder"] or not Settings["channels"] or not await ModuleCheck(guild.id, MODULE):
@@ -155,15 +158,19 @@ class EconomyActivity(commands.Cog):
         Users = Economy().db[USERS]
         Sent = 0
         AtRisk = await Users.find({
-            "guild_id": guild.id, "activity.streak": {"$gte": 1},
+            "guild_id": guild.id, "activity.streak": {"$gte": STREAK_MIN_DAYS},
             "activity.qualified_at": {"$lte": Now - timedelta(hours=STREAK_WARNING_HOURS)},
         }).to_list(length=None)
         for Doc in AtRisk:
             Activity = Doc.get("activity", {})
             Day = Activity.get("qualified_day")
-            if Day == Today.isoformat() or Activity.get("streak_warned") == Day or not CurrentStreak(Activity, Today):
+            if Day == Today.isoformat() or Activity.get("streak_warned") == Day or CurrentStreak(Activity, Today) < STREAK_MIN_DAYS:
                 continue
-            Marked = await Users.update_one({"_id": Doc["_id"], "activity.streak_warned": {"$ne": Day}}, {"$set": {"activity.streak_warned": Day}})
+            Last = Activity.get("streak_warned_at")
+            if Last and Now - (Last if Last.tzinfo else Last.replace(tzinfo=timezone.utc)) < STREAK_REMINDER_EVERY:
+                continue
+            Marked = await Users.update_one({"_id": Doc["_id"], "activity.streak_warned": {"$ne": Day}},
+                                            {"$set": {"activity.streak_warned": Day, "activity.streak_warned_at": Now}})
             Member = guild.get_member(Doc["user_id"])
             if not Marked.modified_count or Member is None:
                 continue

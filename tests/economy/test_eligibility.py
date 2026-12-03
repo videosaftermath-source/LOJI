@@ -75,13 +75,19 @@ def test_streak_reminder_after_24_hours_once():
         await cfg._shared.Set(1, "activity.utc_offset", "0")
         await svc.economy.Add(1, 7, 10, "seed")
         await svc.economy.Add(1, 8, 10, "seed")
-        await fake["eco_users"].update_one({"user_id": 7}, {"$set": {"activity": {"streak": 3, "qualified_day": yesterday, "qualified_at": now - timedelta(hours=25)}}})
-        await fake["eco_users"].update_one({"user_id": 8}, {"$set": {"activity": {"streak": 2, "qualified_day": yesterday, "qualified_at": now - timedelta(hours=10)}}})
+        await svc.economy.Add(1, 9, 10, "seed")
+        await fake["eco_users"].update_one({"user_id": 7}, {"$set": {"activity": {"streak": 6, "qualified_day": yesterday, "qualified_at": now - timedelta(hours=25)}}})
+        await fake["eco_users"].update_one({"user_id": 8}, {"$set": {"activity": {"streak": 6, "qualified_day": yesterday, "qualified_at": now - timedelta(hours=10)}}})
+        await fake["eco_users"].update_one({"user_id": 9}, {"$set": {"activity": {"streak": 4, "qualified_day": yesterday, "qualified_at": now - timedelta(hours=25)}}})
         guild = N(id=1, name="ESS", get_member=lambda uid: member(uid, dms))
         first = await cog.WarnStreaks(guild, now)
         again = await cog.WarnStreaks(guild, now)
-        return first, again
+        # The next day they're at risk again: still within the week, so no reminder.
+        later = now + timedelta(days=2)
+        await fake["eco_users"].update_one({"user_id": 7}, {"$set": {"activity.qualified_day": (later - timedelta(days=1)).date().isoformat(), "activity.qualified_at": later - timedelta(hours=25)}})
+        week = await cog.WarnStreaks(guild, later)
+        return first, again, week
 
-    first, again = asyncio.run(go())
-    assert (first, again) == (1, 0)  # only the one past 24 h, and only once
-    assert dms[0][0] == 7 and "racha de chat de 3 días" in dms[0][1]
+    first, again, week = asyncio.run(go())
+    assert (first, again, week) == (1, 0, 0)  # past 24 h and 5+ days (not the 4-day one), once, and once a week at most
+    assert dms[0][0] == 7 and "racha de chat de 6 días" in dms[0][1]
