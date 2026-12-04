@@ -164,6 +164,6 @@ async def StaffPanelEmbed(interaction: discord.Interaction, embed: discord.Embed
     embed.set_thumbnail(url=interaction.guild.icon)
     embed.description = (
         "> El **panel del staff de Birb** (el antiguo). El de LOJI, con perfiles, medallas y departamentos, "
-        "es `/perfil panel`."
+        "es `/staff perfil panel`."
     )
     return embed

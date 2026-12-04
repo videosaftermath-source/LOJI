@@ -1,4 +1,4 @@
-"""/perfil: automatic staff profiles, the staff panel (by department) and each member's own text."""
+"""/staff perfil: automatic staff profiles, the staff panel (by department) and each member's own text."""
 
 import logging
 import time
@@ -71,7 +71,7 @@ def PlanEmbed(guild: discord.Guild, staff: set[int], plan: dict) -> discord.Embe
         embed.add_field(name="Cambios de rango", value="\n".join(Lines)[:1024], inline=False)
     if plan["archived"]:
         embed.add_field(name="Se archivan (ya no tienen ningún rol elegido)", value=" ".join(f"<@{U}>" for U in plan["archived"][:30])[:1024], inline=False)
-    embed.set_footer(text="Si algo no cuadra, cancela y corrige los roles. Si confirmas por error, /perfil reparar lo deshace.")
+    embed.set_footer(text="Si algo no cuadra, cancela y corrige los roles. Si confirmas por error, /staff perfil reparar lo deshace.")
     return embed
 
 
@@ -216,7 +216,7 @@ async def ProfileEmbed(member: discord.Member, profile: dict, config: dict, comp
         embed.add_field(name="🏢 Departamento", value=" · ".join(Lines)[:1024], inline=False)
     embed.add_field(name="🎯 Especialización", value=profile.get("specialty") or "*Sin especificar*", inline=False)
     if not compact or profile.get("description"):
-        embed.add_field(name="📝 Descripción", value=(profile.get("description") or "*Todavía no escribió nada. Usa `/perfil editar`.*")[:1024], inline=False)
+        embed.add_field(name="📝 Descripción", value=(profile.get("description") or "*Todavía no escribió nada. Usa `/staff perfil editar`.*")[:1024], inline=False)
     embed.add_field(name="⭐ Calificación", value=Stars(Rating, Count), inline=False)
     await AddMedals(embed, member, config, compact)
     embed.set_footer(text="Mando Central de LOJI · perfil de staff")
@@ -383,9 +383,23 @@ class StaffProfiles(commands.Cog):
         from core.staff.medals import Setup
 
         Setup(client)
+        # The staff profiles live under /staff (/staff perfil …): /staff perfil is the members' profile card.
+        Staff = client.get_cog("quota") if hasattr(client, "get_cog") else None
+        Parent = getattr(getattr(Staff, "staff", None), "app_command", None)
+        if Parent is not None:
+            self.__cog_app_commands__ = [C for C in self.__cog_app_commands__ if C is not self.perfil]
+            Parent.add_command(self.perfil, override=True)
+        else:
+            logger.warning("[Profiles] /staff isn't loaded: the staff profiles stay as /perfil")
 
     async def cog_load(self):
         self.client.add_dynamic_items(MedalsButton)  # the button keeps working after restarts
+
+    async def cog_unload(self):
+        Staff = self.client.get_cog("quota")
+        Parent = getattr(getattr(Staff, "staff", None), "app_command", None)
+        if Parent is not None:
+            Parent.remove_command("perfil")
 
     perfil = app_commands.Group(name="perfil", description="Perfiles del staff de LOJI", guild_only=True)
 
@@ -500,7 +514,7 @@ class StaffProfiles(commands.Cog):
         if len(Fixed) > 15:
             Lines.append(f"> …y {len(Fixed) - 15} más")
         if Unknown:
-            Lines.append(f"\n⚠️ **{len(Unknown)}** sin datos para recuperar (ponlas con `/perfil fecha`):")
+            Lines.append(f"\n⚠️ **{len(Unknown)}** sin datos para recuperar (ponlas con `/staff perfil fecha`):")
             Lines.append("> " + " ".join(f"<@{U}>" for U in Unknown[:40]))
         await interaction.followup.send("\n".join(Lines)[:2000], ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 

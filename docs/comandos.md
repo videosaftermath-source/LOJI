@@ -15,7 +15,8 @@ Todo se **configura en `/config`** y todo se **explica en `/ayuda`**.
 | `/juegos` | Guía de los juegos del casino |
 | `/tutorial marcha` | Práctica gratis de La Larga Marcha |
 | `/privacidad` | Tus datos y si participas en las recompensas por vanity o tag |
-| `/niveles ver · top · era-tatsu` · `/tarjeta ver · fondo · subir` | Tu tarjeta de puntos, el ranking, el salón de la fama de Tatsu, elegir fondo y subir tu banner (con tag) |
+| `/perfil [miembro]` | Tu perfil en imagen: fondo, avatar, rango, insignias (Era Tatsu, tier VIP, booster, tag, staff), tu frase, puntos, puesto, karma (pronto) y monedas |
+| `/niveles ver · top · era-tatsu` · `/tarjeta ver · fondo · bio · subir` | Tu tarjeta de puntos, el ranking, el salón de la fama de Tatsu, elegir fondo, tu frase y subir tu banner (con tag) |
 | `/afk [razón]` | Pone [AFK] en tu apodo, avisa a quien te mencione y al volver te dice cuánto tiempo estuviste fuera y dónde te mencionaron |
 | `/vip beneficios · voz · mencion · mascota` | Tiers VIP: tus beneficios, tu canal, tu respuesta al mencionarte, tus mascotas |
 | `/vip rol crear · editar · dar · quitar · ver` · `/vip historico dar · quitar · ver` | Tu rol personalizado y el Histórico (Leyenda) |
@@ -26,7 +27,7 @@ Todo se **configura en `/config`** y todo se **explica en `/ayuda`**.
 |---|---|
 | `/mail` | Escribir al Tenno (sugerencias, peticiones, dudas) |
 | `/tareas ver` · `/tareas crear` | `ver`: la lista de tareas. `crear` (Tenno y Consejo Supremo, o con credencial): título, descripción y, opcionales, **varios encargados**, departamento, prioridad, **fecha límite** (`3d`, `12h`, `05/12 18:00`…) y **banner**. Las tareas de varias personas tienen **➕ Unirme**; cada uno puede soltarla y al quedar vacía vuelve a estar abierta. Aviso 24 h antes de la fecha límite y al vencer |
-| `/perfil ver · editar · panel` | Perfiles de staff y panel por departamento |
+| `/staff perfil ver · editar · panel` | Perfiles de staff y panel por departamento |
 | Tickets de Birb | Al reclamar o responder, sale la tarjeta "Te atiende"  · Canales numerados por panel (`reporte-001`): `/config` → Tickets → panel → 🔢 Nombres (número) · `/admin unclaim` quita la reclamación a la fuerza (admins y altos cargos) · `/add usuario` añade a alguien al ticket (quien lo reclamó o admins) |
 | `/evento crear · finalizar · cancelar · historial` | Eventos (equipo de eventos): formulario, inscripción con plazas, evento de Discord, diseño JSON, avisos y reparto de premios. Ver `docs/eventos.md` |
 | `/anime añadir · editar · quitar` · `/horario anime` | Horario semanal de anime: avisos al encargado y al público, inicio y cuenta de episodios; `/horario anime` en imagen. Ver `docs/anime.md` |
@@ -39,15 +40,15 @@ Todo se **configura en `/config`** y todo se **explica en `/ayuda`**.
 |---|---|
 | `/config` | **Toda la configuración**: 📮 Mando Central, 🌸 Comunidad, 🏷️ Vanity y tag, 🪙 Economía y los módulos de Birb |
 | `/eco-admin …` | dar, quitar, tienda, códigos, misiones, mascotas, regalar-mascota, gacha, stats, hacienda, desbloquear, reiniciar, cancelar-marcha |
-| `/perfil sincronizar · fecha` | Crear perfiles del staff y corregir fechas |
+| `/staff perfil sincronizar · fecha` | Crear perfiles del staff y corregir fechas |
 | `/anuncio` · `/embed` | Mensajes con diseño. `/embed crear` y `/embed editar` aceptan un `.json` de embeds **o de Components V2** (se detecta solo: vista previa privada → Enviar / Guardar plantilla / Cancelar). `/embed exportar` saca también los mensajes V2. Las plantillas pueden ser V2 |
 
 ## Quitados en la organización
 - `/buzon config` y `/eco-admin config` → ahora en `/config`.
-- `/buzon departamentos` → `/perfil panel`.
+- `/buzon departamentos` → `/staff perfil panel`.
 - `/eco-ayuda` → `/ayuda` (el prefijo `eco-ayuda` sigue funcionando).
 - Modmail → reemplazado por `/mail`.
-- `/staff add · remove · edit · view · introduction · panel` (Birb) → `/perfil`. `/staff list` (lista automática por roles) sigue activo.
+- `/staff add · remove · edit · view · introduction · panel` (Birb) → `/staff perfil`. Y el antiguo `/perfil` del staff ahora es `/staff perfil`: `/perfil` es la tarjeta de perfil de todos. `/staff list` (lista automática por roles) sigue activo.
 
 ### Tickets: pregunta previa y anti-AFK
 - **Pregunta previa:** `/config` → Tickets → elige el panel → **📝 Pregunta previa**. Por ejemplo, «Describe tu caso brevemente». El usuario la responde antes de que se abra el ticket, y la respuesta sale arriba en el ticket. Si la dejas vacía, el panel no pregunta nada.

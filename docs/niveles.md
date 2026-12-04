@@ -19,6 +19,8 @@ Con **🏅 Rol por puntos**: un rol y los puntos necesarios (0 = quitarlo).
 
 ## Comandos
 - `/niveles ver [miembro]` (o `/tarjeta ver`): la **tarjeta** en imagen, con fondo, avatar, puesto, progreso al siguiente rol, puntos y su puesto en la Era Tatsu.
+- `/perfil [miembro]`: el **perfil** en imagen (dentro de un embed): fondo, avatar, rango actual, insignias (Era Tatsu, tier VIP, booster, tag, staff), su frase, puntos, puesto, karma (cuando exista) y monedas. El fondo es el mismo que el de la tarjeta.
+- `/tarjeta bio [texto]`: la frase del perfil (hasta 120 caracteres, sin enlaces ni menciones; vacío = quitarla).
 - `/tarjeta fondo`: elegir entre los **12 fondos** del servidor (galería numerada + menú).
 - `/tarjeta subir <imagen>`: **solo con el tag**. Se recorta a 1500×600, ves cómo queda y lo envías al staff, que lo aprueba o rechaza (con motivo) en el canal elegido en el panel. Le llega un MD con la respuesta. Si se quita el tag, la tarjeta vuelve a su último fondo del servidor; con el tag, vuelve su banner.
 - `/niveles top [página]`: el ranking de la nueva era.

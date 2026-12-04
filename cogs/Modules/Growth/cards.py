@@ -88,6 +88,68 @@ async def CardFile(member: discord.Member, override: bytes | None = None, banner
     return discord.File(io.BytesIO(Data), filename="tarjeta.webp")
 
 
+TIER_COLORS = {"icono": (187, 168, 150), "estrella": (227, 197, 103), "leyenda": (196, 30, 40)}
+BIO_MAX = 120
+
+
+def CleanBio(text: str | None) -> str | None:
+    """One line, no mentions or links (it's shown on a public card)."""
+    import re
+
+    Text = re.sub(r"<[@#][!&]?\d+>|https?://\S+|discord\.gg/\S+|@(everyone|here)", "", text or "")
+    Text = " ".join(Text.split())[:BIO_MAX]
+    return Text or None
+
+
+async def Badges(member: discord.Member, era: dict | None) -> list[tuple[str, tuple]]:
+    from core import vip
+    from core.staff.profiles import PROFILES
+
+    Out = []
+    if era:
+        Out.append((f"Era Tatsu #{era['rank']}", (187, 168, 150)))
+    Tier = vip.MemberTier(member)
+    if Tier:
+        Out.append((vip.TIERS[Tier]["name"], TIER_COLORS[Tier]))
+    if getattr(member, "premium_since", None):
+        Out.append(("Booster", (244, 127, 255)))
+    if HasTag(member):
+        Out.append(("Tag", (88, 101, 242)))
+    if await Db()[PROFILES].find_one({"guild_id": member.guild.id, "staff": member.id, "active": True}, {"_id": 1}):
+        Out.append(("Staff", (230, 126, 34)))
+    return Out
+
+
+async def ProfileFile(member: discord.Member) -> tuple[discord.File, int | None]:
+    """The profile card (and its accent color, for the embed)."""
+    from core.economy.constants import USERS
+
+    Guild = member.guild
+    S = (await Store().Get(Guild.id))["levels"]
+    Doc = await Db()[L.LEVELS].find_one({"_id": Key(Guild.id, member.id)}) or {}
+    Points = int(Doc.get("xp") or 0)
+    Rank = await Db()[L.LEVELS].count_documents({"guild_id": Guild.id, "xp": {"$gt": Points}}) + 1 if Points else None
+    Got = L.Reached(Points, S)
+    Current = Guild.get_role(Got[-1]) if Got else None
+    Next = L.NextReward(Points, S)
+    NextRole = Guild.get_role(Next["role"]) if Next else None
+    Era = await Db()[L.TATSU].find_one({"_id": Key(Guild.id, member.id)})
+    Card = await Db()[CARDS].find_one({"_id": Key(Guild.id, member.id)}) or {}
+    Account = await Db()[USERS].find_one({"guild_id": Guild.id, "user_id": member.id}, {"balance": 1})
+    try:
+        Avatar = await member.display_avatar.replace(size=256, static_format="png").read()
+    except (discord.HTTPException, ValueError):
+        Avatar = None
+    Color = Current.colour.to_rgb() if Current and Current.colour.value else None
+    Data = await asyncio.to_thread(
+        R.DrawProfile, await Background(member, Card), Avatar, member.display_name, Card.get("bio"),
+        Current.name if Current else None, Color, Rank, Points, NextRole.name if NextRole else None,
+        int(Next["xp"]) if NextRole else None, Card.get("karma"), int(Account["balance"]) if Account else None,
+        await Badges(member, Era), Guild.name,
+    )
+    return discord.File(io.BytesIO(Data), filename="perfil.webp"), (Current.colour.value if Color else None)
+
+
 # ---------------- choosing a server banner ----------------
 
 
@@ -209,7 +271,26 @@ class ProfileCards(commands.Cog):
     async def cog_load(self):
         self.client.add_dynamic_items(ReviewButton)
 
-    tarjeta = app_commands.Group(name="tarjeta", description="Tu tarjeta: verla, elegir fondo o subir tu banner (con tag)", guild_only=True)
+    @app_commands.command(name="perfil", description="Tu perfil (o el de otra persona): puntos, puesto, insignias y tu frase")
+    @app_commands.guild_only()
+    async def perfil(self, interaction: discord.Interaction, miembro: discord.Member | None = None):
+        Member = miembro or interaction.user
+        await interaction.response.defer()
+        File, Color = await ProfileFile(Member)
+        embed = discord.Embed(color=Color or LOJI_RED)
+        embed.set_image(url="attachment://perfil.webp")
+        embed.set_footer(text="Personalízalo: /tarjeta fondo · /tarjeta bio · /tarjeta subir (con tag)")
+        await interaction.followup.send(embed=embed, file=File)
+
+    tarjeta = app_commands.Group(name="tarjeta", description="Tu tarjeta y tu perfil: fondo, frase y tu propio banner (con tag)", guild_only=True)
+
+    @tarjeta.command(name="bio", description="Tu frase del perfil (vacío = quitarla)")
+    @app_commands.describe(texto=f"Hasta {BIO_MAX} caracteres, sin enlaces ni menciones")
+    async def bio(self, interaction: discord.Interaction, texto: str | None = None):
+        Bio = CleanBio(texto)
+        await Db()[CARDS].update_one({"_id": Key(interaction.guild.id, interaction.user.id)},
+                                     {"$set": {"guild_id": interaction.guild.id, "user_id": interaction.user.id, "bio": Bio}}, upsert=True)
+        await interaction.response.send_message(f"Listo, tu frase: *{discord.utils.escape_markdown(Bio)}*" if Bio else "Quitada tu frase.", ephemeral=True, allowed_mentions=NONE)
 
     @tarjeta.command(name="ver", description="Tu tarjeta (o la de otra persona)")
     async def ver(self, interaction: discord.Interaction, miembro: discord.Member | None = None):

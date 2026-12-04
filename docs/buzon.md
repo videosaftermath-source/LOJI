@@ -37,7 +37,7 @@ Datos: `mail_tasks`.
 
 ## Comandos
 - `/config` → 📮 Mando Central: lista de verificación (qué falta configurar), **🧭 asistente** paso a paso y panel para el rol de staff, el canal de sugerencias, el canal «Cosas por debatir», los roles de los cargos, los departamentos (rol y canal de tareas; crear, renombrar, borrar) y las credenciales.
-- El organigrama del staff se ve en `/perfil panel`.
+- El organigrama del staff se ve en `/staff perfil panel`.
 
 Departamentos iniciales: Moderación, Comité de Ética, Control de Calidad, Gestión de la Comunidad y Gestión del Staff (estos 4, en el grupo Mod Senior).
 

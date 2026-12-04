@@ -392,7 +392,7 @@ def Options(Config: dict = None):
         discord.SelectOption(label="Sugerencias", value="suggestions", emoji=f"{Emojis.suggestion}",
                              description="Canal y votación de sugerencias públicas"),
         discord.SelectOption(label="Panel del staff (Birb)", value="Staff Database", emoji=f"{Emojis.staff_db}",
-                             description="Panel antiguo de Birb; el nuevo es /perfil panel"),
+                             description="Panel antiguo de Birb; el nuevo es /staff perfil panel"),
         discord.SelectOption(label="Respuestas automáticas", value="Auto Responder", emoji=f"{Emojis.auto_response}",
                              description="El bot responde a palabras clave"),
         discord.SelectOption(label="Gestión del Staff", value="StaffManagement", emoji="🧑‍🏫",

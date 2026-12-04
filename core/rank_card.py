@@ -300,3 +300,105 @@ def Gallery() -> bytes:
     Buffer = io.BytesIO()
     Sheet.convert("RGB").save(Buffer, "JPEG", quality=86)
     return Buffer.getvalue()
+
+
+# ---------------- the profile card (/perfil) ----------------
+
+PW, PH = 1500, 920
+BODY = (19, 16, 18)
+
+
+def Wrap(text: str, font, width: float, lines: int = 2) -> list[str]:
+    Words, Out, Line = text.split(), [], ""
+    for Word in Words:
+        Test = f"{Line} {Word}".strip()
+        if TextWidth(Test, font) <= width:
+            Line = Test
+        else:
+            if Line:
+                Out.append(Line)
+            Line = Word
+    if Line:
+        Out.append(Line)
+    if len(Out) > lines:
+        Out = Out[:lines]
+        Out[-1] = Fit(Out[-1] + " …", font, width)
+    return [Fit(L, font, width) for L in Out]
+
+
+def DrawProfile(background: Image.Image, avatar: bytes | None, name: str, bio: str | None, role_name: str | None,
+                role_color: tuple | None, rank: int | None, points: int, next_name: str | None, next_points: int | None,
+                karma: int | None, coins: int | None, badges: list[tuple[str, tuple]], server: str) -> bytes:
+    """The profile card as WEBP bytes: banner on top, avatar over its edge, name, role, badges, bio and stats."""
+    Accent = role_color or (187, 168, 150)
+    Card = Image.new("RGBA", (PW, PH), BODY + (255,))
+    Top = 540
+    Banner = Cover(background, (PW, Top)).convert("RGBA")
+    Fade = Image.new("L", (1, Top))
+    for Y in range(Top):
+        Fade.putpixel((0, Y), int(max(0, (Y - Top + 220) / 220) * 255))
+    Banner.alpha_composite(Image.merge("RGBA", [Image.new("L", (PW, Top), C) for C in BODY] + [Fade.resize((PW, Top))]))
+    Card.paste(Banner, (0, 0))
+    # A soft glow of the role color behind the body.
+    Glow = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+    ImageDraw.Draw(Glow).ellipse((-200, Top - 60, 900, PH + 300), fill=Accent + (40,))
+    Card.alpha_composite(Glow.filter(ImageFilter.GaussianBlur(120)))
+    # Avatar over the banner's edge.
+    Side, Ax, Ay = 260, 70, 400
+    Overlay(Card, lambda D: D.rounded_rectangle((Ax - 10, Ay - 10, Ax + Side + 10, Ay + Side + 10), radius=58, fill=BODY + (255,)))
+    Overlay(Card, lambda D: D.rounded_rectangle((Ax - 4, Ay - 4, Ax + Side + 4, Ay + Side + 4), radius=52, outline=Accent + (255,), width=4))
+    Face = None
+    if avatar:
+        try:
+            Face = ImageOps.fit(Image.open(io.BytesIO(avatar)).convert("RGBA"), (Side, Side), Image.LANCZOS)
+        except Exception:
+            Face = None
+    if Face is None:
+        Face = Image.new("RGBA", (Side, Side), Accent + (255,))
+    Card.paste(Face, (Ax, Ay), Rounded((Side, Side), 48))
+    # Name, role and position.
+    X = Ax + Side + 50
+    NameFont = Font(64)
+    DrawText(Card, (X, 548), Fit(Clean(name), NameFont, PW - X - 60), NameFont, (255, 255, 255, 255))
+    Line = 636
+    PillFont = Font(26, "semi")
+    Role = Fit(Clean(role_name) if role_name else "Sin rango aún", PillFont, 320)
+    PillW = TextWidth(Role, PillFont) + 44
+    Overlay(Card, lambda D: D.rounded_rectangle((X, Line, X + PillW, Line + 46), radius=23, fill=Accent + (200,)))
+    DrawText(Card, (X + 22, Line + 8), Role, PillFont, (255, 255, 255, 255), shadow=False)
+    Cursor = X + PillW + 14
+    SmallFont = Font(22, "semi")
+    for Text, Color in badges:
+        Text = Clean(Text)
+        Width = TextWidth(Text, SmallFont) + 32
+        if Cursor + Width > PW - 60:
+            break
+        Overlay(Card, lambda D, Cx=Cursor, Wd=Width, Co=Color: D.rounded_rectangle((Cx, Line + 4, Cx + Wd, Line + 42), radius=19,
+                                                                                  fill=Co + (70,), outline=Co + (200,), width=2))
+        DrawText(Card, (Cursor + 16, Line + 11), Text, SmallFont, (255, 255, 255, 240), shadow=False)
+        Cursor += Width + 10
+    # Bio (left) and stats (right).
+    BioFont = Font(28, "semi")
+    Bio = Clean(bio or "").strip() or "Sin frase todavía. Ponla con /tarjeta bio."
+    for I, Text in enumerate(Wrap(Bio, BioFont, 720, 2)):
+        DrawText(Card, (Ax, 742 + I * 40), Text, BioFont, (255, 255, 255, 215 if bio else 130), shadow=False)
+    Stats = [
+        ("Puntos", Coins(points), f"siguiente: {Clean(next_name)}" if next_name else "todos los roles"),
+        ("Puesto", f"#{rank}" if rank else "—", "en el ranking"),
+        ("Karma", Coins(karma) if karma is not None else "—", "muy pronto" if karma is None else "reputación"),
+        ("Monedas", Coins(coins) if coins is not None else "—", "economía"),
+    ]
+    BoxW, BoxH, Gap = 300, 86, 12
+    Bx = PW - 60 - 2 * BoxW - Gap
+    for I, (Label, Value, Sub) in enumerate(Stats):
+        Cx, Cy = Bx + (I % 2) * (BoxW + Gap), 714 + (I // 2) * (BoxH + Gap)
+        Overlay(Card, lambda D, Cx=Cx, Cy=Cy: D.rounded_rectangle((Cx, Cy, Cx + BoxW, Cy + BoxH), radius=22, fill=(255, 255, 255, 14), outline=(255, 255, 255, 40), width=2))
+        DrawText(Card, (Cx + 20, Cy + 10), Label, Font(22, "semi"), (255, 255, 255, 150), shadow=False)
+        DrawText(Card, (Cx + 20, Cy + 38), Fit(Value, Font(34), BoxW - 40), Font(34), (255, 255, 255, 255), shadow=False)
+        DrawText(Card, (Cx + BoxW - 20, Cy + 14), Fit(Sub, Font(18, "semi"), 150), Font(18, "semi"), Accent + (230,), shadow=False, anchor_right=True)
+    DrawText(Card, (Ax, PH - 52), Fit(Clean(server), Font(22, "semi"), 600), Font(22, "semi"), (255, 255, 255, 90), shadow=False)
+    Out = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+    Out.paste(Card, (0, 0), Rounded((PW, PH), RADIUS))
+    Buffer = io.BytesIO()
+    Out.save(Buffer, "WEBP", quality=88, method=4)
+    return Buffer.getvalue()

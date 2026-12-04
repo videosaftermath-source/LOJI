@@ -397,12 +397,12 @@ class AwardTextModal(discord.ui.Modal, title="Texto del acta de medalla"):
         Text = self.text.value.strip()
         await Mail().Set(interaction.guild.id, {"medal_award_text": None if not Text or Text == DEFAULT_AWARD.strip() else Text})
         await interaction.response.send_message(
-            "✅ Texto de entrega guardado. Se usa en `/perfil medalla`.\n-# Variables: " + AWARD_VARIABLES, ephemeral=True
+            "✅ Texto de entrega guardado. Se usa en `/staff perfil medalla`.\n-# Variables: " + AWARD_VARIABLES, ephemeral=True
         )
 
 
 class MedalDescriptions(Panel):
-    """Pick a medal, write how it's earned (shown in /perfil medallas)."""
+    """Pick a medal, write how it's earned (shown in /staff perfil medallas)."""
 
     def __init__(self, author, guild: discord.Guild, medals: list[int], done=None):
         super().__init__(author)
@@ -416,7 +416,7 @@ class MedalDescriptions(Panel):
     def Text(guild: discord.Guild, medals: list[int], info: dict, note: str = "") -> str:
         Roles_ = sorted((R for R in (guild.get_role(I) for I in medals) if R), key=lambda R: -R.position)
         Lines = [f"> **{R.name}**: {info.get(str(R.id)) or '*sin descripción*'}" for R in Roles_]
-        return ((f"{note}\n" if note else "") + "📝 **Cómo se consigue cada medalla** (sale en `/perfil medallas`)\n" + "\n".join(Lines))[:2000]
+        return ((f"{note}\n" if note else "") + "📝 **Cómo se consigue cada medalla** (sale en `/staff perfil medallas`)\n" + "\n".join(Lines))[:2000]
 
     @classmethod
     async def Show(cls, interaction: discord.Interaction, author, medals: list[int], done=None, note: str = ""):

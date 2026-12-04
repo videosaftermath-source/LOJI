@@ -13,4 +13,4 @@
 
 **¿Dónde se publica?** En el "Canal de feedback del staff" (`/config` → Mando Central). Si no hay uno puesto, usa el canal del módulo viejo de Birb.
 
-La media de las valoraciones aparece en el perfil de staff (`/perfil`).
+La media de las valoraciones aparece en el perfil de staff (`/staff perfil`).

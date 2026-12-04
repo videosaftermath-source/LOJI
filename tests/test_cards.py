@@ -140,3 +140,21 @@ def test_uploading_needs_staff_and_the_tag(X):
     assert Back.size == R.BannerImage(R.DEFAULT_BANNER).size and Back.getpixel((750, 300)) == R.BannerImage(R.DEFAULT_BANNER).getpixel((750, 300))
     X.Tags[500000000000000005] = True
     assert run(X.cc.Background(X.Ana, Doc)).getpixel((750, 300))[0] > 150  # the red upload
+
+
+def test_the_profile_card_and_bio(X):
+    from core.economy.constants import USERS
+    from core.staff.profiles import PROFILES
+
+    assert X.cc.CleanBio("hola <@123> mira https://x.com  y @everyone   ") == "hola mira y"
+    assert X.cc.CleanBio("   ") is None and len(X.cc.CleanBio("a" * 500)) == X.cc.BIO_MAX
+    Uid = X.Ana.id
+    run(X.D[L.LEVELS].insert_one({"_id": f"1:{Uid}", "guild_id": 1, "user_id": Uid, "xp": 16000}))
+    run(X.D[L.TATSU].insert_one({"_id": f"1:{Uid}", "guild_id": 1, "user_id": Uid, "score": 99000, "rank": 7}))
+    run(X.D[USERS].insert_one({"guild_id": 1, "user_id": Uid, "balance": 4200}))
+    run(X.D[PROFILES].insert_one({"guild_id": 1, "staff": Uid, "active": True}))
+    X.Tags[Uid] = True
+    Names = [B[0] for B in run(X.cc.Badges(X.Ana, {"rank": 7}))]
+    assert Names == ["Era Tatsu #7", "Tag", "Staff"]
+    File, Color = run(X.cc.ProfileFile(X.Ana))
+    assert File.filename == "perfil.webp" and Image.open(File.fp).size == (1500, 920) and Color == 0x9B59B6  # Asentado's color

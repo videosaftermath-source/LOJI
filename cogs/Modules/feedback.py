@@ -3,7 +3,7 @@
 Also the "⭐ Dejar feedback" button in the DM sent when a ticket closes.
 
 Replaces Birb's feedback module. Staff = the Mando Central's staff role, profile roles or high offices.
-Ratings go to the staff profile (/perfil) and, if set, to the feedback channel (/config → Mando Central).
+Ratings go to the staff profile (/staff perfil) and, if set, to the feedback channel (/config → Mando Central).
 """
 
 import logging

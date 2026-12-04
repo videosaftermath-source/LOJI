@@ -76,9 +76,9 @@ Herramientas del staff de LOJI:
 **`/mail`**: escribe al Tenno: sugerencias, peticiones, dudas o reportes. Recibes la respuesta por MD.
 **`/tareas ver`**: lo que hay que hacer, ordenado por prioridad y con filtros por departamento. Reclámalas y márcalas como hechas desde su mensaje.
 -# Tenno y Consejo Supremo: botón **➕ Nueva tarea** para crearlas sin pasar por `/mail`.
-**`/perfil ver [usuario]`**: el perfil de staff: cargo, tiempo en el cargo, departamento, especialización y calificación.
-**`/perfil editar`**: escribe tu descripción y tu especialización.
-**`/perfil panel`**: busca al staff por Departamento Administrativo, sub-unidades o departamento.
+**`/staff perfil ver [usuario]`**: el perfil de staff: cargo, tiempo en el cargo, departamento, especialización y calificación.
+**`/staff perfil editar`**: escribe tu descripción y tu especialización.
+**`/staff perfil panel`**: busca al staff por Departamento Administrativo, sub-unidades o departamento.
 🎫 **Tickets:** al reclamar un ticket (o en tu primer mensaje en él), aparece tu tarjeta de perfil."""),
     ("admin", "🛠️ Administración", """\
 **`/config`**: **todo** se configura aquí:
@@ -88,7 +88,7 @@ Herramientas del staff de LOJI:
 > Y lo de Birb: módulos, permisos, tickets, feedback...
 
 **`/eco-admin`**: `dar` · `quitar` · `tienda` · `codigos` · `misiones` · `mascotas` · `regalar-mascota` · `gacha` · `stats` · `hacienda` · `desbloquear` · `reiniciar` · `cancelar-marcha`
-**`/perfil sincronizar`** · **`/perfil fecha`**: perfiles de staff.
+**`/staff perfil sincronizar`** · **`/staff perfil fecha`**: perfiles de staff.
 **`/anuncio`** y **`/embed`**: mensajes con el diseño de LOJI.
 -# Precios recomendados y balance: docs/economia.md"""),
 
