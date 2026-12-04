@@ -24,7 +24,7 @@ async def LevelsEmbed(guild: discord.Guild, cog) -> discord.Embed:
         ("🟢 **Dando puntos**" if S["enabled"] else "⏸️ **Sin dar puntos todavía**")
         + f" · {S['min_xp']}–{S['max_xp']} puntos por mensaje, como mucho cada {S['cooldown'] // 60 if S['cooldown'] % 60 == 0 else S['cooldown']} "
         + ("min" if S["cooldown"] % 60 == 0 else "s") + "\n"
-        + "-# `/niveles ver · top · era-tatsu` para todos · `/niveles puntos` para administración"
+        + "-# `/rank` y `/niveles top · era-tatsu` para todos · `/niveles puntos` para administración"
     )
     Channels = " ".join(f"<#{C}>" for C in S["channels"]) or "*ninguno: elige abajo*"
     embed.add_field(name="💬 Canales que dan puntos", value=Channels[:1024], inline=False)

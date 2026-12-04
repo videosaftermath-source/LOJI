@@ -1,5 +1,5 @@
 """
-Levels (see core/levels.py): XP for chatting, roles by XP, /niveles ver · top · era-tatsu · xp,
+Levels (see core/levels.py): XP for chatting, roles by XP, /rank, /niveles top · era-tatsu · puntos,
 and the "new era" launch steps (import Tatsu's ranking, take the old level roles away, give the Era Tatsu role).
 """
 
@@ -160,8 +160,9 @@ class Levels(commands.Cog):
 
     niveles = app_commands.Group(name="niveles", description="Puntos por chatear y roles", guild_only=True)
 
-    @niveles.command(name="ver", description="Tu tarjeta: puntos, puesto y siguiente rol (o la de otra persona)")
-    async def ver(self, interaction: discord.Interaction, miembro: discord.Member | None = None):
+    @app_commands.command(name="rank", description="Tu tarjeta: puntos, puesto y siguiente rol (o la de otra persona)")
+    @app_commands.guild_only()
+    async def rank(self, interaction: discord.Interaction, miembro: discord.Member | None = None):
         from cogs.Modules.Growth.cards import CardFile
 
         await interaction.response.defer()

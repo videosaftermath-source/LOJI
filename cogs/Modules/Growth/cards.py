@@ -1,5 +1,5 @@
 """
-Rank cards (core/rank_card.py): /niveles ver and /tarjeta ver show them; /tarjeta fondo picks one of the server's
+Rank cards (core/rank_card.py): /rank and /tarjeta ver show them; /tarjeta fondo picks one of the server's
 banners; /tarjeta subir (only with the server tag) sends your own banner to staff, who approve or reject it.
 If you take the tag off, the card goes back to your last server banner (your own one comes back with the tag).
 """
@@ -111,7 +111,9 @@ async def Badges(member: discord.Member, era: dict | None) -> list[tuple[str, tu
     Tier = vip.MemberTier(member)
     if Tier:
         Out.append((vip.TIERS[Tier]["name"], TIER_COLORS[Tier]))
-    if getattr(member, "premium_since", None):
+    from cogs.Modules.Community.icons import IsBooster
+
+    if IsBooster(member):  # the boost date or Discord's Server Booster role
         Out.append(("Booster", (244, 127, 255)))
     if HasTag(member):
         Out.append(("Tag", (88, 101, 242)))

@@ -18,7 +18,7 @@ Con **🏅 Rol por puntos**: un rol y los puntos necesarios (0 = quitarlo).
 - Si el staff quita puntos, los roles se corrigen solos.
 
 ## Comandos
-- `/niveles ver [miembro]` (o `/tarjeta ver`): la **tarjeta** en imagen, con fondo, avatar, puesto, progreso al siguiente rol, puntos y su puesto en la Era Tatsu.
+- `/rank [miembro]` (o `/tarjeta ver`): la **tarjeta** en imagen, con fondo, avatar, puesto, progreso al siguiente rol, puntos y su puesto en la Era Tatsu.
 - `/perfil [miembro]`: el **perfil** en imagen (dentro de un embed): fondo, avatar, rango actual, insignias (Era Tatsu, tier VIP, booster, tag, staff), su frase, puntos, puesto, karma (cuando exista) y monedas. El fondo es el mismo que el de la tarjeta.
 - `/tarjeta bio [texto]`: la frase del perfil (hasta 120 caracteres, sin enlaces ni menciones; vacío = quitarla).
 - `/tarjeta fondo`: elegir entre los **12 fondos** del servidor (galería numerada + menú).

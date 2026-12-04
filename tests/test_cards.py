@@ -156,5 +156,7 @@ def test_the_profile_card_and_bio(X):
     X.Tags[Uid] = True
     Names = [B[0] for B in run(X.cc.Badges(X.Ana, {"rank": 7}))]
     assert Names == ["Era Tatsu #7", "Tag", "Staff"]
+    Booster = N(id=1, guild=N(id=1, premium_subscriber_role=N(id=3)), roles=[N(id=3)], premium_since=None)  # Discord's booster role is enough
+    assert "Booster" in [B[0] for B in run(X.cc.Badges(Booster, None))]
     File, Color = run(X.cc.ProfileFile(X.Ana))
     assert File.filename == "perfil.webp" and Image.open(File.fp).size == (1500, 920) and Color == 0x9B59B6  # Asentado's color

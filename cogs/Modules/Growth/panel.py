@@ -33,7 +33,7 @@ async def MainEmbed(guild: discord.Guild) -> discord.Embed:
     embed.add_field(
         name="📈 Niveles",
         value=("🟢 Dando XP" if Lv["enabled"] else "⏸️ Sin dar XP") + f" · {len(Lv['channels'])} canal{'es' if len(Lv['channels']) != 1 else ''} · {len(Lv['roles'])} roles por XP"
-        + "\n-# La nueva era: `/niveles ver · top · era-tatsu`",
+        + "\n-# La nueva era: `/rank` · `/niveles top · era-tatsu`",
         inline=False,
     )
     C = (await Store().Get(guild.id))["lojichat"]
