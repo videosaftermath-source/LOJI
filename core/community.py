@@ -412,3 +412,6 @@ SECTIONS["vip"] = _VIP_SETTINGS
 from core.giveaways import SETTINGS as _GIVEAWAY_SETTINGS  # noqa: E402
 
 SECTIONS["giveaways"] = _GIVEAWAY_SETTINGS
+from core.levels import SETTINGS as _LEVEL_SETTINGS  # noqa: E402
+
+SECTIONS["levels"] = _LEVEL_SETTINGS

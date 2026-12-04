@@ -1,6 +1,6 @@
 # Política de privacidad de LOJI · LOJI Privacy Policy
 
-*Última actualización / Last updated: 03/12/2026*
+*Última actualización / Last updated: 04/12/2026*
 
 [Español](#español) · [English](#english)
 
@@ -21,6 +21,7 @@ En una base de datos privada (MongoDB) que solo usa el bot:
 - **Economía:** saldo, objetos, mascotas y fechas de los comandos que usas.
 - **Recompensas por vanity o tag:** solo **si cumples o no** y desde cuándo. **Nunca guardamos el texto de tu estado.**
 - **AFK (`/afk`):** mientras estás AFK, tu razón, desde cuándo, tu apodo anterior y quién te mencionó (con el enlace al mensaje, nunca su texto). Se borra en cuanto vuelves a escribir.
+- **Niveles:** tu XP, cuántos mensajes te dieron XP y cuándo fue el último (nunca el texto). Y, de la era anterior, tus puntos y tu puesto en el ranking de Tatsu (copiados de su API).
 - **Sorteos:** en qué sorteos participas, cuándo entraste, lo que pagaste de entrada y si ganaste.
 - **Tiers VIP (Ko-fi):** tu tier, tu rol personalizado y a quién se lo diste, tu canal de voz VIP, las mascotas que elegiste y cuándo recibiste las monedas del mes. Ko-fi gestiona el pago; LOJI no ve ni guarda datos de pago.
 
@@ -37,6 +38,7 @@ En una base de datos privada (MongoDB) que solo usa el bot:
 ### Servicios de terceros
 
 - **Discord**, donde vive todo.
+- **Tatsu:** una sola vez, para copiar el ranking antiguo del servidor (IDs, puntos y puesto).
 - **Proveedor de IA: DeepSeek** (o Groq, según la configuración del bot). DeepSeek procesa los datos en **servidores en China**, según su propia política de privacidad. Usos: cuando el staff usa `/guia`, la pregunta escrita en el comando y la guía de sanciones se envían al proveedor de IA para generar la respuesta. Con el **reporte rápido**, se envían el mensaje reportado y algunos mensajes anteriores (con el nombre visible de sus autores). No se envía nada más del servidor y **no se usan datos para entrenar modelos de IA**.
 - El bot se aloja en un servidor privado; la base de datos no es accesible públicamente.
 
@@ -71,6 +73,7 @@ In a private MongoDB database used only by the bot:
 - **Economy:** balance, items, pets and when you used commands.
 - **Vanity/tag rewards:** only **whether you qualify** and since when. **We never store your status text.**
 - **AFK (`/afk`):** while you're AFK, your reason, since when, your previous nickname and who mentioned you (with the message link, never its text). Deleted as soon as you write again.
+- **Levels:** your XP, how many messages gave you XP and when the last one was (never their text). And, from the previous era, your points and rank in Tatsu's leaderboard (copied from its API).
 - **Giveaways:** which giveaways you entered, when, the entry fee you paid and whether you won.
 - **VIP tiers (Ko-fi):** your tier, your custom role and who you gave it to, your VIP voice channel, the pets you picked and when you got the monthly coins. Ko-fi handles payment; LOJI never sees or stores payment data.
 
@@ -87,6 +90,7 @@ In a private MongoDB database used only by the bot:
 ### Third-party services
 
 - **Discord**, where everything lives.
+- **Tatsu:** once, to copy the server's old leaderboard (user IDs, points and rank).
 - **AI provider: DeepSeek** (or Groq, depending on the bot's settings). DeepSeek processes data on **servers in China**, under its own privacy policy. Uses: when staff use `/guia`, the question typed in the command and the server's sanctions guide are sent to the AI provider to generate the answer. With **quick reports**, the reported message and a few earlier messages (with their authors' display names) are sent. Nothing else from the server is sent and **no data is used to train AI models**.
 - The bot is hosted on a private server; the database is not publicly reachable.
 
