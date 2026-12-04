@@ -138,3 +138,16 @@ def test_staff_xp_and_the_launch_steps(X, monkeypatch):
     Job = {"done": 0, "total": 0}
     run(X.Cog.GiveEra(X.G, Job))
     assert X.G.roles[7] in Old.roles and X.G.roles[7] in Ana.roles and Job["total"] == 2  # Ana had 5000 in Tatsu
+
+
+def test_weekends_and_xp_events():
+    from datetime import datetime, timedelta, timezone
+
+    Saturday = datetime(2026, 12, 5, 18, 0, tzinfo=timezone.utc)  # 13:00 in UTC-5
+    Friday = datetime(2026, 12, 5, 3, 0, tzinfo=timezone.utc)  # still Friday 22:00 in UTC-5
+    assert L.TimeBonus(SETTINGS, Saturday) == (1.5, "fin de semana") and L.TimeBonus(SETTINGS, Friday) == (1.0, None)
+    Launch = {**SETTINGS, "event_x": 2.0, "event_until": Saturday + timedelta(days=1)}
+    assert L.TimeBonus(Launch, Saturday) == (2.0, "evento")  # the launch x2 wins over the weekend x1.5, they don't stack
+    assert L.TimeBonus(Launch, Saturday + timedelta(days=2))[0] == 1.0  # the event is over (and it's Monday)
+    assert L.TimeBonus({**SETTINGS, "weekend_x": 1}, Saturday)[0] == 1.0
+    assert L.Level(242091, 68) == 59 and L.Level(242091, 150) == 40  # a wider curve: fewer levels for the same XP

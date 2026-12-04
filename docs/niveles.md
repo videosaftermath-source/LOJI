@@ -7,7 +7,9 @@ Se configura en `/config` → 🎉 Crecimiento y Entretenimiento → 📈 **Nive
 - **Multiplicadores:**
   - el **mayor** entre los roles con multiplicador que tenga la persona (no se suman);
   - **por** el extra de **tag o vanity** (x1.2 por defecto, el +20 % que promete la tarjeta de supporters).
-- **Curva:** el nivel *n* empieza en **68·n²** XP. Es la misma que Tatsu: 242.091 XP = nivel 59.
+- **Fines de semana:** sábado y domingo, **x1.5** (en la hora del servidor, UTC-5 por defecto).
+- **Eventos de XP:** un multiplicador temporal (por ejemplo **x2 durante 48 h** para el lanzamiento), en **📅 Fines de semana, eventos y curva**. Si coincide con el fin de semana, **cuenta el mayor**, no se suman. Los multiplicadores de rol y del tag sí se aplican encima.
+- **Curva:** el nivel *n* empieza en **separación·n²** XP. Con **68** es la misma que Tatsu (242.091 XP = nivel 59); con un número mayor, los niveles están más separados. Cambiarla no toca la XP ni los roles, solo el número de nivel que se ve.
 - **Al subir de nivel:** una reacción en el mensaje (⬆️, configurable).
 - **Al ganar un rol:** un mensaje en el mismo canal, sin ping: *"@X ahora es **@Rol** · nivel 9. Siguiente parada: @Rol2 (15.000 XP)."*
 

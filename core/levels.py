@@ -5,7 +5,8 @@ Levels (the "new era" after Tatsu): XP for chatting in the chosen channels, role
 - Multipliers: the best one among the member's roles (they don't stack), times the supporter bonus (+20 % with
   the tag or the vanity, as the supporters card promises).
 - Roles by XP (the same thresholds as with Tatsu). By default only the highest one reached is kept; it can stack.
-- The level is only what's shown: level n needs CURVE * n² XP (with 68 it matches Tatsu: 242.091 XP ≈ level 59).
+- The level is only what's shown: level n needs curve * n² XP (with 68 it matches Tatsu: 242.091 XP ≈ level 59).
+- Weekends (x1.5) and temporary XP events (x2 for the launch...): the bigger one counts; they multiply the rest.
 - Tatsu's all-time ranking is kept as a snapshot ("Era Tatsu"): a hall of fame and a role, no XP.
 
 Pure logic here (no Discord), so it can be tested.
@@ -13,7 +14,7 @@ Pure logic here (no Discord), so it can be tested.
 
 import math
 import random
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 LEVELS = "levels"  # "<guild>:<user>" -> {"xp", "last_at", "messages"}
 TATSU = "tatsu_era"  # "<guild>:<user>" -> {"score", "rank"} (the snapshot)
@@ -32,6 +33,11 @@ SETTINGS = {
     "stack": False,  # False: only the highest role reached; True: all of them
     "multipliers": [],  # [{"role": id, "x": 1.5}]
     "supporter_bonus": 1.2,  # with the tag or the vanity
+    "curve": 68,  # level n needs curve * n² XP (68 = Tatsu's)
+    "weekend_x": 1.5,  # Saturday and Sunday (1 = off)
+    "utc_offset": -5,  # the server's hour, for the weekend
+    "event_x": 1.0,  # a temporary XP event (x2 for the launch weekend...)
+    "event_until": None,
     "reaction": "⬆️",  # on the message that levels up (empty = none)
     "role_message": "{user} ahora es **{rol}** · nivel {nivel}. Siguiente parada: {siguiente}.",
     "tatsu_key": None,
@@ -45,18 +51,34 @@ def Now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def Level(xp: int) -> int:
-    return int(math.isqrt(max(0, int(xp)) // CURVE))
+def Level(xp: int, curve: int = CURVE) -> int:
+    return int(math.isqrt(max(0, int(xp)) // max(1, int(curve))))
 
 
-def XpFor(level: int) -> int:
-    return CURVE * level * level
+def XpFor(level: int, curve: int = CURVE) -> int:
+    return int(curve) * level * level
 
 
-def Progress(xp: int) -> tuple[int, int, int]:
+def Progress(xp: int, curve: int = CURVE) -> tuple[int, int, int]:
     """(level, XP into this level, XP this level takes)."""
-    Lv = Level(xp)
-    return Lv, int(xp) - XpFor(Lv), XpFor(Lv + 1) - XpFor(Lv)
+    Lv = Level(xp, curve)
+    return Lv, int(xp) - XpFor(Lv, curve), XpFor(Lv + 1, curve) - XpFor(Lv, curve)
+
+
+def Aware(dt):
+    return dt.replace(tzinfo=timezone.utc) if dt is not None and dt.tzinfo is None else dt
+
+
+def TimeBonus(settings: dict, now: datetime) -> tuple[float, str | None]:
+    """(XP multiplier for right now, why): the weekend or a running XP event; if both, the bigger one."""
+    Options = [(1.0, None)]
+    Local = now + timedelta(hours=float(settings.get("utc_offset") or 0))
+    if float(settings.get("weekend_x") or 1) > 1 and Local.weekday() >= 5:
+        Options.append((float(settings["weekend_x"]), "fin de semana"))
+    Until = Aware(settings.get("event_until"))
+    if float(settings.get("event_x") or 1) > 1 and Until and now < Until:
+        Options.append((float(settings["event_x"]), "evento"))
+    return max(Options, key=lambda O: O[0])
 
 
 def Bar(done: int, total: int, width: int = 14) -> str:

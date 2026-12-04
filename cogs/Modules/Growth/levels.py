@@ -103,7 +103,8 @@ class Levels(commands.Cog):
 
         Roles = {R.id for R in member.roles}
         if amount is None:
-            amount = L.Grant(s, L.Multiplier(Roles, s["multipliers"], IsSupporter(member.guild.id, member.id), s["supporter_bonus"]))
+            Time, _ = L.TimeBonus(s, L.Now())
+            amount = L.Grant(s, L.Multiplier(Roles, s["multipliers"], IsSupporter(member.guild.id, member.id), s["supporter_bonus"]) * Time)
         Doc = await Db()[L.LEVELS].find_one_and_update(
             {"_id": Key(member.guild.id, member.id)},
             {"$inc": {"xp": amount, "messages": 1 if message else 0}, "$set": {"guild_id": member.guild.id, "user_id": member.id, "last_at": L.Now()}},
@@ -112,7 +113,7 @@ class Levels(commands.Cog):
         if Doc["xp"] < 0:  # staff took more than they had
             Doc = await Db()[L.LEVELS].find_one_and_update({"_id": Doc["_id"]}, {"$set": {"xp": 0}}, return_document=ReturnDocument.AFTER)
         New, Old = int(Doc["xp"]), int(Doc["xp"]) - amount
-        if message and L.Level(New) > L.Level(Old) and s.get("reaction"):
+        if message and L.Level(New, s["curve"]) > L.Level(Old, s["curve"]) and s.get("reaction"):
             try:
                 await message.add_reaction(s["reaction"])
             except discord.HTTPException:
@@ -138,7 +139,7 @@ class Levels(commands.Cog):
             Top = max(AddRoles, key=lambda R: next((int(X["xp"]) for X in L.Rewards(s) if X["role"] == R.id), 0))
             Next = L.NextReward(xp, s)
             NextRole = Guild.get_role(Next["role"]) if Next else None
-            Text = (s["role_message"].replace("{user}", member.mention).replace("{rol}", Top.mention).replace("{nivel}", str(L.Level(xp)))
+            Text = (s["role_message"].replace("{user}", member.mention).replace("{rol}", Top.mention).replace("{nivel}", str(L.Level(xp, s["curve"])))
                     .replace("{siguiente}", f"{NextRole.mention} ({L.Coins(Next['xp'])} XP)" if NextRole else "la cima, no hay más arriba"))
             try:
                 await channel.send(Text, allowed_mentions=NONE)
@@ -173,7 +174,7 @@ class Levels(commands.Cog):
         S = await Settings(interaction.guild.id)
         Doc = await Db()[L.LEVELS].find_one({"_id": Key(interaction.guild.id, Member.id)}) or {}
         Xp = int(Doc.get("xp") or 0)
-        Lv, Done, Need = L.Progress(Xp)
+        Lv, Done, Need = L.Progress(Xp, S["curve"])
         Rank = await Db()[L.LEVELS].count_documents({"guild_id": interaction.guild.id, "xp": {"$gt": Xp}}) + 1 if Xp else None
         embed = discord.Embed(color=Member.colour if Member.colour.value else LOJI_RED)
         embed.set_author(name=Member.display_name, icon_url=Member.display_avatar.url)
@@ -184,8 +185,9 @@ class Levels(commands.Cog):
         if NextRole:
             embed.add_field(name="Siguiente rol", value=f"{NextRole.mention} en {L.Coins(Next['xp'] - Xp)} XP", inline=True)
         X = L.Multiplier({R.id for R in Member.roles}, S["multipliers"], IsSupporter(interaction.guild.id, Member.id), S["supporter_bonus"])
-        if X > 1:
-            embed.add_field(name="Multiplicador", value=f"x{X:g}", inline=True)
+        Time, Why = L.TimeBonus(S, L.Now())
+        if X * Time > 1:
+            embed.add_field(name="Multiplicador", value=f"x{X * Time:g}" + (f" · incluye x{Time:g} por {Why}" if Why else ""), inline=True)
         Era = await Db()[L.TATSU].find_one({"_id": Key(interaction.guild.id, Member.id)})
         if Era:
             embed.add_field(name="Era Tatsu", value=f"#{Era['rank']} · {L.Coins(Era['score'])} pts", inline=True)
@@ -193,10 +195,11 @@ class Levels(commands.Cog):
         await interaction.response.send_message(embed=embed, allowed_mentions=NONE)
 
     async def Board(self, interaction: discord.Interaction, collection: str, field: str, title: str, page: int):
+        Curve = (await Settings(interaction.guild.id))["curve"]
         Docs = await Db()[collection].find({"guild_id": interaction.guild.id}).sort(field, -1).skip((page - 1) * 10).limit(10).to_list(length=10)
         Lines = []
         for I, D in enumerate(Docs, (page - 1) * 10 + 1):
-            Extra = f"nivel {L.Level(D['xp'])} · {L.Coins(D['xp'])} XP" if field == "xp" else f"{L.Coins(D['score'])} pts"
+            Extra = f"nivel {L.Level(D['xp'], Curve)} · {L.Coins(D['xp'])} XP" if field == "xp" else f"{L.Coins(D['score'])} pts"
             Lines.append(f"`#{I}` <@{D['user_id']}> · {Extra}")
         embed = discord.Embed(title=title, color=LOJI_RED, description="\n".join(Lines) or "Nadie todavía.")
         Mine = await Db()[collection].find_one({"_id": Key(interaction.guild.id, interaction.user.id)})
@@ -222,8 +225,9 @@ class Levels(commands.Cog):
         if cantidad == 0 or miembro.bot:
             return await interaction.response.send_message("Nada que hacer.", ephemeral=True)
         await interaction.response.defer(ephemeral=True)
-        Doc = await self.Give(miembro, await Settings(interaction.guild.id), None, cantidad)
-        await interaction.followup.send(f"{miembro.mention} ahora tiene **{L.Coins(Doc['xp'])}** XP (nivel {L.Level(Doc['xp'])}).", ephemeral=True, allowed_mentions=NONE)
+        S = await Settings(interaction.guild.id)
+        Doc = await self.Give(miembro, S, None, cantidad)
+        await interaction.followup.send(f"{miembro.mention} ahora tiene **{L.Coins(Doc['xp'])}** XP (nivel {L.Level(Doc['xp'], S['curve'])}).", ephemeral=True, allowed_mentions=NONE)
 
     # ---------------- the launch steps (from /config) ----------------
 

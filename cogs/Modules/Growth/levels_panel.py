@@ -23,7 +23,7 @@ async def LevelsEmbed(guild: discord.Guild, cog) -> discord.Embed:
     embed.description = (
         ("🟢 **Dando XP**" if S["enabled"] else "⏸️ **Sin dar XP todavía**")
         + f" · {S['min_xp']}–{S['max_xp']} XP por mensaje, como mucho cada {S['cooldown'] // 60 if S['cooldown'] % 60 == 0 else S['cooldown']} "
-        + ("min" if S["cooldown"] % 60 == 0 else "s") + f" · nivel n = {L.CURVE}·n² XP\n"
+        + ("min" if S["cooldown"] % 60 == 0 else "s") + f" · nivel n = {S['curve']}·n² XP\n"
         + "-# `/niveles ver · top · era-tatsu` para todos · `/niveles xp` para administración"
     )
     Channels = " ".join(f"<#{C}>" for C in S["channels"]) or "*ninguno: elige abajo*"
@@ -33,6 +33,15 @@ async def LevelsEmbed(guild: discord.Guild, cog) -> discord.Embed:
     Mult = "\n".join(f"<@&{M['role']}> x{M['x']:g}" for M in S["multipliers"]) or "*ninguno*"
     embed.add_field(name="✖️ Multiplicadores (cuenta el mayor)", value=f"{Mult}\nCon tag o vanity: x{S['supporter_bonus']:g} extra"[:1024], inline=True)
     embed.add_field(name="⬆️ Al subir", value=f"Reacción {S['reaction'] or '—'} · mensaje solo al ganar rol", inline=True)
+    Time, Why = L.TimeBonus(S, L.Now())
+    Until = L.Aware(S.get("event_until"))
+    Event = (f"⚡ **Evento x{S['event_x']:g}** hasta {discord.utils.format_dt(Until, 'f')}" if Until and Until > L.Now() and S["event_x"] > 1 else "Sin evento de XP")
+    embed.add_field(
+        name="📅 Fines de semana y eventos",
+        value=(f"Sábado y domingo x{S['weekend_x']:g}" if S["weekend_x"] > 1 else "Fines de semana sin extra") + f" (UTC{S['utc_offset']:+g})\n{Event}"
+        + (f"\n**Ahora mismo: x{Time:g} por {Why}**" if Why else ""),
+        inline=False,
+    )
     Imported = S.get("imported") or {}
     At = Imported.get("at") or L.Now()
     At = At if At.tzinfo else At.replace(tzinfo=timezone.utc)  # Mongo gives naive UTC dates
@@ -84,6 +93,10 @@ class LevelsPanel(Owned):
         S = await Settings(interaction.guild.id)
         await Store().Set(interaction.guild.id, "levels", {"stack": not S["stack"]})
         await LevelsPanel.Open(interaction, self.author, "✅ Ahora los roles " + ("se acumulan." if not S["stack"] else "se reemplazan: solo el más alto."))
+
+    @ui.button(label="Fines de semana, eventos y curva", emoji="📅", style=discord.ButtonStyle.grey, row=2)
+    async def Pace(self, interaction: discord.Interaction, _):
+        await interaction.response.send_modal(PaceModal(self.author, await Settings(interaction.guild.id)))
 
     @ui.button(label="Era Tatsu y clave", emoji="🏛️", style=discord.ButtonStyle.grey, row=2)
     async def Era(self, interaction: discord.Interaction, _):
@@ -156,6 +169,44 @@ class TuneModal(ui.Modal, title="Ajustes de niveles"):
         await Store().Set(interaction.guild.id, "levels", {"min_xp": Low, "max_xp": High, "cooldown": Cool, "supporter_bonus": Bonus,
                                                            "reaction": self.reaction.value.strip() or None})
         await LevelsPanel.Open(interaction, self.author, "✅ Guardado.")
+
+
+class PaceModal(ui.Modal, title="Fines de semana, eventos y curva"):
+    def __init__(self, author, s: dict):
+        super().__init__()
+        self.author = author
+        self.weekend = Field("Fines de semana: multiplicador (1 = nada)", f"{s['weekend_x']:g}", 5, long=False, required=True)
+        self.offset = Field("Hora del servidor: UTC… (p. ej. -5)", f"{s['utc_offset']:g}", 5, long=False, required=True)
+        self.event = Field("Evento de XP: multiplicador (1 = terminarlo)", f"{s['event_x']:g}", 5, long=False, required=True)
+        self.length = Field("Evento: cuánto dura (48h, 2d…; vacío = igual)", "", 20, long=False)
+        self.curve = Field("Separación de niveles (68 = la de Tatsu)", str(s["curve"]), 4, long=False, required=True)
+        for F in (self.weekend, self.offset, self.event, self.length, self.curve):
+            self.add_item(F)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        from core.giveaways import ParseDuration
+
+        try:
+            Weekend = round(float(self.weekend.value.replace(",", ".")), 2)
+            Offset = float(self.offset.value.replace(",", "."))
+            Event = round(float(self.event.value.replace(",", ".")), 2)
+            Curve = int(self.curve.value)
+            assert 1 <= Weekend <= 5 and -12 <= Offset <= 14 and 1 <= Event <= 10 and 10 <= Curve <= 1000
+        except (ValueError, AssertionError):
+            return await interaction.response.send_message("❌ Multiplicadores de 1 a 5 (evento hasta 10), UTC de -12 a 14 y separación de 10 a 1000.", ephemeral=True)
+        Changes = {"weekend_x": Weekend, "utc_offset": Offset, "event_x": Event, "curve": Curve}
+        S = await Settings(interaction.guild.id)
+        if Event <= 1:
+            Changes["event_until"] = None
+        elif self.length.value.strip():
+            try:
+                Changes["event_until"] = L.Now() + ParseDuration(self.length.value)
+            except ValueError as e:
+                return await interaction.response.send_message(f"❌ {e}", ephemeral=True)
+        elif not (L.Aware(S.get("event_until")) and L.Aware(S["event_until"]) > L.Now()):
+            return await interaction.response.send_message("❌ Para empezar un evento, dime cuánto dura (por ejemplo `48h`).", ephemeral=True)
+        await Store().Set(interaction.guild.id, "levels", Changes)
+        await LevelsPanel.Open(interaction, self.author, "✅ Guardado." + (" ⚡ Evento de XP en marcha." if Event > 1 else ""))
 
 
 class EraModal(ui.Modal, title="Era Tatsu"):
