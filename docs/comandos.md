@@ -15,7 +15,7 @@ Todo se **configura en `/config`** y todo se **explica en `/ayuda`**.
 | `/juegos` | Guía de los juegos del casino |
 | `/tutorial marcha` | Práctica gratis de La Larga Marcha |
 | `/privacidad` | Tus datos y si participas en las recompensas por vanity o tag |
-| `/niveles ver · top · era-tatsu` | Tu nivel, el ranking de la nueva era y el salón de la fama de Tatsu |
+| `/niveles ver · top · era-tatsu` · `/tarjeta ver · fondo · subir` | Tu tarjeta de puntos, el ranking, el salón de la fama de Tatsu, elegir fondo y subir tu banner (con tag) |
 | `/afk [razón]` | Pone [AFK] en tu apodo, avisa a quien te mencione y al volver te dice cuánto tiempo estuviste fuera y dónde te mencionaron |
 | `/vip beneficios · voz · mencion · mascota` | Tiers VIP: tus beneficios, tu canal, tu respuesta al mencionarte, tus mascotas |
 | `/vip rol crear · editar · dar · quitar · ver` · `/vip historico dar · quitar · ver` | Tu rol personalizado y el Histórico (Leyenda) |

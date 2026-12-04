@@ -22,6 +22,7 @@ En una base de datos privada (MongoDB) que solo usa el bot:
 - **Recompensas por vanity o tag:** solo **si cumples o no** y desde cuándo. **Nunca guardamos el texto de tu estado.**
 - **AFK (`/afk`):** mientras estás AFK, tu razón, desde cuándo, tu apodo anterior y quién te mencionó (con el enlace al mensaje, nunca su texto). Se borra en cuanto vuelves a escribir.
 - **Niveles:** tu XP, cuántos mensajes te dieron XP y cuándo fue el último (nunca el texto). Y, de la era anterior, tus puntos y tu puesto en el ranking de Tatsu (copiados de su API).
+- **Tarjeta:** el fondo que elegiste y, si llevas el tag y subiste tu propio banner, esa imagen (recortada). Puedes pedir que se borre abriendo un ticket.
 - **Sorteos:** en qué sorteos participas, cuándo entraste, lo que pagaste de entrada y si ganaste.
 - **Tiers VIP (Ko-fi):** tu tier, tu rol personalizado y a quién se lo diste, tu canal de voz VIP, las mascotas que elegiste y cuándo recibiste las monedas del mes. Ko-fi gestiona el pago; LOJI no ve ni guarda datos de pago.
 
@@ -74,6 +75,7 @@ In a private MongoDB database used only by the bot:
 - **Vanity/tag rewards:** only **whether you qualify** and since when. **We never store your status text.**
 - **AFK (`/afk`):** while you're AFK, your reason, since when, your previous nickname and who mentioned you (with the message link, never its text). Deleted as soon as you write again.
 - **Levels:** your XP, how many messages gave you XP and when the last one was (never their text). And, from the previous era, your points and rank in Tatsu's leaderboard (copied from its API).
+- **Card:** the background you picked and, if you wear the tag and uploaded your own banner, that image (cropped). You can ask for it to be deleted by opening a ticket.
 - **Giveaways:** which giveaways you entered, when, the entry fee you paid and whether you won.
 - **VIP tiers (Ko-fi):** your tier, your custom role and who you gave it to, your VIP voice channel, the pets you picked and when you got the monthly coins. Ko-fi handles payment; LOJI never sees or stores payment data.
 

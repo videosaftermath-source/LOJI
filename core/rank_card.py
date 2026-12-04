@@ -1,0 +1,302 @@
+"""
+The rank card (like Tatsu's): the member's banner as background, avatar, name, position, progress to the next role
+and points. Banners: the server's (assets/banners, 1500x600) or the one they uploaded (tag holders, approved).
+
+Names are drawn as people write them: fancy unicode letters (𝐕𝐢𝐧𝐜𝐞) are turned into normal ones, emojis are drawn
+in color, and anything Inter can't draw falls back to DejaVu.
+"""
+
+import io
+import os
+import unicodedata
+from functools import lru_cache
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FONTS = os.path.join(ROOT, "assets", "fonts")
+BANNERS = os.path.join(ROOT, "assets", "banners")
+W, H = 1500, 600
+RADIUS = 44
+
+# The server's banners: id -> (name shown, file)
+BANNER_LIST = [
+    ("01_seda_abstracta", "Seda abstracta"), ("02_papel_enso", "Papel y ensō"), ("03_ciudad_noche", "Ciudad de noche"),
+    ("04_sakura_mankai", "Sakura · Mankai"), ("05_loto_hana", "Loto · Hana"), ("06_espacio", "Espacio"),
+    ("07_geometrico_seigaiha", "Seigaiha"), ("08_acuarela_sumie", "Acuarela sumi-e"), ("09_chica_qipao", "Qipao"),
+    ("10_chica_sobre_rojo", "Sobre rojo"), ("11_navidad_torii", "Navidad · Torii"), ("12_navidad_esferas", "Navidad · Esferas"),
+]
+DEFAULT_BANNER = "01_seda_abstracta"
+NAMES = dict(BANNER_LIST)
+
+
+def BannerPath(banner_id: str) -> str | None:
+    if banner_id not in NAMES:
+        return None
+    return os.path.join(BANNERS, f"{banner_id}.jpg")
+
+
+@lru_cache(maxsize=16)
+def BannerImage(banner_id: str) -> Image.Image:
+    Path = BannerPath(banner_id) or BannerPath(DEFAULT_BANNER)
+    return Image.open(Path).convert("RGB")
+
+
+def Cover(image: Image.Image, size=(W, H)) -> Image.Image:
+    """Crops and scales to fill `size` (keeps the centre)."""
+    return ImageOps.fit(image.convert("RGB"), size, Image.LANCZOS, centering=(0.5, 0.5))
+
+
+def PrepareUpload(data: bytes) -> bytes:
+    """A banner someone uploaded -> 1500x600 JPEG (cropped to fit). Raises ValueError if it isn't an image."""
+    try:
+        Picture = Image.open(io.BytesIO(data))
+        Picture.load()
+    except Exception:
+        raise ValueError("Eso no es una imagen que pueda abrir (usa PNG, JPG o WEBP).")
+    if Picture.width < 600 or Picture.height < 240:
+        raise ValueError("La imagen es muy pequeña: mínimo 600×240 (lo ideal, 1500×600).")
+    Out = io.BytesIO()
+    Cover(ImageOps.exif_transpose(Picture)).save(Out, "JPEG", quality=88, optimize=True, progressive=True)
+    return Out.getvalue()
+
+
+# ---------------- text ----------------
+
+
+@lru_cache(maxsize=64)
+def Font(size: int, weight: str = "bold") -> ImageFont.FreeTypeFont:
+    File = {"bold": "Inter-Bold.otf", "semi": "Inter-SemiBold.otf"}[weight]
+    try:
+        return ImageFont.truetype(os.path.join(FONTS, File), size)
+    except OSError:
+        return ImageFont.truetype(os.path.join(FONTS, "DejaVuSans-Bold.ttf"), size)
+
+
+@lru_cache(maxsize=16)
+def Fallback(size: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(os.path.join(FONTS, "DejaVuSans-Bold.ttf"), size)
+
+
+def Pixels(font: ImageFont.FreeTypeFont, char: str) -> bytes:
+    Size = font.size * 2
+    Canvas = Image.new("L", (Size, Size), 0)
+    ImageDraw.Draw(Canvas).text((font.size // 2, 0), char, font=font, fill=255)
+    return Canvas.tobytes()
+
+
+@lru_cache(maxsize=4096)
+def HasGlyph(font: ImageFont.FreeTypeFont, char: str) -> bool:
+    """False when the font would draw its "missing" box for this character."""
+    if char.isspace():
+        return True
+    return Pixels(font, char) != Pixels(font, "\U0010FFFD")
+
+
+def IsEmoji(char: str) -> bool:
+    C = ord(char)
+    return 0x1F000 <= C <= 0x1FAFF or 0x2600 <= C <= 0x27BF or 0x2B00 <= C <= 0x2BFF or C in (0x203C, 0x2049, 0x2122, 0x2139, 0x3030, 0x303D)
+
+
+JOINERS = {0x200D, 0xFE0F, 0xFE0E, 0x20E3} | set(range(0x1F3FB, 0x1F400)) | set(range(0xE0020, 0xE0080))
+
+
+def Clean(text: str) -> str:
+    """Fancy letters -> normal ones (𝐕𝐢𝐧𝐜𝐞 -> Vince), without touching emojis."""
+    return "".join(C if IsEmoji(C) or ord(C) in JOINERS else unicodedata.normalize("NFKC", C) for C in text or "")
+
+
+def Runs(text: str, font) -> list[tuple[str, str]]:
+    """[(kind, text)] with kind "text", "fallback" or "emoji" (emoji sequences kept together)."""
+    Out: list[list] = []
+    Chars = list(text)
+    I = 0
+    while I < len(Chars):
+        C = Chars[I]
+        if IsEmoji(C):
+            Seq = C
+            I += 1
+            while I < len(Chars) and (ord(Chars[I]) in JOINERS or (Seq.endswith("‍") and IsEmoji(Chars[I]))):
+                Seq += Chars[I]
+                I += 1
+            Out.append(["emoji", Seq])
+            continue
+        if ord(C) in JOINERS:
+            I += 1
+            continue
+        Kind = "text" if HasGlyph(font, C) else "fallback"
+        if Out and Out[-1][0] == Kind:
+            Out[-1][1] += C
+        else:
+            Out.append([Kind, C])
+        I += 1
+    return [(K, T) for K, T in Out]
+
+
+def EmojiImage(seq: str, size: int) -> Image.Image | None:
+    from core.economy.cards import UnicodeEmoji
+
+    Picture = UnicodeEmoji(seq)
+    if Picture is None:
+        return None
+    Ratio = size / max(Picture.width, Picture.height)
+    return Picture.resize((max(1, round(Picture.width * Ratio)), max(1, round(Picture.height * Ratio))), Image.LANCZOS)
+
+
+def RunWidth(kind: str, text: str, font) -> float:
+    if kind == "emoji":
+        return font.size * 1.1
+    return (font if kind == "text" else Fallback(font.size)).getlength(text)
+
+
+def TextWidth(text: str, font) -> float:
+    return sum(RunWidth(K, T, font) for K, T in Runs(text, font))
+
+
+def Fit(text: str, font, width: float) -> str:
+    if TextWidth(text, font) <= width:
+        return text
+    while text and TextWidth(text + "…", font) > width:
+        text = text[:-1]
+    return text.rstrip() + "…"
+
+
+def DrawText(canvas: Image.Image, xy, text: str, font, fill, shadow: bool = True, anchor_right: bool = False):
+    """Draws text with emojis and fallback glyphs; y is the top of the line."""
+    X, Y = xy
+    if anchor_right:
+        X -= TextWidth(text, font)
+    Layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    D = ImageDraw.Draw(Layer)
+    Ascent = font.getmetrics()[0]
+    Cursor = X
+    Emojis = []
+    for Kind, Part in Runs(text, font):
+        if Kind == "emoji":
+            Emojis.append((Cursor, Part))
+            Cursor += RunWidth(Kind, Part, font)
+            continue
+        F = font if Kind == "text" else Fallback(font.size)
+        Offset = Ascent - F.getmetrics()[0]
+        D.text((Cursor, Y + Offset), Part, font=F, fill=fill)
+        Cursor += F.getlength(Part)
+    if shadow:
+        Shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+        Shadow.putalpha(Layer.getchannel("A").point(lambda A: int(A * 0.55)))
+        canvas.alpha_composite(Shadow.filter(ImageFilter.GaussianBlur(6)), (0, 3))
+    canvas.alpha_composite(Layer)
+    for Cx, Seq in Emojis:
+        Picture = EmojiImage(Seq, int(font.size * 0.95))
+        if Picture:
+            canvas.alpha_composite(Picture.convert("RGBA"), (int(Cx), int(Y + Ascent - Picture.height * 0.9)))
+
+
+# ---------------- the card ----------------
+
+
+def Overlay(card: Image.Image, paint):
+    """Draws semi-transparent shapes blended over the card (ImageDraw alone would replace the pixels)."""
+    Layer = Image.new("RGBA", card.size, (0, 0, 0, 0))
+    paint(ImageDraw.Draw(Layer))
+    card.alpha_composite(Layer)
+
+
+def Rounded(size, radius) -> Image.Image:
+    Mask = Image.new("L", size, 0)
+    ImageDraw.Draw(Mask).rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), radius=radius, fill=255)
+    return Mask
+
+
+def Coins(n: int) -> str:
+    return f"{int(n):,}".replace(",", ".")
+
+
+def Draw(background: Image.Image, avatar: bytes | None, name: str, rank: int | None, points: int, prev_points: int,
+         next_name: str | None, next_points: int | None, role_name: str | None, role_color: tuple | None,
+         era: tuple[int, int] | None, server: str) -> bytes:
+    """The card as WEBP bytes. role_color: the current reward role's color (the accent), or None."""
+    Accent = role_color or (187, 168, 150)
+    Card = Cover(background).convert("RGBA")
+    # Darker on the left (where the text is), lighter on the right (the art).
+    Shade = Image.new("L", (W, 1))
+    for X in range(W):
+        Shade.putpixel((X, 0), int(205 - 120 * (X / W)))
+    Card.alpha_composite(Image.merge("RGBA", (Image.new("L", (W, H), 8),) * 3 + (Shade.resize((W, H)),)))
+    # Glass column with the avatar.
+    Column = (40, 40, 400, H - 40)
+    Glass = Card.crop(Column).filter(ImageFilter.GaussianBlur(18))
+    Glass.alpha_composite(Image.new("RGBA", Glass.size, (255, 255, 255, 26)))
+    Card.paste(Glass, Column[:2], Rounded(Glass.size, 34))
+    Overlay(Card, lambda D: D.rounded_rectangle(Column, radius=34, outline=(255, 255, 255, 60), width=2))
+    Side = 280
+    if avatar:
+        try:
+            Face = ImageOps.fit(Image.open(io.BytesIO(avatar)).convert("RGBA"), (Side, Side), Image.LANCZOS)
+            Card.paste(Face, (80, 72), Rounded((Side, Side), 40))
+        except Exception:
+            avatar = None
+    if not avatar:
+        ImageDraw.Draw(Card).rounded_rectangle((80, 72, 80 + Side, 72 + Side), radius=40, fill=Accent + (255,))
+    # The pill under the avatar: the current role (or the Tatsu era).
+    Pill = (80, 392, 80 + Side, 462)
+    Overlay(Card, lambda D: D.rounded_rectangle(Pill, radius=35, fill=Accent + (190,), outline=(255, 255, 255, 70), width=2))
+    PillText = Fit(Clean(role_name) if role_name else "Sin rango aún", Font(30, "semi"), Side - 40)
+    PillFont = Font(30, "semi")
+    DrawText(Card, (80 + Side / 2 - TextWidth(PillText, PillFont) / 2, 409), PillText, PillFont, (255, 255, 255, 255))
+    if era:
+        Era = f"Era Tatsu #{era[0]}"
+        DrawText(Card, (80 + Side / 2 - TextWidth(Era, Font(24, "semi")) / 2, 490), Era, Font(24, "semi"), (255, 255, 255, 190), shadow=False)
+    # Name and position.
+    Left, Right = 450, W - 60
+    RankText = f"#{rank}" if rank else ""
+    RankFont = Font(76)
+    RankWidth = TextWidth(RankText, RankFont) if RankText else 0
+    NameFont = Font(66)
+    DrawText(Card, (Left, 78), Fit(Clean(name), NameFont, Right - Left - RankWidth - 40), NameFont, (255, 255, 255, 255))
+    if RankText:
+        DrawText(Card, (Right, 70), RankText, RankFont, (255, 255, 255, 255), anchor_right=True)
+    # Progress to the next role.
+    Bar = (Left, 250, Right, 318)
+    Overlay(Card, lambda D: D.rounded_rectangle(Bar, radius=34, fill=(255, 255, 255, 40), outline=(255, 255, 255, 70), width=2))
+    if next_points:
+        Done = max(0.0, min(1.0, (points - prev_points) / max(1, next_points - prev_points)))
+        Label = f"{Coins(points)} / {Coins(next_points)} · siguiente: {Clean(next_name or '')}"
+    else:
+        Done, Label = 1.0, "Todos los roles conseguidos"
+    if Done > 0:
+        Fill = int(Bar[0] + (Bar[2] - Bar[0]) * Done)
+        Layer = Image.new("RGBA", Card.size, (0, 0, 0, 0))
+        ImageDraw.Draw(Layer).rounded_rectangle((Bar[0], Bar[1], max(Fill, Bar[0] + 68), Bar[3]), radius=34, fill=Accent + (215,))
+        Card.alpha_composite(Layer)
+    LabelFont = Font(30, "semi")
+    Label = Fit(Label, LabelFont, Right - Left - 60)
+    DrawText(Card, ((Left + Right) / 2 - TextWidth(Label, LabelFont) / 2, 266), Label, LabelFont, (255, 255, 255, 255))
+    # Points.
+    DrawText(Card, (Left + 6, 352), "Puntos", Font(34, "semi"), (255, 255, 255, 210))
+    DrawText(Card, (Right, 346), Coins(points), Font(44), (255, 255, 255, 255), anchor_right=True)
+    Overlay(Card, lambda D: D.line((Left + 6, 420, Right, 420), fill=(255, 255, 255, 45), width=2))
+    DrawText(Card, (Left + 6, 500), Fit(Clean(server), Font(26, "semi"), 700) + " · la nueva era", Font(26, "semi"), (255, 255, 255, 150), shadow=False)
+    # Rounded corners.
+    Out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    Out.paste(Card, (0, 0), Rounded((W, H), RADIUS))
+    Buffer = io.BytesIO()
+    Out.save(Buffer, "WEBP", quality=88, method=4)
+    return Buffer.getvalue()
+
+
+def Gallery() -> bytes:
+    """All the server's banners in one image, numbered (to choose one)."""
+    Thumb = (450, 180)
+    Cols, Gap = 3, 18
+    Rows = (len(BANNER_LIST) + Cols - 1) // Cols
+    Sheet = Image.new("RGBA", (Cols * Thumb[0] + (Cols + 1) * Gap, Rows * Thumb[1] + (Rows + 1) * Gap), (17, 17, 20, 255))
+    for I, (Id, Name) in enumerate(BANNER_LIST):
+        X, Y = Gap + (I % Cols) * (Thumb[0] + Gap), Gap + (I // Cols) * (Thumb[1] + Gap)
+        Tile = Cover(BannerImage(Id), Thumb).convert("RGBA")
+        Sheet.paste(Tile, (X, Y), Rounded(Thumb, 18))
+        Overlay(Sheet, lambda D: D.rounded_rectangle((X + 10, Y + 10, X + 64, Y + 52), radius=12, fill=(0, 0, 0, 170)))
+        ImageDraw.Draw(Sheet).text((X + 37, Y + 31), f"{I + 1:02d}", font=Font(24), fill=(255, 255, 255, 255), anchor="mm")
+        DrawText(Sheet, (X + 14, Y + Thumb[1] - 46), Name, Font(24, "semi"), (255, 255, 255, 235))
+    Buffer = io.BytesIO()
+    Sheet.convert("RGB").save(Buffer, "JPEG", quality=86)
+    return Buffer.getvalue()

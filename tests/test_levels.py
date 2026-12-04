@@ -93,7 +93,7 @@ def test_chatting_gives_xp_once_per_cooldown_and_the_role(X):
     run(X.D[L.LEVELS].update_one({"_id": "1:5"}, {"$set": {"xp": 5500}}))
     run(X.Cog.on_message(Message()))
     assert X.G.roles[101] in Ana.roles and "<@&101>" in Sent[-1] and "<@&102>" in Sent[-1]  # the role, and the next one
-    assert Reactions[-1] == "⬆️" and 1 <= len(Reactions) <= 2  # 8 -> 9 (level 9 starts at 5.508 XP); the first message may also do 0 -> 1
+    assert Reactions == []  # points only: no level-up reactions, just the message when a role is won
 
 
 def test_staff_xp_and_the_launch_steps(X, monkeypatch):

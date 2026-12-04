@@ -5,7 +5,7 @@ Levels (the "new era" after Tatsu): XP for chatting in the chosen channels, role
 - Multipliers: the best one among the member's roles (they don't stack), times the supporter bonus (+20 % with
   the tag or the vanity, as the supporters card promises).
 - Roles by XP (the same thresholds as with Tatsu). By default only the highest one reached is kept; it can stack.
-- The level is only what's shown: level n needs curve * n² XP (with 68 it matches Tatsu: 242.091 XP ≈ level 59).
+- People see points (no level numbers), like Tatsu's rank card. Level() is kept for internal use only.
 - Weekends (x1.5) and temporary XP events (x2 for the launch...): the bigger one counts; they multiply the rest.
 - Tatsu's all-time ranking is kept as a snapshot ("Era Tatsu"): a hall of fame and a role, no XP.
 
@@ -38,8 +38,8 @@ SETTINGS = {
     "utc_offset": -5,  # the server's hour, for the weekend
     "event_x": 1.0,  # a temporary XP event (x2 for the launch weekend...)
     "event_until": None,
-    "reaction": "⬆️",  # on the message that levels up (empty = none)
-    "role_message": "{user} ahora es **{rol}** · nivel {nivel}. Siguiente parada: {siguiente}.",
+    "role_message": "{user} ahora es **{rol}**. Siguiente parada: {siguiente}.",
+    "approval_channel": None,  # where staff approve the banners people upload
     "tatsu_key": None,
     "era_role": None,  # the "Era Tatsu" role
     "era_min": 5000,  # Tatsu score needed for it

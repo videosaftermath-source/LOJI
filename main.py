@@ -195,6 +195,7 @@ class Client(commands.AutoShardedBot):
             "cogs.Modules.afk",
             "cogs.Modules.Growth.giveaways",
             "cogs.Modules.Growth.levels",
+            "cogs.Modules.Growth.cards",
             "cogs.Modules.Supporters.supporters",
             "cogs.Modules.Economy.basics",
             "cogs.Modules.Economy.admin",

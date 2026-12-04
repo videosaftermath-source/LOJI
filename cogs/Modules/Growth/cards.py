@@ -1,0 +1,268 @@
+"""
+Rank cards (core/rank_card.py): /niveles ver and /tarjeta ver show them; /tarjeta fondo picks one of the server's
+banners; /tarjeta subir (only with the server tag) sends your own banner to staff, who approve or reject it.
+If you take the tag off, the card goes back to your last server banner (your own one comes back with the tag).
+"""
+
+import asyncio
+import io
+import logging
+
+import discord
+from discord import app_commands, ui
+from discord.ext import commands
+
+from core import levels as L
+from core import rank_card as R
+from core.community import Store
+
+logger = logging.getLogger(__name__)
+LOJI_RED = discord.Color.from_rgb(150, 12, 18)
+NONE = discord.AllowedMentions.none()
+CARDS = "profile_cards"  # "<guild>:<user>" -> {"banner", "preset", "custom", "pending", "pending_at"}
+MAX_UPLOAD = 8 * 1024 * 1024
+
+
+def Db():
+    from core.db import db
+
+    return db
+
+
+def Key(guild_id: int, user_id: int) -> str:
+    return f"{guild_id}:{user_id}"
+
+
+def HasTag(member) -> bool:
+    from core.supporters import HasTag as Tag
+
+    return Tag(member, member.guild.id)
+
+
+def Staff(member: discord.Member) -> bool:
+    P = member.guild_permissions
+    return P.administrator or P.manage_guild or P.manage_messages
+
+
+async def Background(member: discord.Member, doc: dict | None, override: bytes | None = None):
+    """The card's background: an upload being previewed, their own banner (with the tag), or a server banner."""
+    from PIL import Image
+
+    if override:
+        return Image.open(io.BytesIO(override)).convert("RGB")
+    Doc = doc or {}
+    if Doc.get("banner") == "custom" and Doc.get("custom") and HasTag(member):
+        return Image.open(io.BytesIO(bytes(Doc["custom"]))).convert("RGB")
+    Preset = Doc.get("banner") if Doc.get("banner") in R.NAMES else Doc.get("preset")
+    return R.BannerImage(Preset if Preset in R.NAMES else R.DEFAULT_BANNER)
+
+
+async def CardFile(member: discord.Member, override: bytes | None = None, banner: str | None = None) -> discord.File:
+    """The member's rank card as a file to send. `override`: an uploaded banner; `banner`: a server banner to preview."""
+    Guild = member.guild
+    S = (await Store().Get(Guild.id))["levels"]
+    Doc = await Db()[L.LEVELS].find_one({"_id": Key(Guild.id, member.id)}) or {}
+    Points = int(Doc.get("xp") or 0)
+    Rank = await Db()[L.LEVELS].count_documents({"guild_id": Guild.id, "xp": {"$gt": Points}}) + 1 if Points else None
+    Got = L.Reached(Points, S)
+    Current = Guild.get_role(Got[-1]) if Got else None
+    Prev = next((int(X["xp"]) for X in L.Rewards(S) if Current and X["role"] == Current.id), 0)
+    Next = L.NextReward(Points, S)
+    NextRole = Guild.get_role(Next["role"]) if Next else None
+    Era = await Db()[L.TATSU].find_one({"_id": Key(Guild.id, member.id)})
+    Card = await Db()[CARDS].find_one({"_id": Key(Guild.id, member.id)})
+    if banner:
+        Back = R.BannerImage(banner)
+    else:
+        Back = await Background(member, Card, override)
+    try:
+        Avatar = await member.display_avatar.replace(size=256, static_format="png").read()
+    except (discord.HTTPException, ValueError):
+        Avatar = None
+    Color = Current.colour.to_rgb() if Current and Current.colour.value else None
+    Data = await asyncio.to_thread(
+        R.Draw, Back, Avatar, member.display_name, Rank, Points, Prev, NextRole.name if NextRole else None,
+        int(Next["xp"]) if NextRole else None, Current.name if Current else None, Color,
+        (int(Era["rank"]), int(Era["score"])) if Era else None, Guild.name,
+    )
+    return discord.File(io.BytesIO(Data), filename="tarjeta.webp")
+
+
+# ---------------- choosing a server banner ----------------
+
+
+class BannerPicker(ui.View):
+    def __init__(self, author: discord.Member, has_custom: bool):
+        super().__init__(timeout=600)
+        self.author = author
+        Options = [discord.SelectOption(label=f"{I:02d} · {Name}", value=Id) for I, (Id, Name) in enumerate(R.BANNER_LIST, 1)]
+        if has_custom:
+            Options.insert(0, discord.SelectOption(label="Mi banner propio", value="custom", description="El que te aprobó el staff (con el tag)"))
+        Pick = ui.Select(placeholder="Elige tu fondo", options=Options[:25])
+        Pick.callback = self.Choose
+        self.add_item(Pick)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return interaction.user.id == self.author.id
+
+    async def Choose(self, interaction: discord.Interaction):
+        Value = interaction.data["values"][0]
+        Member = interaction.user
+        Changes = {"banner": Value, "guild_id": Member.guild.id, "user_id": Member.id}
+        if Value in R.NAMES:
+            Changes["preset"] = Value
+        elif not HasTag(Member):
+            return await interaction.response.send_message("Tu banner propio solo se ve con el **tag** del servidor puesto.", ephemeral=True)
+        await interaction.response.defer()
+        await Db()[CARDS].update_one({"_id": Key(Member.guild.id, Member.id)}, {"$set": Changes}, upsert=True)
+        File = await CardFile(Member)
+        Name = "tu banner propio" if Value == "custom" else R.NAMES[Value]
+        await interaction.edit_original_response(content=f"Listo: ahora usas **{Name}**.", attachments=[File], view=self)
+
+
+# ---------------- uploading your own (tag) ----------------
+
+
+class SendForReview(ui.View):
+    def __init__(self, cog, author: discord.Member, data: bytes):
+        super().__init__(timeout=600)
+        self.cog, self.author, self.data = cog, author, data
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return interaction.user.id == self.author.id
+
+    @ui.button(label="Enviar al staff", style=discord.ButtonStyle.green)
+    async def Send(self, interaction: discord.Interaction, _):
+        await interaction.response.defer()
+        Note = await self.cog.Submit(self.author, self.data)
+        self.stop()
+        await interaction.edit_original_response(content=Note, attachments=[], view=None)
+
+    @ui.button(label="Cancelar", style=discord.ButtonStyle.grey)
+    async def Cancel(self, interaction: discord.Interaction, _):
+        self.stop()
+        await interaction.response.edit_message(content="Cancelado.", attachments=[], view=None)
+
+
+class ReviewButton(ui.DynamicItem[ui.Button], template=r"pban:(?P<act>ok|no):(?P<user>\d{15,21})"):
+    def __init__(self, act: str, user_id: int):
+        Label, Style = ("Aprobar", discord.ButtonStyle.green) if act == "ok" else ("Rechazar", discord.ButtonStyle.red)
+        super().__init__(ui.Button(label=Label, style=Style, custom_id=f"pban:{act}:{user_id}"))
+        self.act, self.user_id = act, int(user_id)
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(match["act"], int(match["user"]))
+
+    async def callback(self, interaction: discord.Interaction):
+        if not Staff(interaction.user):
+            return await interaction.response.send_message("Solo el staff revisa banners.", ephemeral=True)
+        if self.act == "ok":
+            await Review(interaction, self.user_id, True, None)
+        else:
+            await interaction.response.send_modal(RejectModal(self.user_id))
+
+
+class RejectModal(ui.Modal, title="Rechazar banner"):
+    def __init__(self, user_id: int):
+        super().__init__()
+        self.user_id = user_id
+        self.reason = ui.TextInput(label="Motivo (se lo digo por MD; opcional)", max_length=300, required=False, style=discord.TextStyle.paragraph)
+        self.add_item(self.reason)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        await Review(interaction, self.user_id, False, self.reason.value.strip() or None)
+
+
+async def Review(interaction: discord.Interaction, user_id: int, approve: bool, reason: str | None):
+    Guild = interaction.guild
+    Doc = await Db()[CARDS].find_one_and_update({"_id": Key(Guild.id, user_id), "pending": {"$ne": None}},
+                                                {"$set": {"pending": None, "reviewed_by": interaction.user.id}})
+    if not Doc:
+        return await interaction.response.send_message("Este banner ya se revisó (o lo reemplazó por otro).", ephemeral=True)
+    if approve:
+        await Db()[CARDS].update_one({"_id": Doc["_id"]}, {"$set": {"custom": Doc["pending"], "banner": "custom"}})
+    embed = interaction.message.embeds[0] if interaction.message and interaction.message.embeds else discord.Embed()
+    embed.color = discord.Color.green() if approve else discord.Color.dark_grey()
+    embed.add_field(name="Revisión", value=("Aprobado" if approve else "Rechazado") + f" por {interaction.user.mention}" + (f"\n{reason}" if reason else ""), inline=False)
+    if interaction.response.is_done():
+        await interaction.message.edit(embed=embed, view=None)
+    else:
+        await interaction.response.edit_message(embed=embed, view=None)
+    Member = Guild.get_member(user_id)
+    if Member:
+        Text = ("Tu banner fue **aprobado**: ya sale en tu tarjeta (mientras lleves el tag del servidor)." if approve
+                else "Tu banner fue **rechazado**." + (f"\nMotivo: {reason}" if reason else "") + "\nPuedes subir otro con `/tarjeta subir`.")
+        try:
+            await Member.send(f"**{Guild.name}** · {Text}")
+        except discord.HTTPException:
+            pass
+
+
+# ---------------- the cog ----------------
+
+
+class ProfileCards(commands.Cog):
+    def __init__(self, client: commands.Bot):
+        self.client = client
+
+    async def cog_load(self):
+        self.client.add_dynamic_items(ReviewButton)
+
+    tarjeta = app_commands.Group(name="tarjeta", description="Tu tarjeta: verla, elegir fondo o subir tu banner (con tag)", guild_only=True)
+
+    @tarjeta.command(name="ver", description="Tu tarjeta (o la de otra persona)")
+    async def ver(self, interaction: discord.Interaction, miembro: discord.Member | None = None):
+        await interaction.response.defer()
+        await interaction.followup.send(file=await CardFile(miembro or interaction.user))
+
+    @tarjeta.command(name="fondo", description="Elige el fondo de tu tarjeta")
+    async def fondo(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        Doc = await Db()[CARDS].find_one({"_id": Key(interaction.guild.id, interaction.user.id)}) or {}
+        Sheet = await asyncio.to_thread(R.Gallery)
+        await interaction.followup.send(
+            "Elige el número de tu fondo." + (" Con el **tag** puedes subir el tuyo con `/tarjeta subir`." if not Doc.get("custom") else ""),
+            file=discord.File(io.BytesIO(Sheet), filename="fondos.jpg"), view=BannerPicker(interaction.user, bool(Doc.get("custom"))), ephemeral=True,
+        )
+
+    @tarjeta.command(name="subir", description="Sube tu propio banner (solo con el tag del servidor; lo revisa el staff)")
+    @app_commands.describe(imagen="Tu banner: idealmente 1500×600 (como el de tu perfil de Discord)")
+    async def subir(self, interaction: discord.Interaction, imagen: discord.Attachment):
+        Member = interaction.user
+        if not HasTag(Member):
+            return await interaction.response.send_message("Subir tu propio banner es para quien lleva el **tag** del servidor.", ephemeral=True)
+        if imagen.size > MAX_UPLOAD or not (imagen.content_type or "").startswith("image/"):
+            return await interaction.response.send_message("Sube una imagen (PNG, JPG o WEBP) de menos de 8 MB.", ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            Data = await asyncio.to_thread(R.PrepareUpload, await imagen.read())
+        except ValueError as e:
+            return await interaction.followup.send(str(e), ephemeral=True)
+        await interaction.followup.send(
+            "Así se vería tu tarjeta. Si te gusta, envíala al staff para que la revise.\n-# Se recorta a 1500×600 desde el centro.",
+            file=await CardFile(Member, override=Data), view=SendForReview(self, Member, Data), ephemeral=True,
+        )
+
+    async def Submit(self, member: discord.Member, data: bytes) -> str:
+        S = (await Store().Get(member.guild.id))["levels"]
+        Channel = member.guild.get_channel(S.get("approval_channel") or 0)
+        if not Channel:
+            return "El staff todavía no ha elegido dónde se revisan los banners. Avísales."
+        await Db()[CARDS].update_one({"_id": Key(member.guild.id, member.id)},
+                                     {"$set": {"guild_id": member.guild.id, "user_id": member.id, "pending": data, "pending_at": L.Now()}}, upsert=True)
+        embed = discord.Embed(title="Banner para revisar", color=LOJI_RED, description=f"{member.mention} quiere usar este banner en su tarjeta.")
+        embed.set_image(url="attachment://banner.jpg")
+        embed.set_footer(text="Solo se ve mientras lleve el tag del servidor")
+        View = ui.View(timeout=None)
+        View.add_item(ReviewButton("ok", member.id))
+        View.add_item(ReviewButton("no", member.id))
+        try:
+            await Channel.send(embed=embed, file=discord.File(io.BytesIO(data), filename="banner.jpg"), view=View, allowed_mentions=NONE)
+        except discord.HTTPException as e:
+            return f"No pude enviarlo al staff: {e.text or e}"
+        return "Enviado al staff. Te aviso por MD cuando lo revisen."
+
+
+async def setup(client: commands.Bot) -> None:
+    await client.add_cog(ProfileCards(client))
