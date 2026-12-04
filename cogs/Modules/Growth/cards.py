@@ -1,7 +1,7 @@
 """
 Rank cards (core/rank_card.py): /rank and /tarjeta ver show them; /tarjeta fondo picks one of the server's
-banners; /tarjeta subir (only with the server tag) sends your own banner to staff, who approve or reject it.
-If you take the tag off, the card goes back to your last server banner (your own one comes back with the tag).
+banners; /tarjeta subir (with the server tag, boosting, or a VIP tier) sends your own banner to staff, who approve or
+reject it. Without any of those, the card goes back to your last server banner (your own one comes back with them).
 """
 
 import asyncio
@@ -39,19 +39,30 @@ def HasTag(member) -> bool:
     return Tag(member, member.guild.id)
 
 
+def CanCustom(member) -> bool:
+    """Who can use their own banner: the server tag, boosters, and the VIP tiers (Ícono, Estrella, Leyenda)."""
+    from cogs.Modules.Community.icons import IsBooster
+    from core import vip
+
+    return HasTag(member) or IsBooster(member) or bool(vip.MemberTier(member))
+
+
+CUSTOM_WHO = "el **tag** del servidor, **boosters** y los tiers **Ícono, Estrella y Leyenda**"
+
+
 def Staff(member: discord.Member) -> bool:
     P = member.guild_permissions
     return P.administrator or P.manage_guild or P.manage_messages
 
 
 async def Background(member: discord.Member, doc: dict | None, override: bytes | None = None):
-    """The card's background: an upload being previewed, their own banner (with the tag), or a server banner."""
+    """The card's background: an upload being previewed, their own banner (if they still can), or a server banner."""
     from PIL import Image
 
     if override:
         return Image.open(io.BytesIO(override)).convert("RGB")
     Doc = doc or {}
-    if Doc.get("banner") == "custom" and Doc.get("custom") and HasTag(member):
+    if Doc.get("banner") == "custom" and Doc.get("custom") and CanCustom(member):
         return Image.open(io.BytesIO(bytes(Doc["custom"]))).convert("RGB")
     Preset = Doc.get("banner") if Doc.get("banner") in R.NAMES else Doc.get("preset")
     return R.BannerImage(Preset if Preset in R.NAMES else R.DEFAULT_BANNER)
@@ -161,7 +172,7 @@ class BannerPicker(ui.View):
         self.author = author
         Options = [discord.SelectOption(label=f"{I:02d} · {Name}", value=Id) for I, (Id, Name) in enumerate(R.BANNER_LIST, 1)]
         if has_custom:
-            Options.insert(0, discord.SelectOption(label="Mi banner propio", value="custom", description="El que te aprobó el staff (con el tag)"))
+            Options.insert(0, discord.SelectOption(label="Mi banner propio", value="custom", description="El que te aprobó el staff"))
         Pick = ui.Select(placeholder="Elige tu fondo", options=Options[:25])
         Pick.callback = self.Choose
         self.add_item(Pick)
@@ -175,8 +186,8 @@ class BannerPicker(ui.View):
         Changes = {"banner": Value, "guild_id": Member.guild.id, "user_id": Member.id}
         if Value in R.NAMES:
             Changes["preset"] = Value
-        elif not HasTag(Member):
-            return await interaction.response.send_message("Tu banner propio solo se ve con el **tag** del servidor puesto.", ephemeral=True)
+        elif not CanCustom(Member):
+            return await interaction.response.send_message(f"Tu banner propio es para {CUSTOM_WHO}.", ephemeral=True)
         await interaction.response.defer()
         await Db()[CARDS].update_one({"_id": Key(Member.guild.id, Member.id)}, {"$set": Changes}, upsert=True)
         File = await CardFile(Member)
@@ -184,7 +195,7 @@ class BannerPicker(ui.View):
         await interaction.edit_original_response(content=f"Listo: ahora usas **{Name}**.", attachments=[File], view=self)
 
 
-# ---------------- uploading your own (tag) ----------------
+# ---------------- uploading your own (tag, boosters, VIP) ----------------
 
 
 class SendForReview(ui.View):
@@ -255,7 +266,7 @@ async def Review(interaction: discord.Interaction, user_id: int, approve: bool, 
         await interaction.response.edit_message(embed=embed, view=None)
     Member = Guild.get_member(user_id)
     if Member:
-        Text = ("Tu banner fue **aprobado**: ya sale en tu tarjeta (mientras lleves el tag del servidor)." if approve
+        Text = ("Tu banner fue **aprobado**: ya sale en tu tarjeta (mientras tengas el tag, boostees o tengas un tier VIP)." if approve
                 else "Tu banner fue **rechazado**." + (f"\nMotivo: {reason}" if reason else "") + "\nPuedes subir otro con `/tarjeta subir`.")
         try:
             await Member.send(f"**{Guild.name}** · {Text}")
@@ -281,10 +292,10 @@ class ProfileCards(commands.Cog):
         File, Color = await ProfileFile(Member)
         embed = discord.Embed(color=Color or LOJI_RED)
         embed.set_image(url="attachment://perfil.webp")
-        embed.set_footer(text="Personalízalo: /tarjeta fondo · /tarjeta bio · /tarjeta subir (con tag)")
+        embed.set_footer(text="Personalízalo: /tarjeta fondo · /tarjeta bio · /tarjeta subir (tag, boosters y VIP)")
         await interaction.followup.send(embed=embed, file=File)
 
-    tarjeta = app_commands.Group(name="tarjeta", description="Tu tarjeta y tu perfil: fondo, frase y tu propio banner (con tag)", guild_only=True)
+    tarjeta = app_commands.Group(name="tarjeta", description="Tu tarjeta y tu perfil: fondo, frase y tu propio banner (tag, boosters y VIP)", guild_only=True)
 
     @tarjeta.command(name="bio", description="Tu frase del perfil (vacío = quitarla)")
     @app_commands.describe(texto=f"Hasta {BIO_MAX} caracteres, sin enlaces ni menciones")
@@ -305,16 +316,16 @@ class ProfileCards(commands.Cog):
         Doc = await Db()[CARDS].find_one({"_id": Key(interaction.guild.id, interaction.user.id)}) or {}
         Sheet = await asyncio.to_thread(R.Gallery)
         await interaction.followup.send(
-            "Elige el número de tu fondo." + (" Con el **tag** puedes subir el tuyo con `/tarjeta subir`." if not Doc.get("custom") else ""),
+            "Elige el número de tu fondo." + (f" Con {CUSTOM_WHO} puedes subir el tuyo con `/tarjeta subir`." if not Doc.get("custom") else ""),
             file=discord.File(io.BytesIO(Sheet), filename="fondos.jpg"), view=BannerPicker(interaction.user, bool(Doc.get("custom"))), ephemeral=True,
         )
 
-    @tarjeta.command(name="subir", description="Sube tu propio banner (solo con el tag del servidor; lo revisa el staff)")
+    @tarjeta.command(name="subir", description="Sube tu propio banner (tag, boosters y VIP; lo revisa el staff)")
     @app_commands.describe(imagen="Tu banner: idealmente 1500×600 (como el de tu perfil de Discord)")
     async def subir(self, interaction: discord.Interaction, imagen: discord.Attachment):
         Member = interaction.user
-        if not HasTag(Member):
-            return await interaction.response.send_message("Subir tu propio banner es para quien lleva el **tag** del servidor.", ephemeral=True)
+        if not CanCustom(Member):
+            return await interaction.response.send_message(f"Subir tu propio banner es para {CUSTOM_WHO}.", ephemeral=True)
         if imagen.size > MAX_UPLOAD or not (imagen.content_type or "").startswith("image/"):
             return await interaction.response.send_message("Sube una imagen (PNG, JPG o WEBP) de menos de 8 MB.", ephemeral=True)
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -336,7 +347,7 @@ class ProfileCards(commands.Cog):
                                      {"$set": {"guild_id": member.guild.id, "user_id": member.id, "pending": data, "pending_at": L.Now()}}, upsert=True)
         embed = discord.Embed(title="Banner para revisar", color=LOJI_RED, description=f"{member.mention} quiere usar este banner en su tarjeta.")
         embed.set_image(url="attachment://banner.jpg")
-        embed.set_footer(text="Solo se ve mientras lleve el tag del servidor")
+        embed.set_footer(text="Solo se ve mientras tenga el tag, boostee o tenga un tier VIP")
         View = ui.View(timeout=None)
         View.add_item(ReviewButton("ok", member.id))
         View.add_item(ReviewButton("no", member.id))

@@ -22,7 +22,7 @@ Con **🏅 Rol por puntos**: un rol y los puntos necesarios (0 = quitarlo).
 - `/perfil [miembro]`: el **perfil** en imagen (dentro de un embed): fondo, avatar, rango actual, insignias (Era Tatsu, tier VIP, booster, tag, staff), su frase, puntos, puesto, karma (cuando exista) y monedas. El fondo es el mismo que el de la tarjeta.
 - `/tarjeta bio [texto]`: la frase del perfil (hasta 120 caracteres, sin enlaces ni menciones; vacío = quitarla).
 - `/tarjeta fondo`: elegir entre los **12 fondos** del servidor (galería numerada + menú).
-- `/tarjeta subir <imagen>`: **solo con el tag**. Se recorta a 1500×600, ves cómo queda y lo envías al staff, que lo aprueba o rechaza (con motivo) en el canal elegido en el panel. Le llega un MD con la respuesta. Si se quita el tag, la tarjeta vuelve a su último fondo del servidor; con el tag, vuelve su banner.
+- `/tarjeta subir <imagen>`: para quien lleva el **tag**, **boostea** o tiene un tier **VIP** (Ícono, Estrella o Leyenda). Se recorta a 1500×600, ves cómo queda y lo envías al staff, que lo aprueba o rechaza (con motivo) en el canal elegido en el panel. Le llega un MD con la respuesta. Si deja de cumplir las tres cosas, la tarjeta vuelve a su último fondo del servidor; cuando vuelve a cumplir alguna, vuelve su banner.
 - `/niveles top [página]`: el ranking de la nueva era.
 - `/niveles era-tatsu [página]`: el salón de la fama de Tatsu.
 - `/niveles puntos <miembro> <cantidad>`: dar o quitar puntos (administración; negativo para quitar).

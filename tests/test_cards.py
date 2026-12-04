@@ -140,6 +140,16 @@ def test_uploading_needs_staff_and_the_tag(X):
     assert Back.size == R.BannerImage(R.DEFAULT_BANNER).size and Back.getpixel((750, 300)) == R.BannerImage(R.DEFAULT_BANNER).getpixel((750, 300))
     X.Tags[500000000000000005] = True
     assert run(X.cc.Background(X.Ana, Doc)).getpixel((750, 300))[0] > 150  # the red upload
+    X.Tags[500000000000000005] = False
+    X.Ana.premium_since = object()  # boosting is enough too
+    assert run(X.cc.Background(X.Ana, Doc)).getpixel((750, 300))[0] > 150
+    X.Ana.premium_since = None
+    from core import vip
+    vip.Remember(1, {**vip.SETTINGS, "role_icono": 4242})
+    X.Ana.roles = [N(id=4242)]  # and so is any VIP tier
+    assert X.cc.CanCustom(X.Ana)
+    X.Ana.roles = []
+    assert not X.cc.CanCustom(X.Ana)
 
 
 def test_the_profile_card_and_bio(X):
