@@ -13,6 +13,23 @@ Gana créditos, colecciona mascotas y gástalos en la tienda, el gacha o el casi
 
 💬 **Chatear también da dinero** en los canales elegidos por el staff, desde tu primer mensaje. Si completas tu racha de chat y estás por perderla, te avisamos por MD. Hay un tope diario y el spam no cuenta.
 -# Los precios pueden subir si hay mucho dinero en circulación (inflación)."""),
+    ("perfil", "📈 Perfil y niveles", """\
+**Chatear te da puntos** en los canales elegidos por el staff: entre 10 y 190 por mensaje, como mucho cada 2 minutos (el spam no suma). Con los puntos ganas **roles de rango**; te quedas con el más alto.
+
+**`/rank [usuario]`**: tu tarjeta: puntos, puesto en el ranking y cuánto te falta para el siguiente rol.
+**`/perfil [usuario]`**: tu perfil completo: fondo, rango, insignias (Booster, Tag, Staff, tier VIP, Era Tatsu), tu frase, puntos, puesto, karma y monedas.
+**`/leveledroles`**: todos los roles de rango y los puntos que pide cada uno.
+**`/niveles top`**: el ranking de puntos.
+**`/niveles era-tatsu`**: el salón de la fama de la era anterior.
+
+🎨 **Personaliza tu tarjeta y tu perfil:**
+**`/tarjeta fondo`**: elige uno de los 12 fondos del servidor.
+**`/tarjeta bio <texto>`**: tu frase del perfil (sin enlaces ni menciones).
+**`/tarjeta subir <imagen>`**: tu propio banner, si llevas el **tag**, **boosteas** o tienes un tier **VIP**. El staff lo revisa antes de que se vea.
+
+⚡ **Más puntos:** los fines de semana dan **x1.5**, y en eventos especiales el staff puede poner **x2**. Con el **tag** o la vanity ganas un **20 % más** siempre.
+🏛️ Si estuviste en la era Tatsu con 5.000 puntos o más, tienes el rol **Era Tatsu** y tu puesto antiguo sale en tu tarjeta.
+-# ⭐ El karma llega muy pronto."""),
     ("mascotas", "🐾 Mascotas", """\
 Las mascotas salen del gacha. La **activa** te da una ventaja según su tipo:
 🌾 **Farmeador**: más dinero en `/trabajar` · 🗣️ **Charlatán**: más dinero por chatear

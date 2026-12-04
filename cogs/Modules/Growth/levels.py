@@ -183,6 +183,59 @@ class Levels(commands.Cog):
             embed.set_footer(text=f"Página {page}")
         await interaction.response.send_message(embed=embed, allowed_mentions=NONE)
 
+    @app_commands.command(name="leveledroles", description="Los roles de rango y los puntos que pide cada uno")
+    @app_commands.guild_only()
+    async def leveledroles(self, interaction: discord.Interaction):
+        from core.supporters import IsSupporter
+
+        Guild, Member = interaction.guild, interaction.user
+        S = await Settings(Guild.id)
+        Rewards = [R for R in L.Rewards(S) if Guild.get_role(R["role"])]
+        if not Rewards:
+            return await interaction.response.send_message("Todavía no hay roles de rango configurados.", ephemeral=True)
+        Doc = await Db()[L.LEVELS].find_one({"_id": Key(Guild.id, Member.id)}) or {}
+        Mine = int(Doc.get("xp") or 0)
+        Next = L.NextReward(Mine, S)
+        Lines = []
+        for I, R in enumerate(Rewards, 1):
+            Role = Guild.get_role(R["role"])
+            if Mine >= int(R["xp"]):
+                Mark = "✓"
+            elif Next and Next["role"] == R["role"]:
+                Mark = "▸"
+            else:
+                Mark = "·"
+            Lines.append(f"`{I:02d}` {Mark} {Role.mention} · **{L.Coins(R['xp'])}** puntos")
+        Top = Guild.get_role(Rewards[-1]["role"])
+        embed = discord.Embed(title="Roles de rango", color=Top.colour if Top and Top.colour.value else LOJI_RED)
+        embed.description = (
+            "Chatea en los canales del servidor y gana entre "
+            f"**{S['min_xp']} y {S['max_xp']}** puntos por mensaje (como mucho cada {S['cooldown'] // 60 if S['cooldown'] >= 60 else S['cooldown']} "
+            f"{'min' if S['cooldown'] >= 60 else 's'}). Te quedas con el rol más alto que alcances.\n\n" + "\n".join(Lines)
+        )
+        if Next:
+            NextRole = Guild.get_role(Next["role"])
+            Progress = f"Tienes **{L.Coins(Mine)}** puntos · te faltan **{L.Coins(int(Next['xp']) - Mine)}** para {NextRole.mention if NextRole else 'el siguiente'}"
+        else:
+            Progress = f"Tienes **{L.Coins(Mine)}** puntos · **todos los roles conseguidos**"
+        embed.add_field(name="Tu progreso", value=Progress, inline=False)
+        Extras = []
+        Time, Why = L.TimeBonus(S, L.Now())
+        if Why:
+            Extras.append(f"Ahora mismo: **x{Time:g}** por {Why}")
+        elif float(S.get("weekend_x") or 1) > 1:
+            Extras.append(f"Fines de semana: **x{S['weekend_x']:g}**")
+        if float(S.get("supporter_bonus") or 1) > 1:
+            Extras.append(f"Con el tag o la vanity: **+{round((S['supporter_bonus'] - 1) * 100):g} %**" + (" (lo tienes)" if IsSupporter(Guild.id, Member.id) else ""))
+        for M in S.get("multipliers") or []:
+            Role = Guild.get_role(M["role"])
+            if Role:
+                Extras.append(f"{Role.mention}: **x{M['x']:g}**")
+        if Extras:
+            embed.add_field(name="Más puntos", value="\n".join(Extras)[:1024], inline=False)
+        embed.set_footer(text="✓ conseguido · ▸ el siguiente · /rank para ver tu tarjeta", icon_url=Guild.icon.url if Guild.icon else None)
+        await interaction.response.send_message(embed=embed, allowed_mentions=NONE)
+
     @niveles.command(name="top", description="Ranking de puntos")
     async def top(self, interaction: discord.Interaction, pagina: app_commands.Range[int, 1, 500] = 1):
         await self.Board(interaction, L.LEVELS, "xp", "Ranking · la nueva era", pagina)

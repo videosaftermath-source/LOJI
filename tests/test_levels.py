@@ -33,6 +33,7 @@ def test_reward_roles_replace_or_stack():
 class Role:
     def __init__(self, id):
         self.id, self.mention, self.members = id, f"<@&{id}>", []
+        self.colour = __import__("discord").Colour(0xBBA896)
 
 
 class Member:
@@ -151,3 +152,19 @@ def test_weekends_and_xp_events():
     assert L.TimeBonus(Launch, Saturday + timedelta(days=2))[0] == 1.0  # the event is over (and it's Monday)
     assert L.TimeBonus({**SETTINGS, "weekend_x": 1}, Saturday)[0] == 1.0
     assert L.Level(242091, 68) == 59 and L.Level(242091, 150) == 40  # a wider curve: fewer levels for the same XP
+
+
+def test_leveled_roles_list(X):
+    Ana = Member(5, X.G)
+    X.G.icon = None
+    run(X.D[L.LEVELS].insert_one({"_id": "1:5", "guild_id": 1, "user_id": 5, "xp": 16000}))
+    Sent = []
+
+    async def Send(embed=None, **kw):
+        Sent.append(embed)
+    I = N(guild=X.G, user=Ana, response=N(send_message=Send))
+    run(X.lc.Levels.leveledroles.callback(X.Cog, I))
+    E = Sent[0]
+    Lines = E.description.splitlines()[-3:]
+    assert "✓ <@&101>" in Lines[0] and "✓ <@&102>" in Lines[1] and "▸ <@&103>" in Lines[2] and "30.000" in Lines[2]
+    assert "te faltan **14.000**" in E.fields[0].value and "<@&51>: **x2**" in E.fields[1].value
