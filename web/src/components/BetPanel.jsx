@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { formatNumber } from "../api.js";
 import { CoinIcon } from "./Money.jsx";
 import { sfx } from "../sound.js";
+import ClickSpark from "./bits/ClickSpark.jsx";
 
 // Amount input + quick buttons + play button, with the game's limits and cooldown.
 export default function BetPanel({ game, settings, balance, currency, busy, onPlay, playLabel = "Jugar", children }) {
@@ -51,9 +52,11 @@ export default function BetPanel({ game, settings, balance, currency, busy, onPl
         Entre {formatNumber(settings.min)} y {formatNumber(settings.max)}
         {amount > balance && <span className="warn"> · no te alcanza</span>}
       </p>
-      <button className="play" type="submit" disabled={!valid || busy || wait > 0}>
-        {busy ? "Jugando…" : wait > 0 ? `Espera ${wait}s` : playLabel}
-      </button>
+      <ClickSpark sparkColor={["#f2c14e", "#ff6a4d", "#fff1b0"]} sparkCount={10} sparkRadius={38} sparkSize={12} shape="star" style={{ height: "auto" }}>
+        <button className="play" type="submit" disabled={!valid || busy || wait > 0}>
+          {busy ? "Jugando…" : wait > 0 ? `Espera ${wait}s` : playLabel}
+        </button>
+      </ClickSpark>
       <p className="muted small edge">Ventaja de la casa: {(settings.edge * 100).toFixed(1)}%</p>
     </form>
   );

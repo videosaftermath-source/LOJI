@@ -25,7 +25,6 @@ def test_lobby_uses_the_bot_settings():
     assert L["games"]["slots"]["edge"] == 0.08  # the deluxe machine's settings
     assert L["games"]["coinflip"]["max"] == 3_000  # the global bet cap applies
     assert L["games"]["slots"]["paytable"][0] == {"symbol": "seven", "three": pytest.approx(L["games"]["slots"]["paytable"][0]["three"]), "two": L["games"]["slots"]["paytable"][0]["two"]}
-    assert {g["id"] for g in L["soon"]} >= {"crash", "blackjack"}
 
 
 @pytest.mark.parametrize("game,body", [

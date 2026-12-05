@@ -16,6 +16,11 @@ import Lobby from "./pages/casino/Lobby.jsx";
 import Slots from "./pages/casino/Slots.jsx";
 import Coinflip from "./pages/casino/Coinflip.jsx";
 import Roulette from "./pages/casino/Roulette.jsx";
+import Crash from "./pages/casino/Crash.jsx";
+import Blackjack from "./pages/casino/Blackjack.jsx";
+import Mines from "./pages/casino/Mines.jsx";
+import HiLo from "./pages/casino/HiLo.jsx";
+import Race from "./pages/casino/Race.jsx";
 
 const MeContext = createContext(null);
 export const useMe = () => useContext(MeContext);
@@ -133,6 +138,11 @@ export default function App() {
               <Route path="/casino/tragamonedas" element={<Slots />} />
               <Route path="/casino/moneda" element={<Coinflip />} />
               <Route path="/casino/ruleta" element={<Roulette />} />
+              <Route path="/casino/crash" element={<Crash />} />
+              <Route path="/casino/blackjack" element={<Blackjack />} />
+              <Route path="/casino/minas" element={<Mines />} />
+              <Route path="/casino/mayor-o-menor" element={<HiLo />} />
+              <Route path="/casino/carrera" element={<Race />} />
               <Route path="/gacha" element={<Soon title="Gacha" text="Tira en los banners del servidor, revisa tu pity y tu historial." />} />
               <Route path="/staff" element={me.access.staff ? <Soon title="Panel de staff" text="Revisión del staff, sanciones, cuota de mensajes y más." /> : <Soon title="Solo staff" text="Esta sección es para el staff del servidor." />} />
               <Route path="*" element={<Soon title="No encontrado" text="Esta página no existe." />} />

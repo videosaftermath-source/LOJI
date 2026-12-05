@@ -10,6 +10,11 @@ const BLURB = {
   slots: "Tres rodillos, siete símbolos. ¿Saldrá el 777?",
   coinflip: "Cara o cruz. Doblas tu apuesta.",
   roulette: "Ruleta europea: color, docenas o tu número.",
+  crash: "El cohete sube. Retírate antes de que explote.",
+  blackjack: "Llega a 21 sin pasarte y gánale a la banca.",
+  mines: "Abre casillas, evita las minas, cobra a tiempo.",
+  hilo: "¿La siguiente carta es mayor o menor?",
+  race: "Elige caballo. El tapado paga mucho.",
 };
 
 function Ago(iso) {
@@ -52,7 +57,9 @@ export default function Lobby() {
             <div className="tile-text">
               <h3>{GAME_NAMES[id]}</h3>
               <p>{BLURB[id]}</p>
-              <span className="tile-meta">Desde <CoinIcon currency={currency} /> {formatNumber(g.min)}</span>
+              <span className="tile-meta">
+                {lobby.live?.includes(id) ? <span className="live-badge">Partida en curso</span> : <>Desde <CoinIcon currency={currency} /> {formatNumber(g.min)}</>}
+              </span>
             </div>
             <GameArt game={id} />
           </Link>

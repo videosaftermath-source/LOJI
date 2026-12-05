@@ -131,3 +131,10 @@ export function startPetals(canvas, count = 16) {
     document.removeEventListener("visibilitychange", vis);
   };
 }
+
+// Sound and confetti for how a round ended.
+import { resultSound } from "./sound.js";
+export function reward(tone) {
+  resultSound(tone);
+  if (tone === "win" || tone === "jackpot") celebrate(tone);
+}

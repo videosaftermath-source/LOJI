@@ -85,6 +85,7 @@ class Web(commands.Cog):
 
         Casino = WebCasino(Db, Eco(), EconomyConfig, Played)
         await Casino.Setup()
+        self.casino = Casino
 
         App = CreateApp(
             Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino),
@@ -103,6 +104,11 @@ class Web(commands.Cog):
             self.tasks.append(asyncio.create_task(self.tunnel.Run()))
 
     async def cog_unload(self):
+        if getattr(self, "casino", None):
+            try:
+                await self.casino.Close()
+            except Exception:
+                logger.exception("[Web] Could not close the casino games")
         if self.tunnel:
             await self.tunnel.Stop()
         if self.server:
