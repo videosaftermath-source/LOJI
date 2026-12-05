@@ -16,6 +16,7 @@ from core.bot.permissions import Permissions
 from core.bot.ui import BasicPaginator
 from core.format import TimeReformat
 from core.loaquota import RequestWarnings
+from core.staff import loa as LOARules
 
 environment = os.getenv("ENVIRONMENT")
 
@@ -244,22 +245,7 @@ class LOAModule(commands.Cog):
     ):
         await ctx.defer(ephemeral=True)
 
-        LOA = await self.client.db["loa"].find_one(
-            {
-                "user": ctx.author.id,
-                "guild_id": ctx.guild.id,
-                "active": True,
-                "request": False,
-            }
-        )
-        Also = await self.client.db["loa"].find_one(
-            {
-                "user": ctx.author.id,
-                "guild_id": ctx.guild.id,
-                "request": True,
-            }
-        )
-        if LOA or Also:
+        if await LOARules.Open(self.client.db, ctx.guild.id, ctx.author.id):
             await ctx.send(
                 content=f"{Emojis.no} **{ctx.author.display_name},** you already have an active LOA. Please end it before requesting a new one."
             )
@@ -291,20 +277,14 @@ class LOAModule(commands.Cog):
             )
             return
 
-        if Duration < datetime.now():
+        Problem = LOARules.Problem(Duration)
+        if Problem:
             await ctx.send(
-                content=f"{Emojis.no} **{ctx.author.display_name}**, your LOA can't be in the past. On a real note, how did you even manage this?"
-            )
-            return
-
-        if Duration > datetime.now() + timedelta(days=1000):
-            await ctx.send(
-                content=f"{Emojis.no} **{ctx.author.display_name}**, your LOA is wayyy too long."
-            )
-            return
-        if Duration < datetime.now() + timedelta(days=1):
-            await ctx.send(
-                content=f"{Emojis.no} **{ctx.author.display_name},** your LOA must atleast be a day long."
+                content={
+                    "past": f"{Emojis.no} **{ctx.author.display_name}**, your LOA can't be in the past. On a real note, how did you even manage this?",
+                    "too_long": f"{Emojis.no} **{ctx.author.display_name}**, your LOA is wayyy too long.",
+                    "too_short": f"{Emojis.no} **{ctx.author.display_name},** your LOA must atleast be a day long.",
+                }[Problem]
             )
             return
 
@@ -339,38 +319,7 @@ class LOAModule(commands.Cog):
                 embed=HelpEmbeds.NoPermissionChannel(CH),
             )
         R = await self.client.db["loa"].insert_one(
-            {
-                "LoaID": "".join(
-                    random.choices(string.ascii_letters + string.digits, k=8)
-                ),
-                "user": ctx.author.id,
-                "ExtendedUser": {
-                    "id": ctx.author.id,
-                    "name": ctx.author.name,
-                    "thumbnail": (
-                        ctx.author.display_avatar.url
-                        if ctx.author.display_avatar
-                        else None
-                    ),
-                },
-                "guild_id": ctx.guild.id,
-                "start_time": Start,
-                "end_time": Duration,
-                "reason": reason,
-                "active": False,
-                "request": True,
-                "scheduled": S,
-                "Warnings": Warnings,
-                "AddedTime": {
-                    "Time": 0,
-                    "Reason": None,
-                    "Log": [],
-                },
-                "RemovedTime": {
-                    "Duration": 0,
-                    "Log": [],
-                },
-            }
+            LOARules.Document(ctx.author, ctx.guild.id, Start, Duration, reason, S, Warnings)
         )
         if not R.acknowledged:
             await MSG.edit(

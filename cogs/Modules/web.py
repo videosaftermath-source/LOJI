@@ -96,7 +96,7 @@ class Web(commands.Cog):
 
         from core.web.staff import WebStaff
 
-        Staff = WebStaff(Db, Guild, Member, Config)
+        Staff = WebStaff(Db, Guild, Member, Config, Bot.dispatch)
 
         App = CreateApp(
             Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff),

@@ -33,8 +33,12 @@ ROLES = {
 }
 
 
+class Pic(Avatar):
+    url = "https://cdn/avatar.png"
+
+
 def Member(id, roles=(), admin=False, name=None):
-    return NS(id=id, display_name=name or f"user{id}", display_avatar=Avatar(), roles=[ROLES[r] for r in roles],
+    return NS(id=id, name=(name or f"user{id}").lower(), display_name=name or f"user{id}", display_avatar=Pic(), roles=[ROLES[r] for r in roles],
               guild_permissions=NS(administrator=admin), bot=False, joined_at=None)
 
 
@@ -51,7 +55,7 @@ class Guild:
         return ROLES.get(id)
 
 
-def Setup(user_id, modules=None, advanced=None):
+def Setup(user_id, modules=None, advanced=None, events=None):
     db = DB()
     members = [
         Member(10, name="Visitante"),
@@ -66,6 +70,7 @@ def Setup(user_id, modules=None, advanced=None):
         "Permissions": {"staffrole": [STAFF], "adminrole": [ADMIN]},
         "Modules": modules if modules is not None else {m: True for m in ("Quota", "infractions", "LOA", "promotions", "suspensions")},
         "Message Quota": {"quota": 50},
+        "LOA": {"channel": 555},
     }
     if advanced:
         config["Advanced Permissions"] = advanced
@@ -80,7 +85,7 @@ def Setup(user_id, modules=None, advanced=None):
     async def lv():
         return L.SETTINGS
 
-    staff = WebStaff(db, lambda: guild, member, cfg)
+    staff = WebStaff(db, lambda: guild, member, cfg, (lambda *a: events.append(a)) if events is not None else None)
     app = CreateApp(WebSettings(SECRET, "cid", "csecret", "https://loji.test", G), db,
                     Backend(lambda: guild, member, cfg, lv, staff=staff), OAuth(user_id))
     client = TestClient(app, base_url="https://loji.test", headers={SECRET_HEADER: SECRET})
@@ -124,8 +129,8 @@ def test_overview_for_staff():
     client, db = Setup(11)
     Seed(db)
     D = client.get("/api/staff").json()
-    assert D["can"] == {"quota": True, "infractions": False, "loa_active": True, "loa_pending": True,
-                        "loa_history": True, "promotions": True, "suspensions": False}
+    assert D["can"] == {"quota": True, "infractions": False, "loa_active": True, "loa_pending": True, "loa_history": True,
+                        "loa_request": True, "loa_manage": True, "promotions": True, "suspensions": False}
     assert [G["rank"]["name"] for G in D["team"]] == ["Moderador Senior", "Moderador"]  # highest first, names cleaned
     Mods = D["team"][1]["members"]
     assert [M["name"] for M in Mods] == ["Ana", "Carla"] and [M["loa"] for M in Mods] == [False, True]
@@ -202,3 +207,63 @@ def test_profile():
     assert C["medals"]["have"][0]["name"] == "Medalla de Oro" and C["medals"]["total"] == 1
     assert C["infractions"] is None  # someone else's: admins only
     assert client.get("/api/staff/members/10").status_code == 404  # not staff
+
+
+O = {"origin": "https://loji.test"}
+
+
+def test_request_an_loa_like_discord():
+    events = []
+    client, db = Setup(11, events=events)
+    Body = {"days": 3, "reason": "Exámenes"}
+    P = client.post("/api/staff/loa/preview", json=Body, headers=O).json()
+    assert P["days"] == 3 and P["warnings"] == [] and db.db["loa"].count_documents({}) == 0  # the preview saves nothing
+    assert client.post("/api/staff/loa", json=Body, headers=O).status_code == 400  # needs confirm
+    R = client.post("/api/staff/loa", json={**Body, "confirm": True}, headers=O).json()
+    Doc = db.db["loa"].find_one({"LoaID": R["id"]})
+    assert Doc["request"] and not Doc["active"] and Doc["user"] == 11 and Doc["Source"] == "web" and Doc["reason"] == "Exámenes"
+    assert (Doc["end_time"] - Doc["start_time"]).days == 3
+    assert events == [("leave_request", Doc["_id"])]
+    Mine = client.get("/api/staff/loa").json()["mine"]
+    assert Mine["id"] == R["id"] and Mine["pending"]
+    # Only one at a time, as in Discord.
+    R = client.post("/api/staff/loa/preview", json=Body, headers=O)
+    assert R.status_code == 409 and "pendiente" in R.json()["error"]
+    # Cancelling goes through the same event as the Discord button.
+    assert client.post("/api/staff/loa/cancel", headers=O).json()["ok"]
+    assert events[-1] == ("leave_request_cancel", Doc["_id"])
+
+
+def test_long_requests_carry_warnings_and_wait_between_tries():
+    client, db = Setup(11)
+    Start = (datetime.now() + timedelta(days=2)).date().isoformat()
+    P = client.post("/api/staff/loa/preview", json={"days": 9, "reason": "Viaje", "start": Start}, headers=O).json()
+    assert P["warnings"] and "**" not in P["warnings"][0] and P["start"].startswith(Start)
+    R = client.post("/api/staff/loa", json={"days": 9, "reason": "Viaje", "start": Start, "confirm": True}, headers=O).json()
+    assert db.db["loa"].find_one({"LoaID": R["id"]})["scheduled"]
+    db.db["loa"].delete_many({})
+    assert client.post("/api/staff/loa", json={"days": 2, "reason": "x", "confirm": True}, headers=O).status_code == 429
+
+
+def test_bad_loa_requests():
+    client, db = Setup(11)
+    def Err(body):
+        R = client.post("/api/staff/loa/preview", json=body, headers=O)
+        assert R.status_code == 400, R.json()
+        return R.json()["error"]
+    assert "motivo" in Err({"days": 2, "reason": " "})
+    assert "1 y 1000" in Err({"days": 0, "reason": "x"})
+    assert "pasado" in Err({"days": 2, "reason": "x", "start": "2020-01-01"})
+    assert "días" in Err({"reason": "x"})
+    assert "largo" in Err({"days": 2, "reason": "x" * 501})
+
+
+def test_loa_request_follows_permissions():
+    client, db = Setup(10)  # not staff
+    assert client.post("/api/staff/loa/preview", json={"days": 2, "reason": "x"}, headers=O).status_code == 403
+    client, db = Setup(11, advanced={"loa request": [SPECIAL]})
+    R = client.post("/api/staff/loa/preview", json={"days": 2, "reason": "x"}, headers=O)
+    assert R.status_code == 403 and "/loa request" in R.json()["error"]
+    assert not client.get("/api/staff").json()["can"]["loa_request"]
+    client, db = Setup(11)
+    assert client.post("/api/staff/loa/cancel", headers=O).status_code == 404

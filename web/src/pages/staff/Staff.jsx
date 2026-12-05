@@ -41,7 +41,7 @@ export default function Staff() {
       ["equipo", "Equipo", true],
       ["cuota", "Cuota", c.quota],
       ["sanciones", c.infractions ? "Sanciones" : "Mis sanciones", true],
-      ["ausencias", "Ausencias", c.loa_active || c.loa_pending || c.loa_history],
+      ["ausencias", "Ausencias", c.loa_active || c.loa_pending || c.loa_history || c.loa_request],
       ["ascensos", "Ascensos", c.promotions],
       ["suspensiones", "Suspensiones", c.suspensions],
     ].filter((t) => t[2]);
@@ -69,7 +69,7 @@ export default function Staff() {
           </h1>
           <p className="sx-lede appear in-soft" style={{ "--d": "0.6s" }}>
             El equipo, la cuota, las ausencias y el historial, con los mismos permisos que tienes en Discord.
-            Por ahora aquí solo se consulta: nada cambia desde esta página.
+            Desde aquí también puedes pedir tus ausencias; las sanciones y los ascensos siguen en Discord.
           </p>
         </div>
         <div className="sx-stats">

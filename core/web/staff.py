@@ -9,15 +9,20 @@ someone more than the bot would:
   loa active    -> /loa active                 (Staff, module "LOA")
   loa pending   -> /loa pending                (Staff, module "LOA")
   loa history   -> /loa history (your own)     (Staff, module "LOA")
+  loa request   -> /loa request                (Staff, module "LOA")  asks for your own LOA
+  loa manage    -> /loa manage: cancel request (Staff, module "LOA")
   promotions    -> /promotions                 (Staff, module "promotions")
   suspensions   -> /suspension active          (Admin, module "suspensions")
 
-Nothing here writes to the database.
+The only things that change anything are your own LOA request and cancelling it, through core.staff.loa
+and the same "leave_request" / "leave_request_cancel" events as Discord.
 """
 
-from datetime import datetime, timedelta, timezone
+import time
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
+from core.staff import loa as LOA_
 from core.web import profile as P
 
 VIEWS = {
@@ -26,12 +31,16 @@ VIEWS = {
     "loa_active": ("loa active", "Staff", "LOA"),
     "loa_pending": ("loa pending", "Staff", "LOA"),
     "loa_history": ("loa history", "Staff", "LOA"),
+    "loa_request": ("loa request", "Staff", "LOA"),
+    "loa_manage": ("loa manage", "Staff", "LOA"),
     "promotions": ("promotions", "Staff", "promotions"),
     "suspensions": ("suspension active", "Admin", "suspensions"),
 }
 # Same as /infraction list: infractions still waiting for approval don't count yet.
 COUNTED = {"$or": [{"ApprovalStatus": {"$exists": False}}, {"ApprovalStatus": False}]}
-LIMIT = 200  # rows per list; the panel is for one server
+LIMIT = 200
+REASON_MAX = 500
+REQUEST_GAP = 30  # seconds between two requests from the same person  # rows per list; the panel is for one server
 
 
 class StaffError(Exception):
@@ -99,12 +108,15 @@ def RankInfo(role) -> dict | None:
 
 
 class WebStaff:
-    def __init__(self, db, guild, member, config):
-        """guild() -> the server; member(id) -> its member or None; config() -> the bot's /config."""
+    def __init__(self, db, guild, member, config, dispatch=None):
+        """guild() -> the server; member(id) -> its member or None; config() -> the bot's /config;
+        dispatch(event, *args) -> the bot's client.dispatch, so its listeners do the rest like in Discord."""
         self.db = db
         self.guild = guild
         self.member = member
         self.config = config
+        self.dispatch = dispatch or (lambda *a: None)
+        self.recent: dict[int, float] = {}
 
     # ---------- shared ----------
 
@@ -279,7 +291,10 @@ class WebStaff:
         Guild, Config, Can_ = await self.Context(viewer)
         if not (Can_["loa_active"] or Can_["loa_pending"] or Can_["loa_history"]):
             self.Need(Can_, "loa_active")
-        Out = {"active": None, "pending": None, "history": None}
+        Mine = await LOA_.Open(self.db, Guild.id, viewer.id)
+        Out = {"active": None, "pending": None, "history": None,
+               "mine": {**self.LOA(Guild, Mine), "pending": bool(Mine.get("request"))} if Mine else None,
+               "can_request": Can_["loa_request"], "can_cancel": Can_["loa_manage"]}
         if Can_["loa_active"]:
             Out["active"] = [self.LOA(Guild, D) for D in await self.ActiveLOAs(Guild.id)]
         if Can_["loa_pending"]:
@@ -294,6 +309,79 @@ class WebStaff:
             ).sort("end_time", -1).to_list(length=LIMIT)
             Out["history"] = [self.LOA(Guild, D) for D in Docs]
         return Out
+
+    async def Plan(self, viewer, body: dict):
+        """Checks a request like /loa request does. Returns (guild, start, end, reason, scheduled)."""
+        Guild, Config, Can_ = await self.Context(viewer)
+        if not Can_["loa_request"]:
+            raise StaffError(403, "No tienes permiso para pedir ausencias (el mismo que /loa request).")
+        if await LOA_.Open(self.db, Guild.id, viewer.id):
+            raise StaffError(409, "Ya tienes una ausencia activa o una petición pendiente. Termínala o cancélala antes de pedir otra.")
+        Reason = str(body.get("reason") or "").strip()
+        if not Reason:
+            raise StaffError(400, "Escribe el motivo.")
+        if len(Reason) > REASON_MAX:
+            raise StaffError(400, f"El motivo es demasiado largo (máximo {REASON_MAX} caracteres).")
+        try:
+            Days = int(body.get("days"))
+        except (TypeError, ValueError):
+            raise StaffError(400, "Indica cuántos días.")
+        Now = datetime.now()
+        Start, Scheduled = Now, False
+        if body.get("start"):
+            try:
+                Day = date.fromisoformat(str(body["start"]))
+            except ValueError:
+                raise StaffError(400, "La fecha de inicio no es válida.")
+            if Day < Now.date():
+                raise StaffError(400, "La ausencia no puede empezar en el pasado.")
+            if Day > Now.date():
+                Start, Scheduled = datetime.combine(Day, datetime.min.time()), True
+        if not 1 <= Days <= 1000:
+            raise StaffError(400, "La ausencia tiene que durar entre 1 y 1000 días.")
+        End = Start + timedelta(days=Days)
+        Problem = LOA_.Problem(End, Now)
+        if Problem:
+            raise StaffError(400, {"past": "La ausencia no puede estar en el pasado.", "too_long": "La ausencia es demasiado larga.",
+                                   "too_short": "La ausencia tiene que durar al menos un día."}[Problem])
+        Channel = ((Config or {}).get("LOA") or {}).get("channel")
+        if not Channel or (hasattr(Guild, "get_channel") and not Guild.get_channel(int(Channel))):
+            raise StaffError(400, "No hay canal de ausencias configurado en el bot. Avisa a la administración.")
+        return Guild, Start, End, Reason, Scheduled
+
+    async def LOAPreview(self, viewer, body: dict) -> dict:
+        from core.loaquota import RequestWarnings
+
+        Guild, Start, End, Reason, _ = await self.Plan(viewer, body)
+        Warnings = await RequestWarnings(SimpleNamespace(db=self.db), Guild.id, viewer.id, Start, End)
+        return {"start": Iso(Start), "end": Iso(End), "days": (End - Start).days, "reason": Reason,
+                "warnings": [W.replace("**", "") for W in Warnings]}
+
+    async def LOARequest(self, viewer, body: dict) -> dict:
+        from core.loaquota import RequestWarnings
+
+        if body.get("confirm") is not True:
+            raise StaffError(400, "Confirma la petición.")
+        Last = self.recent.get(viewer.id, 0)
+        if time.monotonic() - Last < REQUEST_GAP:
+            raise StaffError(429, "Espera unos segundos antes de volver a intentarlo.")
+        Guild, Start, End, Reason, Scheduled = await self.Plan(viewer, body)
+        self.recent[viewer.id] = time.monotonic()
+        Warnings = await RequestWarnings(SimpleNamespace(db=self.db), Guild.id, viewer.id, Start, End)
+        Doc = LOA_.Document(viewer, Guild.id, Start, End, Reason, Scheduled, Warnings, source="web")
+        R = await self.db["loa"].insert_one(Doc)
+        self.dispatch("leave_request", R.inserted_id)
+        return {"id": Doc["LoaID"], "start": Iso(Start), "end": Iso(End), "warnings": [W.replace("**", "") for W in Warnings]}
+
+    async def LOACancel(self, viewer) -> dict:
+        Guild, Config, Can_ = await self.Context(viewer)
+        if not Can_["loa_manage"]:
+            raise StaffError(403, "No tienes permiso para gestionar tus ausencias (el mismo que /loa manage).")
+        Doc = await LOA_.Pending(self.db, Guild.id, viewer.id)
+        if not Doc:
+            raise StaffError(404, "No tienes ninguna petición pendiente.")
+        self.dispatch("leave_request_cancel", Doc["_id"])  # the bot deletes it and its message, like in Discord
+        return {"ok": True, "id": Doc.get("LoaID")}
 
     # ---------- promotions ----------
 

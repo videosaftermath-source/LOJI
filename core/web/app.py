@@ -19,6 +19,9 @@ Routes:
   GET  /api/staff           -> staff panel (read-only): what you may see, stats and the roster
   GET  /api/staff/quota | infractions?scope=&staff= | loa | promotions?staff= | suspensions
   GET  /api/staff/members/{id} -> a staff member's profile, with what your permissions allow
+  POST /api/staff/loa/preview {start?: "YYYY-MM-DD", days, reason} -> what the request would be, and its warnings
+  POST /api/staff/loa {..., confirm: true} -> request your LOA (same as /loa request)
+  POST /api/staff/loa/cancel -> cancel your pending request
 """
 
 import hmac
@@ -252,6 +255,29 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     @app.get("/api/staff/loa")
     async def StaffLOA(request: Request):
         return await Staff(request, lambda S, M: S.LOAs(M))
+
+    async def Body(request: Request) -> dict:
+        try:
+            Data = await request.json()
+        except Exception:
+            Data = None
+        if not isinstance(Data, dict):
+            raise HTTPException(400, "Petición no válida")
+        return Data
+
+    @app.post("/api/staff/loa/preview")
+    async def StaffLOAPreview(request: Request):
+        Data = await Body(request)
+        return await Staff(request, lambda S, M: S.LOAPreview(M, Data))
+
+    @app.post("/api/staff/loa")
+    async def StaffLOARequest(request: Request):
+        Data = await Body(request)
+        return await Staff(request, lambda S, M: S.LOARequest(M, Data))
+
+    @app.post("/api/staff/loa/cancel")
+    async def StaffLOACancel(request: Request):
+        return await Staff(request, lambda S, M: S.LOACancel(M))
 
     @app.get("/api/staff/promotions")
     async def StaffPromotions(request: Request, staff: str = ""):
