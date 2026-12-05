@@ -1,3 +1,4 @@
 pytest
 mongomock
 pymongo
+httpx2
