@@ -8,6 +8,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from core.bot.Checks import EnsureConfig
+from core.staff.hierarchy import CanActOn
 from core.bot.HelpEmbeds import (
     BotNotConfigured,
     NoPermissionChannel,
@@ -392,6 +393,11 @@ class Infractions(commands.Cog):
             await msg.edit(
                 content=f"{Emojis.no} **{ctx.author.display_name},** I'm not gonna infract my own kind."
             )
+            return
+        Target = ctx.guild.get_member(staff.id) or staff
+        Refused = CanActOn(ctx.author, Target)
+        if Refused:
+            await msg.edit(content=f"{Emojis.no} {Refused}")
             return
         if Config.get("Infraction", {}).get("channel") is None:
             return await msg.edit(content="", embed=NoChannelSet(), view=Support())
@@ -858,6 +864,10 @@ class InfractionMultiple(discord.ui.UserSelect):
                     ephemeral=True,
                 )
                 return
+            Refused = CanActOn(interaction.user, interaction.guild.get_member(staff.id) or staff)
+            if Refused:
+                await interaction.followup.send(f"{Emojis.no} {Refused}", ephemeral=True)
+                continue
 
             NextType = None
             if TypeActions and TypeActions.get("Escalation", None):

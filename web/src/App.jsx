@@ -22,6 +22,7 @@ import Mines from "./pages/casino/Mines.jsx";
 import HiLo from "./pages/casino/HiLo.jsx";
 import Race from "./pages/casino/Race.jsx";
 import Gacha from "./pages/Gacha.jsx";
+import Staff from "./pages/staff/Staff.jsx";
 
 const MeContext = createContext(null);
 export const useMe = () => useContext(MeContext);
@@ -145,7 +146,7 @@ export default function App() {
               <Route path="/casino/mayor-o-menor" element={<HiLo />} />
               <Route path="/casino/carrera" element={<Race />} />
               <Route path="/gacha" element={<Gacha />} />
-              <Route path="/staff" element={me.access.staff ? <Soon title="Panel de staff" text="Revisión del staff, sanciones, cuota de mensajes y más." /> : <Soon title="Solo staff" text="Esta sección es para el staff del servidor." />} />
+              <Route path="/staff" element={me.access.staff ? <Staff /> : <Soon title="Solo staff" text="Esta sección es para el staff del servidor." />} />
               <Route path="*" element={<Soon title="No encontrado" text="Esta página no existe." />} />
             </Routes>
           )}
