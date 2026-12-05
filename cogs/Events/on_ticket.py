@@ -869,24 +869,35 @@ class TicketsPublic(commands.Cog):
             except Exception as e:
                 logging.exception(f"[on_pticket_close] {name} failed for ticket {ObjectID}: {e!r}")
 
-        DM = {"status": "❌ No se envió (tardó demasiado o falló)"}
+        await self.Finish(ObjectID, Result, Guild, Channel, P, Closed, reason, member, msg, user, Step)
 
-        async def SendDM():
-            DM["status"] = await ClosedDM(user, Guild, {**Result, "closed": Closed, "name": Result.get("name") or Channel.name}, reason, member)
+    async def Finish(self, ObjectID, Result: dict, Guild, Channel, P: dict, Closed: dict, reason: str, member, msg, user, Step, done: dict | None = None):
+        """The steps after marking the ticket closed: DM, transcript, delete the channel. Each one is written down
+        when it's done, so a close cut by a restart can be finished later without repeating any (see Resume)."""
+        Done = done or {}
+        Tickets = self.client.db["Tickets"]
+        DM = {"status": Done.get("dm") or "❌ No se envió (tardó demasiado o falló)"}
+        if not Done.get("dm"):
+            async def SendDM():
+                DM["status"] = await ClosedDM(user, Guild, {**Result, "closed": Closed, "name": Result.get("name") or Channel.name}, reason, member)
 
-        await Step("DM", SendDM(), 20)
-        if not DM["status"].startswith("✅"):
-            logging.warning(f"[on_pticket_close] Close DM for ticket {ObjectID} (user {Result.get('UserID')}): {DM['status']}")
-
+            await Step("DM", SendDM(), 20)
+            await Tickets.update_one({"_id": ObjectID}, {"$set": {"close_steps.dm": DM["status"]}})
+            if not DM["status"].startswith("✅"):
+                logging.warning(f"[on_pticket_close] Close DM for ticket {ObjectID} (user {Result.get('UserID')}): {DM['status']}")
         try:
             TranscriptChannel = Guild.get_channel(int(P.get("TranscriptChannel") or 0))
         except (TypeError, ValueError):
             TranscriptChannel = None
-        if TranscriptChannel:
+        if TranscriptChannel and not Done.get("transcript"):
             await Step("Transcript", SendTranscript(self.client, Guild, TranscriptChannel, Channel, P, {**Result, "_id": ObjectID}, reason, member, msg, DM["status"]), 120)
+            await Tickets.update_one({"_id": ObjectID}, {"$set": {"close_steps.transcript": True}})
 
         try:
             await Channel.delete(reason=f"Ticket cerrado por {member}")
+            await Tickets.update_one({"_id": ObjectID}, {"$set": {"close_steps.deleted": True}})
+        except discord.NotFound:
+            await Tickets.update_one({"_id": ObjectID}, {"$set": {"close_steps.deleted": True}})
         except discord.HTTPException as e:
             logging.critical(f"[on_pticket_close] Can't delete the channel {Channel.id}: {e}")
             if msg:
@@ -895,6 +906,55 @@ class TicketsPublic(commands.Cog):
                 except discord.HTTPException:
                     pass
 
+    async def Resume(self) -> int:
+        """At startup: tickets marked closed whose channel is still there (the bot restarted mid-close) are finished,
+        doing only the steps that were missing. Once per ticket, and only for the last 7 days. Returns how many."""
+        Since = datetime.datetime.now() - datetime.timedelta(days=7)
+        Pending = await self.client.db["Tickets"].find({
+            "closed": {"$ne": None}, "closed.closedAt": {"$gte": Since},
+            "close_steps.deleted": {"$ne": True}, "close_resumed": {"$ne": True},
+        }).to_list(length=200)
+        Count = 0
+        for Result in Pending:
+            Guild = self.client.get_guild(Result.get("GuildID") or 0)
+            Channel = Guild.get_channel(Result.get("ChannelID") or 0) if Guild else None
+            if not Channel:
+                await self.client.db["Tickets"].update_one({"_id": Result["_id"]}, {"$set": {"close_steps.deleted": True}})
+                continue
+            Claimed = await self.client.db["Tickets"].find_one_and_update({"_id": Result["_id"], "close_resumed": {"$ne": True}}, {"$set": {"close_resumed": True}})
+            if not Claimed:
+                continue
+            Closed = Result["closed"]
+            Member = Guild.get_member(Closed.get("closer") or 0) or Guild.me
+            P = await self.client.db["Panels"].find_one({"name": Result.get("panel"), "guild": Guild.id}) or {"name": Result.get("panel")}
+            User = await Opener(self.client, Guild, Result.get("UserID"))
+
+            async def Step(name, coro, seconds, Id=Result["_id"]):
+                try:
+                    await asyncio.wait_for(coro, timeout=seconds)
+                except Exception as e:
+                    logging.exception(f"[on_pticket_close] Resume {name} failed for ticket {Id}: {e!r}")
+            logging.warning(f"[on_pticket_close] Finishing ticket {Result['_id']}: its close was cut by a restart")
+            try:
+                await self.Finish(Result["_id"], Result, Guild, Channel, P, Closed, Closed.get("reason") or "Cerrado", Member, None, User, Step,
+                                  done=Result.get("close_steps") or {})
+                Count += 1
+            except Exception as e:
+                logging.exception(f"[on_pticket_close] Resume failed for ticket {Result['_id']}: {e!r}")
+        return Count
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        if getattr(self, "_resumed", False):
+            return
+        self._resumed = True
+        await asyncio.sleep(20)  # let the caches fill
+        try:
+            Count = await self.Resume()
+            if Count:
+                logging.warning(f"[on_pticket_close] Finished {Count} ticket close(s) cut by a restart")
+        except Exception as e:
+            logging.exception(f"[on_pticket_close] Resume at startup failed: {e!r}")
 
 class Review(discord.ui.Select):
     def __init__(self):

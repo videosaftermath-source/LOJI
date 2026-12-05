@@ -7,7 +7,7 @@ import pytest
 from core import levels as L
 from core.levels import SETTINGS
 
-S = {**SETTINGS, "enabled": True, "channels": [9],
+S = {**SETTINGS, "enabled": True, "channels": [9], "weekend_x": 1.0,  # tests mustn't depend on the day of the week
      "roles": [{"role": 101, "xp": 5000}, {"role": 102, "xp": 15000}, {"role": 103, "xp": 30000}],
      "multipliers": [{"role": 50, "x": 1.5}, {"role": 51, "x": 2.0}]}
 
