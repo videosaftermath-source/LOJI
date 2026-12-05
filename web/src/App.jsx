@@ -1,10 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { NavLink, Route, Routes, useSearchParams } from "react-router-dom";
+import { NavLink, Route, Routes, useSearchParams, Link } from "react-router-dom";
 import { api, LOGIN_URL } from "./api.js";
+import { Icon } from "./components/Icons.jsx";
+import { SymbolDefs } from "./components/Symbols.jsx";
+import Disclosure from "./components/Disclosure.jsx";
+import Money from "./components/Money.jsx";
 import Home from "./pages/Home.jsx";
 import Profile from "./pages/Profile.jsx";
 import Leaderboard from "./pages/Leaderboard.jsx";
 import Soon from "./pages/Soon.jsx";
+import Lobby from "./pages/casino/Lobby.jsx";
+import Slots from "./pages/casino/Slots.jsx";
+import Coinflip from "./pages/casino/Coinflip.jsx";
+import Roulette from "./pages/casino/Roulette.jsx";
 
 const MeContext = createContext(null);
 export const useMe = () => useContext(MeContext);
@@ -13,6 +21,26 @@ const ERRORS = {
   login: "No se pudo iniciar sesión con Discord. Inténtalo otra vez.",
   not_member: "Tienes que estar en el servidor de LOJI para entrar.",
 };
+
+function Nav({ me }) {
+  const items = [
+    ["/", "Perfil", Icon.profile, true],
+    ["/casino", "Casino", Icon.casino],
+    ["/gacha", "Gacha", Icon.gacha],
+    ["/ranking", "Ranking", Icon.ranking],
+  ];
+  if (me.access.staff) items.push(["/staff", "Staff", Icon.staff]);
+  return (
+    <nav className="side" aria-label="Secciones">
+      {items.map(([to, label, I, end]) => (
+        <NavLink key={to} to={to} end={end}>
+          <I className="ico" />
+          <span>{label}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
 
 export default function App() {
   const [me, setMe] = useState(undefined); // undefined = loading, null = logged out
@@ -33,6 +61,19 @@ export default function App() {
     load();
   }, [load]);
 
+  // Avatars that fail to load (deleted or expired) become a plain circle instead of a broken image.
+  useEffect(() => {
+    const onError = (e) => {
+      if (e.target?.classList?.contains("avatar")) e.target.style.visibility = "hidden";
+    };
+    document.addEventListener("error", onError, true);
+    return () => document.removeEventListener("error", onError, true);
+  }, []);
+
+  const setBalance = useCallback((balance) => {
+    setMe((m) => (m ? { ...m, coins: { ...m.coins, balance } } : m));
+  }, []);
+
   const logout = async () => {
     await api("/auth/logout", { method: "POST" }).catch(() => {});
     setMe(null);
@@ -41,26 +82,26 @@ export default function App() {
   const urlError = ERRORS[params.get("error")];
 
   return (
-    <MeContext.Provider value={{ me, reload: load }}>
+    <MeContext.Provider value={{ me, reload: load, setBalance }}>
+      <SymbolDefs />
       <header className="top">
-        <NavLink to="/" className="brand">
+        <Link to="/" className="brand">
           <img src="/icono.png" alt="" />
           <span>LOJI</span>
-        </NavLink>
-        {me && (
-          <nav>
-            <NavLink to="/" end>Perfil</NavLink>
-            <NavLink to="/ranking">Ranking</NavLink>
-            <NavLink to="/casino">Casino</NavLink>
-            <NavLink to="/gacha">Gacha</NavLink>
-            {me.access.staff && <NavLink to="/staff">Staff</NavLink>}
-          </nav>
-        )}
+        </Link>
         <div className="session">
           {me ? (
             <>
-              {me.avatar && <img className="avatar small" src={me.avatar} alt="" />}
-              <button className="ghost" onClick={logout}>Salir</button>
+              <Link to="/casino" className="balance" title="Tu saldo">
+                <Money value={me.coins.balance} currency={me.coins.currency} />
+              </Link>
+              <Link to="/" className="me-chip">
+                {me.avatar && <img className="avatar xs" src={me.avatar} alt="" />}
+                <span className="me-name">{me.name}</span>
+              </Link>
+              <button className="icon-btn" onClick={logout} title="Salir" aria-label="Salir">
+                <Icon.logout className="ico" />
+              </button>
             </>
           ) : me === null ? (
             <a className="button" href={LOGIN_URL}>Entrar con Discord</a>
@@ -68,24 +109,34 @@ export default function App() {
         </div>
       </header>
 
-      <main>
-        {(urlError || error) && <p className="alert">{urlError || error}</p>}
-        {me === undefined ? (
-          <p className="muted center">Cargando…</p>
-        ) : me === null ? (
-          <Home />
-        ) : (
-          <Routes>
-            <Route path="/" element={<Profile />} />
-            <Route path="/ranking" element={<Leaderboard />} />
-            <Route path="/casino" element={<Soon title="Casino" text="Coinflip, tragamonedas, blackjack, ruleta, crash, minas y más — con tus monedas del servidor." />} />
-            <Route path="/gacha" element={<Soon title="Gacha" text="Tira en los banners del servidor, revisa tu pity y tu historial." />} />
-            <Route path="/staff" element={me.access.staff ? <Soon title="Panel de staff" text="Revisión del staff, sanciones, cuota de mensajes y más." /> : <Soon title="Solo staff" text="Esta sección es para el staff del servidor." />} />
-            <Route path="*" element={<Soon title="No encontrado" text="Esta página no existe." />} />
-          </Routes>
-        )}
-      </main>
-      <footer className="muted">LOJI · hecho para el servidor</footer>
+      <div className={me ? "shell" : "shell guest"}>
+        {me && <Nav me={me} />}
+        <main>
+          {(urlError || error) && <p className="alert">{urlError || error}</p>}
+          {me === undefined ? (
+            <div className="loading" aria-busy="true"><span className="spinner" /></div>
+          ) : me === null ? (
+            <Home />
+          ) : (
+            <Routes>
+              <Route path="/" element={<Profile />} />
+              <Route path="/perfil/:id" element={<Profile />} />
+              <Route path="/ranking" element={<Leaderboard />} />
+              <Route path="/casino" element={<Lobby />} />
+              <Route path="/casino/tragamonedas" element={<Slots />} />
+              <Route path="/casino/moneda" element={<Coinflip />} />
+              <Route path="/casino/ruleta" element={<Roulette />} />
+              <Route path="/gacha" element={<Soon title="Gacha" text="Tira en los banners del servidor, revisa tu pity y tu historial." />} />
+              <Route path="/staff" element={me.access.staff ? <Soon title="Panel de staff" text="Revisión del staff, sanciones, cuota de mensajes y más." /> : <Soon title="Solo staff" text="Esta sección es para el staff del servidor." />} />
+              <Route path="*" element={<Soon title="No encontrado" text="Esta página no existe." />} />
+            </Routes>
+          )}
+          <footer className="foot">
+            <Disclosure />
+            <p className="muted small">LOJI · hecho con cariño para el servidor</p>
+          </footer>
+        </main>
+      </div>
     </MeContext.Provider>
   );
 }

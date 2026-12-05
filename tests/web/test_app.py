@@ -30,7 +30,7 @@ class Avatar:
 
 def Member(id, roles=(), admin=False):
     return NS(id=id, display_name=f"user{id}", display_avatar=Avatar(), roles=[Role(r) for r in roles],
-              guild_permissions=NS(administrator=admin))
+              guild_permissions=NS(administrator=admin), guild=NS(id=G))
 
 
 class Guild:
@@ -58,11 +58,13 @@ class OAuth:
         return {"id": str(self.user_id), "username": "x"}
 
 
-def Setup(user_id=10, members=None):
+def Setup(user_id=10, members=None, economy_on=True):
     db = DB()
     members = members if members is not None else [Member(10), Member(11, [STAFF_ROLE]), Member(12, [ADMIN_ROLE])]
     guild = Guild(members)
-    config = {"Permissions": {"staffrole": [STAFF_ROLE], "adminrole": [ADMIN_ROLE]}}
+    for m in members:
+        m.guild = guild
+    config = {"Permissions": {"staffrole": [STAFF_ROLE], "adminrole": [ADMIN_ROLE]}, "Modules": {"Economy": economy_on}}
     levels = {**L.SETTINGS, "roles": [{"role": LEVEL_ROLE, "xp": 100}, {"role": 999, "xp": 5000}]}
 
     async def member(uid):
@@ -74,8 +76,32 @@ def Setup(user_id=10, members=None):
     async def lv():
         return levels
 
+    async def badges(m):
+        return [{"name": "Booster", "color": (244, 127, 255)}]
+
+    async def banner(m):
+        return b"\xff\xd8jpeg-of-" + str(m.id).encode()
+
+    from core.economy.config import Merge
+    from core.economy.constants import DEFAULT_CONFIG
+    from core.economy.registry import Build
+    from core.economy.service import EconomyService
+    from core.web.casino import WebCasino
+
+    eco = Build(EconomyService(db))
+    eco_config = Merge(DEFAULT_CONFIG, {})
+
+    async def ecfg():
+        return eco_config
+
+    played = []
+    casino = WebCasino(db, eco, ecfg, played.append)
     settings = WebSettings(SECRET, "cid", "csecret", "https://loji.test", G)
-    app = CreateApp(settings, db, Backend(lambda: guild, member, cfg, lv), OAuth(user_id))
+    backend = Backend(lambda: guild, member, cfg, lv, badges, banner, casino)
+    app = CreateApp(settings, db, backend, OAuth(user_id))
+    app.state.backend = backend
+    app.state.played = played
+    app.state.eco = eco
     client = TestClient(app, base_url="https://loji.test", headers={SECRET_HEADER: SECRET})
     app.state.guild = guild
     return client, db, app
@@ -182,3 +208,31 @@ def test_expired_sessions_do_not_count():
     from datetime import datetime, timedelta, timezone
     db.db["web_sessions"].update_one({}, {"$set": {"expires_at": datetime.now(timezone.utc) - timedelta(seconds=1)}})
     assert asyncio.run(S.Get(Token)) is None
+
+
+def test_profile_has_server_card_data():
+    client, db, _ = Setup(user_id=10)
+    db.db["profile_cards"].insert_one({"_id": f"{G}:10", "bio": "hola", "karma": 7, "banner": "04_sakura_mankai"})
+    Login(client)
+    Me = client.get("/api/me").json()
+    assert Me["bio"] == "hola" and Me["karma"] == 7
+    assert Me["badges"] == [{"name": "Booster", "color": "#f47fff"}]
+    assert Me["banner"].startswith("/api/members/10/banner?v=")
+    R = client.get(Me["banner"])
+    assert R.status_code == 200 and R.headers["content-type"] == "image/jpeg" and R.content.endswith(b"10")
+
+
+def test_banner_version_changes_with_the_choice():
+    from core.web.profile import BannerVersion
+
+    assert BannerVersion({"banner": "a"}) != BannerVersion({"banner": "b"})
+    assert BannerVersion({"banner": "custom", "custom": b"1"}) != BannerVersion({"banner": "custom", "custom": b"2"})
+
+
+def test_other_members_profiles():
+    client, _, _ = Setup(user_id=10)
+    Login(client)
+    R = client.get("/api/members/11")
+    assert R.status_code == 200 and R.json()["id"] == "11" and "access" not in R.json()
+    assert client.get("/api/members/999").status_code == 404
+    assert client.get("/api/members/abc").status_code == 404

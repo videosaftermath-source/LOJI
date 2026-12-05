@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, formatNumber } from "../api.js";
 import { useMe } from "../App.jsx";
-import Currency from "../Currency.jsx";
+import { CoinIcon } from "../components/Money.jsx";
 
 export default function Leaderboard() {
   const { me } = useMe();
@@ -27,40 +28,36 @@ export default function Leaderboard() {
   };
 
   return (
-    <section>
-      <h1>Ranking</h1>
-      <div className="tabs">
-        <button className={kind === "coins" ? "active" : ""} onClick={() => pick("coins")}>
-          {me.coins.currency?.name || "Monedas"}
-        </button>
-        <button className={kind === "points" ? "active" : ""} onClick={() => pick("points")}>Puntos</button>
+    <section className="enter">
+      <div className="page-head">
+        <h1>Ranking</h1>
+        <div className="seg" role="tablist">
+          <button role="tab" aria-selected={kind === "coins"} onClick={() => pick("coins")}>{me.coins.currency?.name || "Monedas"}</button>
+          <button role="tab" aria-selected={kind === "points"} onClick={() => pick("points")}>Puntos</button>
+        </div>
       </div>
       {error && <p className="alert">{error}</p>}
-      {!data ? (
-        <p className="muted">Cargando…</p>
-      ) : data.rows.length === 0 ? (
-        <p className="muted">Todavía no hay nadie aquí.</p>
-      ) : (
-        <ol className="board card">
-          {data.rows.map((r) => (
-            <li key={r.id} className={r.id === me.id ? "me" : ""}>
-              <span className="pos">#{r.position}</span>
-              {r.avatar ? <img className="avatar small" src={r.avatar} alt="" /> : <span className="avatar small blank" />}
-              <span className="name">{r.name}</span>
-              <span className="val">
-                {kind === "coins" && <Currency currency={me.coins.currency} />} {formatNumber(r.value)}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
+      <ol className="board card">
+        {!data
+          ? Array.from({ length: 10 }, (_, i) => <li key={i} className="skeleton" />)
+          : data.rows.length === 0
+            ? <li className="muted">Todavía no hay nadie aquí.</li>
+            : data.rows.map((r) => (
+                <li key={r.id} className={r.id === me.id ? "me" : ""}>
+                  <span className={`pos p${r.position}`}>{r.position}</span>
+                  {r.avatar ? <img className="avatar sm" src={r.avatar} alt="" /> : <span className="avatar sm blank" />}
+                  <Link className="name" to={r.id === me.id ? "/" : `/perfil/${r.id}`}>{r.name}</Link>
+                  <span className="val">
+                    {kind === "coins" && <CoinIcon currency={me.coins.currency} />} {formatNumber(r.value)}
+                  </span>
+                </li>
+              ))}
+      </ol>
       {data && data.pages > 1 && (
         <div className="pager">
-          <button disabled={page <= 1} onClick={() => setPage(page - 1)}>Anterior</button>
-          <span className="muted">
-            Página {data.page} de {data.pages}
-          </span>
-          <button disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Siguiente</button>
+          <button className="ghost" disabled={page <= 1} onClick={() => setPage(page - 1)}>Anterior</button>
+          <span className="muted">Página {data.page} de {data.pages}</span>
+          <button className="ghost" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Siguiente</button>
         </div>
       )}
     </section>

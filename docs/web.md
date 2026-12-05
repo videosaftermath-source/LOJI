@@ -152,8 +152,14 @@ Para **apagar la web**, borra `WEB_SECRET` del `.env` y reinicia. El bot sigue f
 - Frontend: `web/` (React + Vite). Worker: `web/worker/index.js`, que reenvía `/api/*` al bot mediante el binding `LOJI_API` (Workers VPC) o `LOJI_API_URL`.
 - Prueba local: arranca la API en el puerto 8080; crea `web/.dev.vars` con `WEB_SECRET=...`; ejecuta `npx wrangler dev` con una config que use `"vars": {"LOJI_API_URL": "http://127.0.0.1:8080"}` en lugar de `vpc_services`.
 
+## Qué hay ya
+
+- **Perfil**: el mismo de `/perfil`, con el banner que eligió cada uno (o el suyo propio), insignias, frase, karma, monedas, puntos y rango. Desde el ranking se puede abrir el perfil de cualquiera.
+- **Casino**: tragamonedas, moneda y ruleta, con las mismas reglas que en Discord. Cada juego usa los mismos límites, esperas y ventaja de la casa que `/casino`; la tragamonedas usa los de la *tragamonedas de lujo*. Las partidas cuentan para las misiones, igual que en Discord.
+- **Aviso fijo** al pie de todas las páginas: las monedas no tienen valor real y no se pueden comprar ni canjear por dinero.
+
 ## Lo que viene
 
-1. **Casino**: los mismos juegos y las mismas reglas que en Discord (edge, apuestas mínimas y máximas), con animaciones.
+1. **Casino (2ª parte)**: crash, blackjack, minas, mayor o menor y carrera.
 2. **Gacha**: banners, tiradas x1/x10, pity e historial.
 3. **Panel de staff**: lista del staff, cuota de mensajes, infracciones (aplicar y anular), suspensiones, LOA y ascensos, con registro de todo en los canales de log.
