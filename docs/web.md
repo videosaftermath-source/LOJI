@@ -160,7 +160,8 @@ Para **apagar la web**, borra `WEB_SECRET` del `.env` y reinicia. El bot sigue f
 - **Componentes de React Bits** (Click Spark y Shiny Text) en `web/src/components/bits/`, con su licencia.
 - **Sonidos y efectos**: sonidos del casino creados en el propio navegador (sin archivos), apagados al entrar y con un botón de altavoz arriba. Lluvia de monedas y confeti al ganar, pétalos de sakura de fondo y el premio contando hacia arriba. Quien tenga activado "reducir movimiento" en su sistema no ve las animaciones.
 
+- **Gacha**: los mismos banners, probabilidades, pity, 50/50 y premios que `/gacha`. Tiradas x1 y x10 con una invocación (un farolillo que brilla con el color del mejor premio y cartas que se dan la vuelta), tu pity por banner, la lista de premios con probabilidades y tu historial. Las tiradas cuentan para las misiones. Los premios se ven con emojis 3D de Microsoft (Fluent Emoji, licencia MIT); si una mascota tiene su propia imagen, se usa esa.
+
 ## Lo que viene
 
-1. **Gacha**: banners, tiradas x1/x10, pity e historial.
-2. **Panel de staff**: lista del staff, cuota de mensajes, infracciones (aplicar y anular), suspensiones, LOA y ascensos, con registro de todo en los canales de log.
+1. **Panel de staff**: lista del staff, cuota de mensajes, infracciones (aplicar y anular), suspensiones, LOA y ascensos, con registro de todo en los canales de log.

@@ -14,6 +14,8 @@ Routes:
   POST /api/casino/{game}   -> play: slots {amount} · coinflip {amount, side} · roulette {amount, bet} · race {amount, horse}
                                crash/blackjack/mines/hilo: {action: "start", amount, ...} then {action: ...}
   GET  /api/casino/{game}/state -> the game in progress, to pick it up after reloading
+  GET  /api/gacha           -> active banners with their prizes, your pity, rates and history
+  POST /api/gacha/{banner}  -> pull {count: 1 | 10}
 """
 
 import hmac
@@ -48,6 +50,7 @@ class Backend:
         badges: Callable[[object], Awaitable[list[dict]]] | None = None,
         banner: Callable[[object], Awaitable[bytes | None]] | None = None,
         casino=None,
+        gacha=None,
     ):
         self.guild = guild
         self.member = member
@@ -56,6 +59,7 @@ class Backend:
         self.badges = badges  # [{"name", "color"}] like /perfil
         self.banner = banner  # JPEG of the member's card banner (chosen, own upload, or the default)
         self.casino = casino  # core.web.casino.WebCasino
+        self.gacha = gacha  # core.web.gacha.WebGacha
 
 
 def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sessions | None = None) -> FastAPI:
@@ -189,6 +193,32 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         try:
             return await Casino().Play(Member, await backend.config(), game, Body)
         except WebCasinoError as e:
+            raise HTTPException(e.status, str(e))
+
+    def Gacha():
+        if not backend.gacha:
+            raise HTTPException(503, "El gacha no está disponible")
+        return backend.gacha
+
+    @app.get("/api/gacha")
+    async def GachaLobby(request: Request):
+        Member = await CurrentMember(request)
+        return await Gacha().Lobby(Member, await backend.config())
+
+    @app.post("/api/gacha/{banner}")
+    async def GachaPull(request: Request, banner: str):
+        from core.web.gacha import WebGachaError
+
+        Member = await CurrentMember(request)
+        try:
+            Body = await request.json()
+        except Exception:
+            Body = None
+        if not isinstance(Body, dict):
+            raise HTTPException(400, "Petición no válida")
+        try:
+            return await Gacha().Pull(Member, await backend.config(), banner, Body)
+        except WebGachaError as e:
             raise HTTPException(e.status, str(e))
 
     @app.get("/api/health")
