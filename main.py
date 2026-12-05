@@ -209,6 +209,7 @@ class Client(commands.AutoShardedBot):
             "cogs.Modules.Economy.casino",
             "cogs.Modules.Economy.economics",
             "cogs.Modules.Economy.games",
+            "cogs.Modules.web",
             # Utilities
             "cogs.Modules.Utilities.extras",
             "cogs.Modules.Utilities.info",

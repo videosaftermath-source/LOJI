@@ -1,0 +1,11 @@
+// Variante de wrangler.jsonc con la web dentro del Worker (npm run deploy:embedded). Mantener igual que wrangler.jsonc salvo "main" y "assets".
+{
+  "name": "loji",
+  "main": "worker/embedded.js",
+  "compatibility_date": "2026-12-01",
+  // Conexión con el bot a través del Cloudflare Tunnel (Workers VPC). Pon aquí el ID del "VPC Service".
+  "vpc_services": [
+    { "binding": "LOJI_API", "service_id": "01a243f7-bba7-7791-89e4-94b3f2ab9da8", "remote": true }
+  ]
+  // WEB_SECRET no va aquí: se guarda como secreto con `npx wrangler secret put WEB_SECRET`.
+}

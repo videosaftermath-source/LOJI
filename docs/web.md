@@ -1,0 +1,159 @@
+# La web de LOJI
+
+La web permite entrar con Discord y ver tu perfil, tus monedas y el ranking del servidor. Más adelante tendrá casino, gacha y el panel del staff.
+
+## Cómo funciona (sin tecnicismos)
+
+```
+Tu navegador ──► Cloudflare (la página web + un "portero")
+                     │  túnel privado y cifrado
+                     ▼
+               El bot en HeavenCloud (las monedas, el casino, las sanciones…)
+```
+
+- **La página vive en Cloudflare** (gratis). Es un *Worker* llamado `loji`, con una dirección del tipo `https://loji.TUNOMBRE.workers.dev`.
+- **El bot sigue en HeavenCloud.** Al arrancar abre una pequeña "ventanilla" privada (puerto 8080) a la que solo llega Cloudflare.
+- **Un túnel de Cloudflare** une las dos partes. No hay que abrir puertos ni comprar un dominio.
+- **Toda la lógica la decide el bot**: cuánto ganas, el pity del gacha, quién es staff… La web solo muestra lo que el bot dice. Así nadie puede hacer trampa tocando la página.
+- **Los permisos son los mismos que en Discord.** Si alguien pierde el rol de staff, pierde el panel al momento.
+
+## Lo que necesitas (todo gratis)
+
+1. Acceso al **Discord Developer Portal** del bot (donde sacaste el `TOKEN`).
+2. Una **cuenta de Cloudflare**: <https://dash.cloudflare.com/sign-up>.
+3. Acceso al **panel de HeavenCloud** (para editar el `.env`).
+4. Acceso a **GitHub** (al repo de LOJI).
+
+Vas a apuntar 5 datos en un bloc de notas. Este es el orden:
+
+| Dato | De dónde sale | Dónde se usa |
+|---|---|---|
+| `DISCORD_CLIENT_ID` | Discord (paso 1) | `.env` del bot |
+| `DISCORD_CLIENT_SECRET` | Discord (paso 1) | `.env` del bot |
+| `WEB_SECRET` | Lo inventas tú (paso 2) | `.env` del bot **y** en Cloudflare |
+| `CF_TUNNEL_TOKEN` | Cloudflare (paso 3) | `.env` del bot |
+| ID del *VPC Service* | Cloudflare (paso 4) | `web/wrangler.jsonc` |
+
+---
+
+## Paso 1 — Discord: permitir "Iniciar sesión con Discord"
+
+1. Entra en <https://discord.com/developers/applications> y abre la aplicación de LOJI.
+2. Menú izquierdo: **OAuth2**.
+3. Copia el **Client ID**. Ese es tu `DISCORD_CLIENT_ID`.
+4. En **Client Secret** pulsa **Reset Secret** y copia el valor. Ese es tu `DISCORD_CLIENT_SECRET`.
+   ⚠️ No lo compartas con nadie: es como una contraseña.
+5. En **Redirects** pulsa **Add Redirect** y pega esto, cambiando `TUNOMBRE` por tu subdominio de Cloudflare (lo verás en el paso 5; puedes volver aquí luego):
+   `https://loji.TUNOMBRE.workers.dev/api/auth/callback`
+6. Pulsa **Save Changes**.
+
+## Paso 2 — Inventa el `WEB_SECRET`
+
+Es una contraseña larga que comparten el bot y Cloudflare. Sirve para que el bot solo obedezca a tu web.
+
+- Genera una en <https://1password.com/password-generator> con **40 caracteres**, solo letras y números.
+- Apúntala. La usarás dos veces, exactamente igual.
+
+## Paso 3 — Cloudflare: crear el túnel
+
+1. En <https://dash.cloudflare.com> abre **Zero Trust**. La primera vez te pedirá un nombre de equipo y el plan **Free**, que es gratis aunque pida tarjeta.
+2. Ve a **Networks → Tunnels** (en algunas cuentas aparece como *Networks → Connectors*) y pulsa **Create a tunnel**.
+3. Tipo **Cloudflared**. Nombre: `loji-bot`.
+4. Cloudflare muestra un comando del tipo `cloudflared service install eyJhIjoi...`. **Copia solo el texto largo que empieza por `eyJ`**. Ese es tu `CF_TUNNEL_TOKEN`.
+5. **No instales nada en tu PC.** El bot descarga y arranca `cloudflared` por sí solo.
+6. Si te pide un *Public Hostname*, sáltalo, porque no hace falta. Pulsa **Next / Save**.
+
+## Paso 4 — Cloudflare: el "VPC Service" (la puerta del túnel hacia el bot)
+
+1. En el panel de Cloudflare, menú **Workers** (o *Compute*) → **Workers VPC** → **Create VPC Service**.
+2. Rellena:
+   - **Name**: `loji-api`
+   - **Tunnel**: `loji-bot`
+   - **Type**: HTTP
+   - **Host / IPv4**: `127.0.0.1`
+   - **HTTP port**: `8080`
+3. Guárdalo y copia su **ID**, un texto como `a1b2c3d4-....`.
+4. En GitHub abre `web/wrangler.jsonc`, pulsa el lápiz ✏️ y cambia `PON_AQUI_EL_ID_DEL_VPC_SERVICE` por ese ID. Guarda con **Commit changes**.
+
+> Si prefieres la terminal: `npx wrangler vpc service create loji-api --type http --tunnel-id <ID_DEL_TUNEL> --ipv4 127.0.0.1 --http-port 8080`
+
+## Paso 5 — Cloudflare: publicar la web desde GitHub
+
+1. En el panel de Cloudflare: **Workers & Pages → Create → Import a repository**.
+2. Conecta tu GitHub y elige el repo **LOJI**.
+3. Configuración:
+   - **Project name**: `loji`
+   - **Production branch**: `main`
+   - **Root directory** (ruta del proyecto): `web`
+   - **Build command**: `npm run build`
+   - **Deploy command**: `npx wrangler deploy`
+4. Pulsa **Deploy**. Al acabar verás la dirección `https://loji.TUNOMBRE.workers.dev`. Si no lo hiciste aún, vuelve al paso 1.5 y pon el Redirect con esa dirección.
+5. Dentro del Worker `loji`: **Settings → Variables and Secrets → Add** → tipo **Secret**, nombre `WEB_SECRET`, valor: el del paso 2. Guarda (**Deploy**).
+
+Cada vez que se cambie algo en `main`, Cloudflare vuelve a publicar la web solo.
+
+> **Publicar sin GitHub:** `npm run deploy` (desde `web/`) sube la web con `wrangler`. Si la subida de archivos falla (por ejemplo, detrás de un proxy que cambia la cabecera `Authorization`), `npm run deploy:embedded` mete la web dentro del propio Worker y no necesita esa subida.
+
+## Paso 6 — HeavenCloud: el `.env` del bot
+
+En el panel de HeavenCloud → **Files** → abre `.env` y añade al final:
+
+```
+WEB_SECRET=el_mismo_del_paso_2
+DISCORD_CLIENT_ID=del_paso_1
+DISCORD_CLIENT_SECRET=del_paso_1
+WEB_PUBLIC_URL=https://loji.TUNOMBRE.workers.dev
+WEB_PORT=8080
+CF_TUNNEL_TOKEN=eyJ...del_paso_3
+```
+
+`WEB_GUILD` no hace falta si ya tienes `CUSTOM_GUILD`. Guarda y **reinicia el bot**.
+
+En la consola deberías ver:
+
+```
+[Web] API listening on 127.0.0.1:8080
+[Web] cloudflared started
+```
+
+En Zero Trust, el túnel `loji-bot` debe pasar a **HEALTHY** (verde).
+
+## Paso 7 — Probar
+
+Abre `https://loji.TUNOMBRE.workers.dev`, pulsa **Entrar con Discord**, autoriza y verás tu perfil. 🎉
+
+---
+
+## Si algo falla
+
+| Lo que ves | Qué pasa | Qué hacer |
+|---|---|---|
+| "El bot no responde ahora mismo" | El túnel no conecta | Mira que el bot esté encendido y el túnel en verde. Revisa `CF_TUNNEL_TOKEN` y el ID del VPC Service. |
+| "Falta WEB_SECRET en el Worker" | Falta el secreto en Cloudflare | Repite el paso 5.5. |
+| `{"error":"forbidden"}` | El `WEB_SECRET` del bot y el de Cloudflare no son iguales | Cópialo otra vez en los dos sitios, sin espacios. |
+| Discord dice "Invalid OAuth2 redirect_uri" | El Redirect del paso 1.5 no coincide | Debe ser exactamente `WEB_PUBLIC_URL` + `/api/auth/callback`. |
+| "Tienes que estar en el servidor" | Esa cuenta no está en el servidor | Entra con la cuenta correcta. |
+| En consola: `Faltan variables para la web` | Falta algo en el `.env` | La consola dice qué variable falta. |
+| En consola: `cloudflared failed` | HeavenCloud no dejó descargar o ejecutar `cloudflared` | Avísame y lo resolvemos (hay alternativas). |
+
+Para **apagar la web**, borra `WEB_SECRET` del `.env` y reinicia. El bot sigue funcionando igual.
+
+## Seguridad (lo que ya está cuidado)
+
+- Solo se pide el permiso `identify` de Discord: tu nombre y avatar. Ni correo ni mensajes.
+- La sesión dura 7 días. En la base de datos solo se guarda una huella (hash) de la sesión, nunca la sesión en sí.
+- El bot rechaza cualquier petición que no venga de tu Worker (`WEB_SECRET`).
+- Las acciones que cambian cosas (apostar, sancionar…) solo se aceptan desde la propia web, no desde otras páginas.
+- Si alguien sale del servidor, pierde el acceso a la web al instante.
+
+## Para quien programe
+
+- API: `core/web/` (FastAPI). Se arranca desde `cogs/Modules/web.py` dentro del proceso del bot, así comparte los *locks* de la economía. Tests: `tests/web/`.
+- Frontend: `web/` (React + Vite). Worker: `web/worker/index.js`, que reenvía `/api/*` al bot mediante el binding `LOJI_API` (Workers VPC) o `LOJI_API_URL`.
+- Prueba local: arranca la API en el puerto 8080; crea `web/.dev.vars` con `WEB_SECRET=...`; ejecuta `npx wrangler dev` con una config que use `"vars": {"LOJI_API_URL": "http://127.0.0.1:8080"}` en lugar de `vpc_services`.
+
+## Lo que viene
+
+1. **Casino**: los mismos juegos y las mismas reglas que en Discord (edge, apuestas mínimas y máximas), con animaciones.
+2. **Gacha**: banners, tiradas x1/x10, pity e historial.
+3. **Panel de staff**: lista del staff, cuota de mensajes, infracciones (aplicar y anular), suspensiones, LOA y ascensos, con registro de todo en los canales de log.
