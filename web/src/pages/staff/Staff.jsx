@@ -69,7 +69,9 @@ export default function Staff() {
           </h1>
           <p className="sx-lede appear in-soft" style={{ "--d": "0.6s" }}>
             El equipo, la cuota, las ausencias y el historial, con los mismos permisos que tienes en Discord.
-            Desde aquí también puedes pedir tus ausencias; las sanciones y los ascensos siguen en Discord.
+            {data.can.infraction_issue
+              ? "Desde aquí puedes pedir ausencias y poner o anular sanciones; los ascensos siguen en Discord."
+              : "Desde aquí también puedes pedir tus ausencias."}
           </p>
         </div>
         <div className="sx-stats">
@@ -105,7 +107,8 @@ export default function Staff() {
       <div className="sx-panel" key={tab}>
         {tab === "equipo" && <Team team={data.team} onOpen={openMember} />}
         {tab === "cuota" && <Quota onOpen={openMember} />}
-        {tab === "sanciones" && <Infractions all={data.can.infractions} me={data.viewer.id} onOpen={openMember} />}
+        {tab === "sanciones" && <Infractions all={data.can.infractions} me={data.viewer.id} onOpen={openMember}
+          canIssue={data.can.infraction_issue} canVoid={data.can.infraction_void} />}
         {tab === "ausencias" && <LOAs onOpen={openMember} />}
         {tab === "ascensos" && <Promotions onOpen={openMember} />}
         {tab === "suspensiones" && <Suspensions onOpen={openMember} />}

@@ -14,15 +14,23 @@ someone more than the bot would:
   promotions    -> /promotions                 (Staff, module "promotions")
   suspensions   -> /suspension active          (Admin, module "suspensions")
 
-The only things that change anything are your own LOA request and cancelling it, through core.staff.loa
-and the same "leave_request" / "leave_request_cancel" events as Discord.
+  infraction issue -> /infraction issue      (Admin, module "infractions")
+  infraction void  -> /infraction view: Void  (Admin, module "infractions")
+
+What changes anything goes through the same code and events as Discord: your own LOA request and cancelling it
+(core.staff.loa, "leave_request" / "leave_request_cancel"), and issuing or voiding an infraction
+(core.staff.infractions, "infraction" / "infraction_approval" / "infraction_void" / "infraction_log").
+Admin actions also need: a preview first, the rank rule (core.staff.hierarchy.CanActOn), a recent login
+(checked by the API) and a pace limit. Each one is written to web_audit.
 """
 
 import time
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
+from core.staff import infractions as INF
 from core.staff import loa as LOA_
+from core.staff.hierarchy import CanActOn
 from core.web import profile as P
 
 VIEWS = {
@@ -35,12 +43,19 @@ VIEWS = {
     "loa_manage": ("loa manage", "Staff", "LOA"),
     "promotions": ("promotions", "Staff", "promotions"),
     "suspensions": ("suspension active", "Admin", "suspensions"),
+    "infraction_issue": ("infraction issue", "Admin", "infractions"),
+    "infraction_void": ("infraction view", "Admin", "infractions"),
 }
 # Same as /infraction list: infractions still waiting for approval don't count yet.
 COUNTED = {"$or": [{"ApprovalStatus": {"$exists": False}}, {"ApprovalStatus": False}]}
 LIMIT = 200
 REASON_MAX = 500
-REQUEST_GAP = 30  # seconds between two requests from the same person  # rows per list; the panel is for one server
+REQUEST_GAP = 30  # seconds between two LOA requests from the same person
+ACTION_GAP = 5  # seconds between two admin actions from the same person
+ACTION_WINDOW, ACTION_MAX = 600, 10  # at most 10 admin actions every 10 minutes
+NOTES_MAX = 1024
+AUDIT = "web_audit"
+EXPIRATIONS = ("", "1d", "3d", "7d", "14d", "30d", "60d", "90d")
 
 
 class StaffError(Exception):
@@ -117,6 +132,7 @@ class WebStaff:
         self.config = config
         self.dispatch = dispatch or (lambda *a: None)
         self.recent: dict[int, float] = {}
+        self.actions: dict[int, list[float]] = {}
 
     # ---------- shared ----------
 
@@ -488,3 +504,158 @@ class WebStaff:
         if Can_["infractions"] or Out["me"]:
             Out["infractions"] = (await self.Infractions(viewer, "all", str(M.id)))["rows"][:20]
         return Out
+
+    # ---------- admin actions (phase 3) ----------
+
+    def Pace(self, viewer):
+        """A few seconds between actions and a cap every 10 minutes, so a stolen session can't do much at once."""
+        Now = time.monotonic()
+        Done = [T for T in self.actions.get(viewer.id, []) if Now - T < ACTION_WINDOW]
+        if Done and Now - Done[-1] < ACTION_GAP:
+            raise StaffError(429, "Espera unos segundos antes de la siguiente acción.")
+        if len(Done) >= ACTION_MAX:
+            raise StaffError(429, "Has hecho muchas acciones seguidas. Espera unos minutos.")
+        self.actions[viewer.id] = Done + [Now]
+
+    async def Audit(self, viewer, guild, action: str, target: int | None, detail: dict):
+        await self.db[AUDIT].insert_one({
+            "guild_id": guild.id, "user": viewer.id, "action": action, "target": target,
+            "detail": detail, "source": "web", "at": datetime.now(timezone.utc),
+        })
+
+    async def Target(self, guild, viewer, user_id) -> object:
+        """The member to act on, with the same refusals as Discord: bots, and the rank rule."""
+        if not str(user_id or "").isdigit() or len(str(user_id)) > 20:
+            raise StaffError(400, "Elige a quién.")
+        M = await self.member(int(user_id))
+        if not M:
+            raise StaffError(404, "Esa persona no está en el servidor.")
+        if getattr(M, "bot", False):
+            raise StaffError(400, "No se puede sancionar a un bot.")
+        Refused = CanActOn(viewer, M)
+        if Refused:
+            raise StaffError(403, Refused.replace("**", ""))
+        return M
+
+    async def Types(self, guild_id: int, config: dict) -> list[dict]:
+        """The same list /infraction issue suggests: the configured types, or the default ones."""
+        from core.format import DefaultTypes
+
+        Names = list(((config or {}).get("Infraction") or {}).get("types") or DefaultTypes())
+        Docs = {D["name"]: D for D in await self.db["infractiontypeactions"].find({"guild_id": guild_id}).to_list(length=LIMIT) if D.get("name")}
+        return [{"name": N, "doc": Docs.get(N)} for N in Names if isinstance(N, str)]
+
+    async def IssueOptions(self, viewer) -> dict:
+        """What the form offers: the types you may use and the people you may sanction."""
+        from core.staff.profiles import Rank
+
+        Guild, Config, Can_ = await self.Context(viewer)
+        self.Need(Can_, "infraction_issue")
+        Types = [{"name": T["name"], "demote": bool((T["doc"] or {}).get("DemoteRole")),
+                  "escalates": bool((T["doc"] or {}).get("Escalation"))}
+                 for T in await self.Types(Guild.id, Config) if INF.TypeAllowed(viewer, T["doc"])]
+        Mail = await self.Mail(Guild.id)
+        Ranks = {R for R in Mail.get("profile_roles") or [] if Guild.get_role(R)}
+        People = []
+        for M in self.Members(Guild):
+            if M.id == viewer.id or not ((Rank(M, Ranks) if Ranks else None) or IsStaff(Config, M)):
+                continue
+            if CanActOn(viewer, M):
+                continue
+            People.append(self.Person(Guild, M.id, Ranks or None))
+        People.sort(key=lambda X: X["name"].lower())
+        return {"types": Types, "people": People, "expirations": [E for E in EXPIRATIONS if E],
+                "approval": INF.NeedsApproval(Config),
+                "can_skip_escalation": bool((Config.get("Module Options") or {}).get("Infraction Confirmation"))}
+
+    async def IssuePlan(self, viewer, body: dict):
+        """The checks of /infraction issue, in the same order. Returns everything Issue needs."""
+        from core.format import TimeReformat
+
+        Guild, Config, Can_ = await self.Context(viewer)
+        self.Need(Can_, "infraction_issue")
+        Target = await self.Target(Guild, viewer, body.get("staff"))
+        Action = str(body.get("action") or "").strip()
+        Types = {T["name"]: T["doc"] for T in await self.Types(Guild.id, Config)}
+        if not Action or Action not in Types:
+            raise StaffError(400, "Elige un tipo de sanción de la lista.")
+        if not INF.TypeAllowed(viewer, Types[Action]):
+            raise StaffError(403, "No tienes permiso para usar ese tipo de sanción (el mismo que en Discord).")
+        if (Types[Action] or {}).get("DemoteRole"):
+            raise StaffError(400, "Ese tipo de sanción baja de rango: ponla desde Discord con /infraction issue, que te deja elegir el rango.")
+        Reason = str(body.get("reason") or "").strip()
+        if not Reason:
+            raise StaffError(400, "Escribe el motivo.")
+        if len(Reason) > REASON_MAX:
+            raise StaffError(400, f"El motivo es demasiado largo (máximo {REASON_MAX} caracteres).")
+        Notes = str(body.get("notes") or "").strip()
+        if len(Notes) > NOTES_MAX:
+            raise StaffError(400, f"Las notas son demasiado largas (máximo {NOTES_MAX} caracteres).")
+        Expiration = str(body.get("expiration") or "")
+        if Expiration not in EXPIRATIONS:
+            raise StaffError(400, "Duración no válida.")
+        Channel = ((Config or {}).get("Infraction") or {}).get("channel")
+        if not Channel or (hasattr(Guild, "get_channel") and not Guild.get_channel(int(Channel))):
+            raise StaffError(400, "No hay canal de sanciones configurado en el bot. Avisa a la administración.")
+        Plan = await INF.Escalate(self.db, Guild.id, Target.id, Action)
+        return {"guild": Guild, "config": Config, "target": Target, "plan": Plan, "reason": Reason, "notes": Notes,
+                "expiration": await TimeReformat(Expiration) if Expiration else None, "anonymous": body.get("anonymous") is True,
+                "approval": INF.NeedsApproval(Config),
+                "can_skip": bool((Config.get("Module Options") or {}).get("Infraction Confirmation"))}
+
+    def Summary(self, P_: dict) -> dict:
+        Plan = P_["plan"]
+        return {
+            "staff": self.Person(P_["guild"], P_["target"].id),
+            "action": Plan["action"],
+            "asked": Plan["original"] if Plan["escalated"] else None,
+            "chain": Plan["chain"] if Plan["escalated"] else [],
+            "reason": P_["reason"],
+            "notes": P_["notes"] or None,
+            "expires": Iso(P_["expiration"]),
+            "anonymous": P_["anonymous"],
+            "approval": P_["approval"],
+            "can_skip_escalation": P_["can_skip"] and Plan["escalated"],
+        }
+
+    async def IssuePreview(self, viewer, body: dict) -> dict:
+        return self.Summary(await self.IssuePlan(viewer, body))
+
+    async def Issue(self, viewer, body: dict) -> dict:
+        if body.get("confirm") is not True:
+            raise StaffError(400, "Revisa la vista previa y confirma.")
+        P_ = await self.IssuePlan(viewer, body)
+        Skip = body.get("skip_escalation") is True
+        if Skip and not (P_["can_skip"] and P_["plan"]["escalated"]):
+            raise StaffError(400, "Aquí no se puede ignorar el escalado.")
+        self.Pace(viewer)
+        Doc = INF.Document(P_["guild"].id, P_["target"].id, viewer.id, P_["plan"], P_["reason"], P_["notes"],
+                           P_["expiration"], "True" if P_["anonymous"] else None, P_["approval"], source="web")
+        if Skip:
+            INF.SkipEscalation(Doc, P_["plan"])
+        Id = await INF.Commit(self.db, self.dispatch, P_["config"], Doc, P_["plan"])
+        await self.Audit(viewer, P_["guild"], "infraction_issue", P_["target"].id,
+                         {"infraction": Doc["random_string"], "type": Doc["action"], "_id": str(Id), "approval": P_["approval"]})
+        return {**self.Summary(P_), "id": Doc["random_string"], "action": Doc["action"]}
+
+    async def Void(self, viewer, body: dict) -> dict:
+        """The Void button of /infraction view. Never deletes for good from the web."""
+        Guild, Config, Can_ = await self.Context(viewer)
+        self.Need(Can_, "infraction_void")
+        if body.get("confirm") is not True:
+            raise StaffError(400, "Confirma que quieres anularla.")
+        Id = str(body.get("id") or "")
+        if not Id.isalnum() or len(Id) > 20:
+            raise StaffError(400, "Sanción no válida.")
+        Doc = await self.db["infractions"].find_one({"guild_id": Guild.id, "random_string": Id})
+        if not Doc:
+            raise StaffError(404, "No encuentro esa sanción.")
+        if Doc.get("voided"):
+            raise StaffError(409, "Esa sanción ya está anulada.")
+        await self.Target(Guild, viewer, Doc.get("staff"))  # you can't void your own, or one of someone above you
+        self.Pace(viewer)
+        await self.db["infractions"].update_one({"_id": Doc["_id"]}, {"$set": {"voided": True}, "$unset": {"expiration": ""}})
+        self.dispatch("infraction_void", Doc["_id"])
+        self.dispatch("infraction_log", Doc["_id"], "delete", viewer)
+        await self.Audit(viewer, Guild, "infraction_void", Doc.get("staff"), {"infraction": Id, "type": Doc.get("action")})
+        return {"ok": True, "id": Id}

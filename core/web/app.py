@@ -22,11 +22,17 @@ Routes:
   POST /api/staff/loa/preview {start?: "YYYY-MM-DD", days, reason} -> what the request would be, and its warnings
   POST /api/staff/loa {..., confirm: true} -> request your LOA (same as /loa request)
   POST /api/staff/loa/cancel -> cancel your pending request
+  GET  /api/staff/infractions/options -> types and people you may sanction
+  POST /api/staff/infractions/preview {staff, action, reason, notes?, expiration?, anonymous?} -> what would happen
+  POST /api/staff/infractions {..., confirm: true, skip_escalation?} -> issue it (same as /infraction issue)
+  POST /api/staff/infractions/void {id, confirm: true} -> void it (same as the Void button)
+  Admin actions need a login from the last 72 hours; otherwise 403 with "relogin": true.
 """
 
 import hmac
 import logging
 import secrets
+from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable
 
 from fastapi import FastAPI, HTTPException, Request
@@ -40,6 +46,8 @@ from core.web.settings import WebSettings
 logger = logging.getLogger(__name__)
 
 COOKIE = "loji_session"
+FRESH = timedelta(hours=72)  # admin actions need a login this recent
+RELOGIN = "Por seguridad, vuelve a iniciar sesión para hacer cambios (cada 72 horas)."
 STATE = "loji_state"
 SECRET_HEADER = "x-loji-secret"
 
@@ -240,6 +248,17 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         except StaffError as e:
             raise HTTPException(e.status, str(e))
 
+    async def Fresh(request: Request):
+        """Admin actions: the session must have started in the last 72 hours."""
+        Session = await app.state.sessions.Get(request.cookies.get(COOKIE))
+        Created = (Session or {}).get("created_at")
+        if not isinstance(Created, datetime):
+            raise HTTPException(403, RELOGIN)
+        if not Created.tzinfo:
+            Created = Created.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) - Created > FRESH:
+            raise HTTPException(403, RELOGIN)
+
     @app.get("/api/staff")
     async def StaffOverview(request: Request):
         return await Staff(request, lambda S, M: S.Overview(M))
@@ -279,6 +298,27 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     async def StaffLOACancel(request: Request):
         return await Staff(request, lambda S, M: S.LOACancel(M))
 
+    @app.get("/api/staff/infractions/options")
+    async def StaffInfractionOptions(request: Request):
+        return await Staff(request, lambda S, M: S.IssueOptions(M))
+
+    @app.post("/api/staff/infractions/preview")
+    async def StaffInfractionPreview(request: Request):
+        Data = await Body(request)
+        return await Staff(request, lambda S, M: S.IssuePreview(M, Data))
+
+    @app.post("/api/staff/infractions")
+    async def StaffInfractionIssue(request: Request):
+        Data = await Body(request)
+        await Fresh(request)
+        return await Staff(request, lambda S, M: S.Issue(M, Data))
+
+    @app.post("/api/staff/infractions/void")
+    async def StaffInfractionVoid(request: Request):
+        Data = await Body(request)
+        await Fresh(request)
+        return await Staff(request, lambda S, M: S.Void(M, Data))
+
     @app.get("/api/staff/promotions")
     async def StaffPromotions(request: Request, staff: str = ""):
         return await Staff(request, lambda S, M: S.Promotions(M, staff or None))
@@ -297,6 +337,9 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
 
     @app.exception_handler(HTTPException)
     async def Errors(request: Request, exc: HTTPException):
-        return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+        Out = {"error": exc.detail}
+        if exc.detail == RELOGIN:
+            Out["relogin"] = True
+        return JSONResponse(Out, status_code=exc.status_code)
 
     return app

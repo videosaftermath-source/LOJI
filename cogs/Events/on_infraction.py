@@ -48,7 +48,9 @@ def DefaultEmbed(data, staff, manager):
             name=f"Signed, {manager.display_name}", icon_url=manager.display_avatar
         )
     embed.set_thumbnail(url=staff.display_avatar)
-    embed.set_footer(text=f"Infraction ID | {data.get('random_string')}")
+    embed.set_footer(
+        text=f"Infraction ID | {data.get('random_string')}" + (" · desde la web" if data.get("Source") == "web" else "")
+    )
     return embed
 
 

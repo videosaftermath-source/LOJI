@@ -1,8 +1,9 @@
 // Small helper to talk to the bot through the Worker (/api/...).
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, relogin = false) {
     super(message);
     this.status = status;
+    this.relogin = relogin; // admin actions need a login from the last 72 hours
   }
 }
 
@@ -19,7 +20,7 @@ export async function api(path, options = {}) {
   } catch {
     // not JSON (e.g. the Worker couldn't reach the bot)
   }
-  if (!res.ok) throw new ApiError(res.status, data?.error || "Algo salió mal");
+  if (!res.ok) throw new ApiError(res.status, data?.error || "Algo salió mal", data?.relogin === true);
   return data;
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, formatNumber } from "../../api.js";
 import { day, left, short } from "./format.js";
+import IssueInfraction, { ActionError } from "./IssueInfraction.jsx";
 import LeaveRequest from "./LeaveRequest.jsx";
 
 // Loads one section when its tab opens; shows a calm message instead of breaking.
@@ -133,7 +134,26 @@ export function Quota({ onOpen }) {
 
 // ---------- Sanciones ----------
 
-export function InfractionRow({ r, onOpen, compact }) {
+function VoidButton({ id, onVoided }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  if (!asking) return <button className="ghost sx-mini" onClick={() => setAsking(true)}>Anular</button>;
+  return (
+    <div className="sx-void">
+      <span>¿Anular la sanción {id}? Deja de contar, como el botón Void de Discord.</span>
+      <button className="ghost sx-mini" disabled={busy} onClick={() => { setAsking(false); setError(null); }}>No</button>
+      <button className="sx-danger sx-mini" disabled={busy} onClick={async () => {
+        setBusy(true); setError(null);
+        try { await api("/staff/infractions/void", { method: "POST", body: { id, confirm: true } }); onVoided(); }
+        catch (e) { setError(e); } finally { setBusy(false); }
+      }}>{busy ? "Anulando…" : "Sí, anular"}</button>
+      <ActionError error={error} />
+    </div>
+  );
+}
+
+export function InfractionRow({ r, onOpen, compact, onVoided, me }) {
   const state = r.voided ? "Anulada" : r.expired ? "Caducada" : null;
   return (
     <li className={`sx-inf ${state ? "off" : ""}`}>
@@ -145,13 +165,14 @@ export function InfractionRow({ r, onOpen, compact }) {
           {!compact && <Person p={r.staff} onOpen={onOpen} />}
         </div>
         <p>{r.reason || "Sin motivo"}</p>
-        {r.notes && r.notes !== "N/A" && r.notes !== "None" && <p className="sx-notes">Notas: {r.notes}</p>}
+        {r.notes && !["N/A", "`N/A`", "None"].includes(r.notes) && <p className="sx-notes">Notas: {r.notes}</p>}
         <span className="sx-meta">
           {day(r.date)}
           {r.by ? ` · por ${r.by.name}` : " · anónima"}
           {r.expires && !r.expired && ` · caduca el ${day(r.expires)}`}
           {r.escalated_from && ` · subió desde ${r.escalated_from}`}
         </span>
+        {onVoided && !r.voided && r.staff?.id !== me && <VoidButton id={r.id} onVoided={onVoided} />}
       </div>
     </li>
   );
@@ -159,11 +180,12 @@ export function InfractionRow({ r, onOpen, compact }) {
 
 const SCOPES = [["active", "Activas"], ["voided", "Anuladas"], ["expired", "Caducadas"], ["all", "Todas"]];
 
-export function Infractions({ all, me, onOpen }) {
+export function Infractions({ all, me, onOpen, canIssue, canVoid }) {
   const [scope, setScope] = useState("active");
   const s = useSection(all ? `/staff/infractions?scope=${scope}` : `/staff/infractions?scope=all&staff=${me}`);
   return (
     <>
+      {canIssue && <IssueInfraction onDone={s.reload} />}
       {all ? (
         <div className="sx-seg" role="tablist" aria-label="Qué sanciones">
           {SCOPES.map(([k, l]) => <button key={k} role="tab" aria-selected={scope === k} onClick={() => setScope(k)}>{l}</button>)}
@@ -171,7 +193,7 @@ export function Infractions({ all, me, onOpen }) {
       ) : <p className="muted small sx-note">Solo tus sanciones. Las de los demás las ve la administración, igual que en Discord.</p>}
       <Loading {...s}>
         {s.data && (s.data.rows.length ? (
-          <ul className="sx-glass sx-list">{s.data.rows.map((r) => <InfractionRow key={r.id} r={r} onOpen={onOpen} compact={!all} />)}</ul>
+          <ul className="sx-glass sx-list">{s.data.rows.map((r) => <InfractionRow key={r.id} r={r} onOpen={onOpen} compact={!all} onVoided={canVoid && all ? s.reload : null} me={me} />)}</ul>
         ) : <p className="sx-empty">{all ? "Nada por aquí." : "No tienes sanciones. ¡Así se hace!"}</p>)}
       </Loading>
     </>
