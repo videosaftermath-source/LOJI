@@ -6,6 +6,7 @@ away and where they were mentioned (with links).
 Only who wrote and whom they mentioned is used, never the text of the messages.
 """
 
+import re
 from datetime import datetime, timedelta, timezone
 
 COLLECTION = "afk"
@@ -53,6 +54,22 @@ def Duration(seconds: float) -> str:
 def CleanReason(text: str | None) -> str | None:
     Text = " ".join((text or "").split())[:REASON_MAX]
     return Text or None
+
+
+EMOJI = re.compile(r"<(a?):(\w{2,32}):(\d{15,21})>")
+
+
+def Safe(text: str) -> str:
+    """Escapes markdown but leaves custom emojis (<:name:id>) whole: escaping the _ in their name breaks them."""
+    import discord
+
+    Out, Last = [], 0
+    for M in EMOJI.finditer(text or ""):
+        Out.append(discord.utils.escape_markdown(text[Last:M.start()]))
+        Out.append(M.group(0))
+        Last = M.end()
+    Out.append(discord.utils.escape_markdown((text or "")[Last:]))
+    return "".join(Out)
 
 
 def IsBack(since: datetime, now: datetime) -> bool:

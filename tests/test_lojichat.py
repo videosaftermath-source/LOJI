@@ -178,7 +178,7 @@ def test_forced_she_stays_even_if_the_chat_is_busy(monkeypatch):
     import cogs.Modules.Growth.lojichat as lc
 
     async def Settings(g):
-        return {**S, "enabled": True, "channel": 7}
+        return {**S, "enabled": True, "channel": 7, "mode": "active"}  # the mode that joins (and leaves) on its own
     monkeypatch.setattr(lc, "Settings", Settings)
     Cog = lc.LojiChat.__new__(lc.LojiChat)
     Cog.client = N(guilds=[N(id=1, get_channel=lambda i: N(id=7))])
@@ -456,3 +456,36 @@ def test_the_ai_flags_an_insult(monkeypatch):
     asyncio.run(Cog.Reply(N(id=1, name="S"), Channel(), dict(S), opening=False))
     assert Sent[0] == ("jaja pepe", 12)  # Pepe's answer is the comeback (1st time), sent through the anti-troll
     assert Sent[1:] == [("holi Ana", 11)]
+
+
+def test_reply_only_mode_never_joins_and_answers_when_spoken_to(monkeypatch):
+    import cogs.Modules.Growth.lojichat as lc
+    from tests.economy.fakes import DB
+
+    D = DB()
+    monkeypatch.setattr(lc, "Db", lambda: D)
+
+    async def Settings(g):
+        return {**S, "enabled": True, "channel": 7, "mode": "reply"}
+    monkeypatch.setattr(lc, "Settings", Settings)
+    Cog = lc.LojiChat.__new__(lc.LojiChat)
+    Cog.client = N(user=N(id=999), guilds=[N(id=1, get_channel=lambda i: N(id=7))])
+    Cog.state, Cog.activity, Cog.live, Cog.pending, Cog.batches, Cog.handled = {}, lc.Activity(), {}, {}, {}, {}
+    Cog.trolls, Cog.spam, Cog.ticks, Cog.locks = {}, {}, 0, {}
+    Acts = []
+
+    async def Act(*a):
+        Acts.append(a[3])
+    Cog.Act = Act
+    asyncio.run(lc.LojiChat.Check.coro(Cog))
+    assert Acts == []  # a quiet chat doesn't wake her up
+    Started = []
+    Cog.Collect = lambda *a: Started.append(a) or asyncio.sleep(0)
+
+    def Message(text, mentions=()):
+        return N(guild=N(id=1), author=N(id=5, bot=False, display_name="Ana"), webhook_id=None, channel=N(id=7), content=text,
+                 clean_content=text, mentions=list(mentions), reference=None, id=len(Started) + 100)
+    asyncio.run(Cog.on_message(Message("hola a todos")))
+    assert not Started and not asyncio.run(D[lc.LOG].count_documents({}))  # not for her: no answer, nothing stored
+    asyncio.run(Cog.on_message(Message("loji qué tal")))
+    assert len(Started) == 1 and asyncio.run(D[lc.LOG].count_documents({})) == 1  # spoken to: she answers (and remembers it)

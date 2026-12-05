@@ -19,7 +19,7 @@ Todo se **configura en `/config`** y todo se **explica en `/ayuda`**.
 | `/perfil [miembro]` | Tu perfil en imagen: fondo, avatar, rango, insignias (Era Tatsu, tier VIP, booster, tag, staff), tu frase, puntos, puesto, karma (pronto) y monedas |
 | `/karma dar · ver` | Karma (solo positivo): 3 al día (boosters 5, VIP 7), 1 al día a la misma persona, desde el rango Visitante. Sale en `/perfil` |
 | `/leveledroles` | Los roles de rango con los puntos que pide cada uno, tu progreso y los extras activos |
-| `/rank` · `/niveles era-tatsu` · `/tarjeta ver · fondo · bio · subir` | Tu tarjeta de puntos, el ranking, el salón de la fama de Tatsu, elegir fondo, tu frase y subir tu banner (tag, boosters y VIP) |
+| `/rank` · `/niveles era-tatsu` · `/tarjeta fondo · bio · subir` | Tu tarjeta de puntos, el ranking, el salón de la fama de Tatsu, elegir fondo, tu frase y subir tu banner (tag, boosters y VIP) |
 | `/afk [razón]` | Pone [AFK] en tu apodo, avisa a quien te mencione y al volver te dice cuánto tiempo estuviste fuera y dónde te mencionaron |
 | `/vip beneficios · voz · mencion · mascota` | Tiers VIP: tus beneficios, tu canal, tu respuesta al mencionarte, tus mascotas |
 | `/vip rol crear · editar · dar · quitar · ver` · `/vip historico dar · quitar · ver` | Tu rol personalizado y el Histórico (Leyenda) |

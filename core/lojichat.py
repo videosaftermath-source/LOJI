@@ -21,7 +21,7 @@ OPTOUT = "lojichat_optout"
 
 SETTINGS = {
     "enabled": False,
-    "mode": "active",  # active | observe
+    "mode": "reply",  # reply: only when spoken to (never joins on her own) | active: joins when the chat goes quiet | observe
     "channel": None,
     "alert_channel": None,  # staff: someone seems to be having a very bad time
     "dead_people": 4,

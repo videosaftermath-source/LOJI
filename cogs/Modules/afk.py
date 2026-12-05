@@ -7,11 +7,12 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from core.afk import COLLECTION, MAX_MENTIONS, NOTICE_COOLDOWN, SHOWN, TAG, AfkNick, Aware, CleanReason, Duration, IsBack, Now
+from core.afk import COLLECTION, MAX_MENTIONS, NOTICE_COOLDOWN, SHOWN, TAG, AfkNick, Aware, CleanReason, Duration, IsBack, Now, Safe, EMOJI
 
 logger = logging.getLogger(__name__)
 LOJI_RED = discord.Color.from_rgb(150, 12, 18)
 NONE = discord.AllowedMentions.none()
+EMOJI_COPIES = "afk_emojis"  # emoji id -> the application emoji LOJI made from it
 
 
 def Db():
@@ -39,7 +40,7 @@ def BackEmbed(member: discord.Member, doc: dict, now) -> discord.Embed:
     embed = discord.Embed(title=f"De vuelta, {Plain(member.display_name)}", color=LOJI_RED)
     Lines = [f"Estuviste ausente **{Duration((now - Since).total_seconds())}**."]
     if doc.get("reason"):
-        Lines.append(f"-# Te fuiste por: {discord.utils.escape_markdown(doc['reason'])}")
+        Lines.append(f"-# Te fuiste por: {Safe(doc['reason'])}")
     Mentions = doc.get("mentions") or []
     if Mentions:
         Total = len(Mentions)
@@ -60,7 +61,7 @@ def NoticeEmbed(member: discord.Member, doc: dict) -> discord.Embed:
     embed = discord.Embed(color=LOJI_RED)
     embed.description = f"**{Plain(member.display_name)}** está AFK desde {discord.utils.format_dt(Aware(doc['since']), 'R')}."
     if doc.get("reason"):
-        embed.description += f"\n-# {discord.utils.escape_markdown(doc['reason'])}"
+        embed.description += f"\n-# {Safe(doc['reason'])}"
     return Footer(embed, member.guild)
 
 
@@ -69,6 +70,36 @@ class Afk(commands.Cog):
         self.client = client
         self.away: dict[int, set[int]] = {}  # guild -> people AFK (so most messages need no database)
         self.cooldown: dict[tuple, float] = {}
+
+    async def Emojis(self, text: str | None) -> str | None:
+        """Emojis from servers LOJI isn't in wouldn't show (Discord prints :name:): they're copied once as LOJI's own
+        emojis and the reason uses the copy."""
+        if not text or not EMOJI.search(text):
+            return text
+        import aiohttp
+
+        Out = text
+        for M in set(EMOJI.findall(text)):
+            Animated, Name, Id = M
+            Token = f"<{Animated}:{Name}:{Id}>"
+            if self.client.get_emoji(int(Id)):
+                continue  # LOJI can already use it
+            Known = await Db()[EMOJI_COPIES].find_one({"_id": Id})
+            if not Known:
+                try:
+                    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as Session:
+                        async with Session.get(f"https://cdn.discordapp.com/emojis/{Id}.{'gif' if Animated else 'png'}") as R:
+                            if R.status != 200:
+                                continue
+                            Image = await R.read()
+                    Copy = await self.client.create_application_emoji(name=f"e{Id}"[:32], image=Image)
+                except (aiohttp.ClientError, discord.HTTPException, TimeoutError) as e:
+                    logger.warning(f"[AFK] Couldn't copy emoji {Id}: {e}")
+                    continue
+                Known = {"_id": Id, "text": str(Copy)}
+                await Db()[EMOJI_COPIES].update_one({"_id": Id}, {"$set": {"text": Known["text"]}}, upsert=True)
+            Out = Out.replace(Token, Known["text"])
+        return Out
 
     async def Away(self, guild_id: int) -> set[int]:
         if guild_id not in self.away:
@@ -81,7 +112,7 @@ class Afk(commands.Cog):
     @app_commands.guild_only()
     async def afk(self, interaction: discord.Interaction, razon: app_commands.Range[str, 1, 200] | None = None):
         Guild, Member = interaction.guild, interaction.user
-        Reason = CleanReason(razon)
+        Reason = await self.Emojis(CleanReason(razon))
         Doc = await Db()[COLLECTION].find_one({"_id": Key(Guild.id, Member.id)})
         if Doc:  # already away: just a new reason
             await Db()[COLLECTION].update_one({"_id": Doc["_id"]}, {"$set": {"reason": Reason}})
@@ -102,7 +133,7 @@ class Afk(commands.Cog):
         await Db()[COLLECTION].replace_one({"_id": Doc["_id"]}, Doc, upsert=True)
         (await self.Away(Guild.id)).add(Member.id)
         embed = discord.Embed(color=LOJI_RED, description=f"**{Plain(Member.display_name)}** ahora está AFK."
-                              + (f"\n-# {discord.utils.escape_markdown(Reason)}" if Reason else "") + (f"\n-# {Note}" if Note else ""))
+                              + (f"\n-# {Safe(Reason)}" if Reason else "") + (f"\n-# {Note}" if Note else ""))
         await interaction.response.send_message(embed=Footer(embed, Guild), allowed_mentions=NONE)
 
     @commands.Cog.listener()

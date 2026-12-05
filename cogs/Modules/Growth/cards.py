@@ -1,5 +1,5 @@
 """
-Rank cards (core/rank_card.py): /rank and /tarjeta ver show them; /tarjeta fondo picks one of the server's
+Rank cards (core/rank_card.py): /rank shows them; /tarjeta fondo picks one of the server's
 banners; /tarjeta subir (with the server tag, boosting, or a VIP tier) sends your own banner to staff, who approve or
 reject it. Without any of those, the card goes back to your last server banner (your own one comes back with them).
 """
@@ -304,11 +304,6 @@ class ProfileCards(commands.Cog):
         await Db()[CARDS].update_one({"_id": Key(interaction.guild.id, interaction.user.id)},
                                      {"$set": {"guild_id": interaction.guild.id, "user_id": interaction.user.id, "bio": Bio}}, upsert=True)
         await interaction.response.send_message(f"Listo, tu frase: *{discord.utils.escape_markdown(Bio)}*" if Bio else "Quitada tu frase.", ephemeral=True, allowed_mentions=NONE)
-
-    @tarjeta.command(name="ver", description="Tu tarjeta (o la de otra persona)")
-    async def ver(self, interaction: discord.Interaction, miembro: discord.Member | None = None):
-        await interaction.response.defer()
-        await interaction.followup.send(file=await CardFile(miembro or interaction.user))
 
     @tarjeta.command(name="fondo", description="Elige el fondo de tu tarjeta")
     async def fondo(self, interaction: discord.Interaction):

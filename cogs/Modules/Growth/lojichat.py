@@ -69,7 +69,8 @@ class LojiChat(commands.Cog):
         if message.channel.id != S["channel"] or not (S["enabled"] or Forced):
             return
         self.activity.Add(message.channel.id, message.author.id, Now())
-        if not State.get("awake") or (S["mode"] != "active" and not Forced):
+        ReplyOnly = S["mode"] == "reply" and S["enabled"]  # only when spoken to: always listening, never joins on her own
+        if not (State.get("awake") or ReplyOnly) or (S["mode"] == "observe" and not Forced):
             return
         if S.get("antitroll", True) and Ignored(self.trolls.get((message.guild.id, message.author.id)), Now()):
             return  # reported a moment ago: she ignores them for a while
@@ -81,7 +82,8 @@ class LojiChat(commands.Cog):
                 "id": message.id, "to_loji": ToLoji,
                 "reply_to": ("LOJI" if RefAuthor.id == self.client.user.id else RefAuthor.display_name) if RefAuthor else None}
         self.live.setdefault(message.guild.id, deque(maxlen=LIVE)).append(Line)
-        await self.Remember(message.guild.id, {K: V for K, V in Line.items() if K not in ("id", "to_loji", "reply_to")})
+        if not ReplyOnly or ToLoji:  # only when spoken to: she keeps the rest in memory for context, but stores only what's said to her
+            await self.Remember(message.guild.id, {K: V for K, V in Line.items() if K not in ("id", "to_loji", "reply_to")})
         if ToLoji and S.get("antitroll", True):
             Why = SpamCheck(self.spam.setdefault((message.guild.id, message.author.id), deque()), Now(), message.content, S)
             if Why:
@@ -89,7 +91,7 @@ class LojiChat(commands.Cog):
                 Mine = {L.get("id") for L in self.live[message.guild.id] if L.get("author_id") == message.author.id and L.get("id")}
                 self.handled.setdefault(message.guild.id, set()).update(Mine)  # their spam gets no normal answers
                 return await self.Troll(message.guild, message.channel, S, Line, Why)
-        if Forced and not ToLoji:
+        if (Forced or ReplyOnly) and not ToLoji:
             return  # told to talk in a busy chat: she only answers whoever talks to her
         Gid = message.guild.id
         Batch, Task = self.batches.get(Gid), self.pending.get(Gid)
@@ -122,7 +124,7 @@ class LojiChat(commands.Cog):
             try:
                 S = await Settings(Guild.id)
                 State = self.state.setdefault(Guild.id, {})
-                if not S["enabled"] or State.get("forced"):  # woken up by hand: she stays until told to stop
+                if not S["enabled"] or State.get("forced") or S["mode"] == "reply":  # by hand, or only when spoken to
                     continue
                 Channel = Guild.get_channel(S["channel"] or 0)
                 if not Channel:
@@ -182,7 +184,8 @@ class LojiChat(commands.Cog):
         from core.guide import Complete, GuideError
 
         State = self.state.get(guild.id) or {}
-        if not State.get("awake") or (s["mode"] != "active" and not State.get("forced")):
+        ReplyOnly = s["mode"] == "reply" and s["enabled"]
+        if not (State.get("awake") or ReplyOnly) or (s["mode"] == "observe" and not State.get("forced")):
             return
         if await self.Used(guild.id) >= int(s["daily_limit"]):
             return
@@ -194,7 +197,7 @@ class LojiChat(commands.Cog):
         Low = max(1, int(s.get("min_answers", 4)))
         Most = random.randint(Low, max(Low, int(s.get("max_answers", 6))))  # how many of those who tagged her she answers this time
         Handled = self.handled.setdefault(guild.id, set())
-        Targets, Rest = ([], 0) if opening else PickTargets(Live, only_addressed=bool(State.get("forced")), most=Most, handled=Handled)
+        Targets, Rest = ([], 0) if opening else PickTargets(Live, only_addressed=bool(State.get("forced")) or ReplyOnly, most=Most, handled=Handled)
         if not opening and not Targets:
             return  # nothing new for her (never twice in a row without an answer)
         Ids = {L.get("id") for L in Live if L.get("id")}
@@ -212,7 +215,7 @@ class LojiChat(commands.Cog):
             Answer = ParseReply(Text, most=len(Targets) if Addressed else 1)
         except (GuideError, ValueError) as e:
             return logger.warning(f"[LojiChat] {guild.id}: {e}")
-        if not (self.state.get(guild.id) or {}).get("awake"):
+        if not ReplyOnly and not (self.state.get(guild.id) or {}).get("awake"):
             return  # the chat filled up while she was thinking
         Trolls = {}
         if s.get("antitroll", True):
@@ -424,7 +427,7 @@ async def PanelEmbed(guild: discord.Guild, cog: LojiChat | None) -> discord.Embe
     S = await Settings(guild.id)
     Doc = await Guide().Get(guild.id) or {}
     embed = discord.Embed(title="🤖 LOJI (chat)", color=LOJI_RED)
-    Mode = "👀 **Observación** (no habla, solo apunta cuándo despertaría)" if S["mode"] == "observe" else "💬 **Activo**"
+    Mode = {"observe": "👀 **Observación** (no habla, solo apunta cuándo despertaría)", "reply": "🙋 **Solo cuando le hablan** (nunca entra sola)"}.get(S["mode"], "💬 **Activo** (entra sola cuando el chat se calma)")
     embed.description = (("✅ Activado · " + Mode) if S["enabled"] else "⏸️ **Desactivado**") + (
         "\nCuando el canal se queda tranquilo, LOJI entra a conversar con su personalidad; cuando se llena, se despide."
     )
@@ -462,7 +465,7 @@ class ChatPanel(Owned):
             Pick.callback = self.Saver(Key)
             self.add_item(Pick)
         self.Toggle.label = "Desactivar" if s["enabled"] else "Activar"
-        self.Mode.label = "Pasar a activo" if s["mode"] == "observe" else "Modo observación"
+        self.Mode.label = {"reply": "Modo: solo si le hablan", "active": "Modo: activo", "observe": "Modo: observación"}.get(s["mode"], "Modo")
 
     @classmethod
     async def Open(cls, interaction, author, note=None):
@@ -486,9 +489,13 @@ class ChatPanel(Owned):
     @ui.button(label="Modo observación", emoji="👀", style=discord.ButtonStyle.grey, row=2)
     async def Mode(self, interaction: discord.Interaction, _):
         S = await Settings(interaction.guild.id)
-        New = "active" if S["mode"] == "observe" else "observe"
+        New = {"reply": "active", "active": "observe", "observe": "reply"}.get(S["mode"], "reply")
         await Community().Set(interaction.guild.id, "lojichat", {"mode": New})
-        await ChatPanel.Open(interaction, self.author, "💬 Modo activo: hablará cuando el chat se calme." if New == "active" else "👀 Modo observación: no habla, solo apunta cuándo habría despertado.")
+        await ChatPanel.Open(interaction, self.author, {
+            "reply": "🙋 Solo cuando le hablan: contesta si la mencionan, le responden o dicen «loji». Nunca entra sola.",
+            "active": "💬 Modo activo: entra sola cuando el chat se calma. ⚠️ Ojo con la norma 13 de Discord (no automatizar mensajes para mantener la actividad).",
+            "observe": "👀 Modo observación: no habla, solo apunta cuándo habría despertado.",
+        }[New])
 
     @ui.button(label="Umbrales", emoji="⚙️", style=discord.ButtonStyle.blurple, row=2)
     async def Thresholds(self, interaction: discord.Interaction, _):

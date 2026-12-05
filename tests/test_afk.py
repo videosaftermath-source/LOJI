@@ -84,3 +84,51 @@ def test_the_whole_afk(X):
     assert Vince.nick is None and not run(X.D[afk.COLLECTION].find_one({"_id": "1:5"}))  # nickname back
     run(X.Cog.on_message(Message(Ana, [Vince], 104)))
     assert len(Replies) == 2  # not AFK anymore: no notice
+
+
+def test_custom_emojis_stay_whole():
+    from core.afk import Safe
+
+    assert Safe("a *comer* <:ESS_moneda:1573482755088711700> y <a:baile_x:123456789012345678>") == \
+        "a \\*comer\\* <:ESS_moneda:1573482755088711700> y <a:baile_x:123456789012345678>"
+
+
+def test_external_emojis_are_copied_once(X, monkeypatch):
+    import aiohttp
+
+    Made = []
+
+    class Response:
+        status = 200
+
+        async def read(self):
+            return b"png"
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            pass
+
+    class Session:
+        def __init__(self, *a, **k):
+            pass
+
+        def get(self, url):
+            return Response()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            pass
+    monkeypatch.setattr(aiohttp, "ClientSession", Session)
+
+    async def Create(name, image):
+        Made.append(name)
+        return f"<:{name}:999999999999999999>"
+    X.Cog.client = N(get_emoji=lambda i: object() if i == 111111111111111111 else None, create_application_emoji=Create)
+    Text = "volviendo <:mio:111111111111111111> <:ajeno_x:222222222222222222>"
+    Out = run(X.Cog.Emojis(Text))
+    assert Out == "volviendo <:mio:111111111111111111> <:e222222222222222222:999999999999999999>" and Made == ["e222222222222222222"]
+    assert run(X.Cog.Emojis(Text)) == Out and len(Made) == 1  # reused, not uploaded again

@@ -1,4 +1,9 @@
 # 🤖 LOJI (chat)
+
+**Modos** (botón de modo del panel, que pasa por los tres):
+- 🙋 **Solo cuando le hablan** (por defecto): nunca entra sola; contesta cuando la mencionan, le responden o escriben "loji". Lee el canal para tener contexto, pero **solo guarda en su memoria lo que le dicen a ella**.
+- 💬 **Activo**: entra sola cuando el chat se queda tranquilo y se despide cuando se llena. ⚠️ Ojo con la norma 13 de Discord: no se permite automatizar mensajes para mantener la actividad.
+- 👀 **Observación**: no habla; apunta cuándo habría entrado.
 `/config` → **🎉 Crecimiento y Entretenimiento** → **🤖 LOJI (chat)**. Usa la key de IA de `/guia` (DeepSeek o Groq).
 
 - **Canal** donde conversa (uno) y **canal de alertas** del staff (opcional).
