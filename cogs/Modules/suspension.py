@@ -6,6 +6,7 @@ from datetime import timedelta
 from discord.ext import commands
 
 from core.bot.permissions import *
+from core.staff.hierarchy import CanActOn
 
 logger = logging.getLogger(__name__)
 
@@ -60,17 +61,9 @@ class Suspensions(commands.Cog):
             )
             return
 
-        if ctx.author == staff:
-            await ctx.send(
-                f"{Emojis.no} You can't suspend yourself.",
-            )
-            return
-
-        if ctx.author.top_role <= staff.top_role:
-            await ctx.send(
-                f"{Emojis.no} **{ctx.author.display_name}**, you don't have authority to suspend this user they are higher then you in the hierarchy.",
-                ephemeral=True,
-            )
+        Refused = CanActOn(ctx.author, staff)
+        if Refused:
+            await ctx.send(f"{Emojis.no} {Refused}", ephemeral=True)
             return
 
         filter = {"guild_id": ctx.guild.id, "staff": staff.id, "active": True}
