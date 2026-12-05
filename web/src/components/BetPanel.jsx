@@ -5,7 +5,7 @@ import { sfx } from "../sound.js";
 import ClickSpark from "./bits/ClickSpark.jsx";
 
 // Amount input + quick buttons + play button, with the game's limits and cooldown.
-export default function BetPanel({ game, settings, balance, currency, busy, onPlay, playLabel = "Jugar", children }) {
+export default function BetPanel({ game, settings, balance, currency, busy, onPlay, playLabel = "Jugar", edgeNote, children }) {
   const key = `loji-bet-${game}`;
   const [amount, setAmount] = useState(() => Number(localStorage.getItem(key)) || settings.min);
   const [wait, setWait] = useState(0);
@@ -57,7 +57,7 @@ export default function BetPanel({ game, settings, balance, currency, busy, onPl
           {busy ? "Jugando…" : wait > 0 ? `Espera ${wait}s` : playLabel}
         </button>
       </ClickSpark>
-      <p className="muted small edge">Ventaja de la casa: {(settings.edge * 100).toFixed(1)}%</p>
+      <p className="muted small edge">{edgeNote || `Ventaja de la casa: ${(settings.edge * 100).toFixed(1)}%`}</p>
     </form>
   );
 }

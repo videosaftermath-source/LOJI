@@ -97,7 +97,10 @@ export default function Blackjack() {
         </div>
       ) : (
         <BetPanel game="blackjack" settings={settings} balance={me.coins.balance} currency={me.coins.currency} busy={busy}
-          onPlay={(amount) => { setResult(null); return run(() => start({ amount })); }} playLabel="Repartir" />
+          onPlay={(amount) => { setResult(null); return run(() => start({ amount })); }} playLabel="Repartir"
+          edgeNote={settings.edge > 0
+            ? `Ventaja de la casa: ~1,4% por las reglas + ${(settings.edge * 100).toFixed(1)}% de cada premio`
+            : "Ventaja de la casa: ~1,4%, solo por las reglas (si juegas bien)"} />
       )}
       <div className="card rules">
         <span className="label">Reglas</span>
