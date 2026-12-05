@@ -88,6 +88,36 @@ def Eligible(role_ids: set[int], required: list[int], blocked: list[int]) -> tup
     return True, ""
 
 
+def AgeOk(created_at, joined_at, now: datetime, gw: dict) -> tuple[bool, str]:
+    """Minimum account age and minimum time in the server (in days; 0 = no minimum)."""
+    Account, Member = int(gw.get("min_account_days") or 0), int(gw.get("min_member_days") or 0)
+    if Account and (not created_at or now - Aware(created_at) < timedelta(days=Account)):
+        return False, f"Tu cuenta de Discord tiene que tener al menos **{Account}** días."
+    if Member and (not joined_at or now - Aware(joined_at) < timedelta(days=Member)):
+        return False, f"Tienes que llevar al menos **{Member}** días en el servidor."
+    return True, ""
+
+
+def AutoPrizeText(gw: dict) -> str:
+    """The automatic prizes, in words ("" if none)."""
+    Parts = []
+    if int(gw.get("auto_coins") or 0):
+        Parts.append(f"{Coins(gw['auto_coins'])} monedas")
+    if gw.get("auto_role"):
+        Days = int(gw.get("auto_role_days") or 0)
+        Parts.append(f"<@&{gw['auto_role']}>" + (f" durante {Days} días" if Days else ""))
+    if gw.get("auto_vip"):
+        from core.vip import TIERS
+
+        Parts.append(f"tier {TIERS[gw['auto_vip']]['name']} durante {int(gw.get('auto_vip_days') or 7)} días")
+    return " · ".join(Parts)
+
+
+def ExpiredClaims(pending: dict, now: datetime) -> list[int]:
+    """Winners who didn't claim in time. pending: str(user id) -> deadline."""
+    return [int(U) for U, Until in (pending or {}).items() if now >= Aware(Until)]
+
+
 def Weight(role_ids: set[int], bonuses: list[dict]) -> tuple[float, int | None]:
     """(odds multiplier, the role that gives it). The best bonus counts; they don't stack."""
     Best, Role = 1.0, None
@@ -157,6 +187,10 @@ def Values(gw: dict, participants: int) -> dict:
         "bloqueados": Blocked,
         "bonus": Bonus,
         "estado": State,
+        "antiguedad": " · ".join(X for X in (f"cuenta de {gw['min_account_days']} días" if gw.get("min_account_days") else "",
+                                              f"{gw['min_member_days']} días en el servidor" if gw.get("min_member_days") else "") if X),
+        "reclamo": f"{gw['claim_hours']} h para reclamar" if gw.get("claim_hours") else "",
+        "premios_auto": AutoPrizeText(gw),
         "frase": gw.get("phrase") or "",
         "id": gw["_id"],
     }
@@ -179,6 +213,12 @@ def DefaultDesign(gw: dict, banner: str, color: int) -> list[dict]:
             Lines.append("**No pueden** {bloqueados}")
         if gw.get("bonuses"):
             Lines.append("**Más suerte** {bonus}")
+        if gw.get("min_account_days") or gw.get("min_member_days"):
+            Lines.append("**Antigüedad** {antiguedad}")
+        if AutoPrizeText(gw):
+            Lines.append("**Se entrega solo** {premios_auto}")
+        if gw.get("claim_hours"):
+            Lines.append("**Reclamar** el ganador tiene {reclamo}; si no, se repite")
         Items.append({"type": 10, "content": "\n".join(Lines)})
         Items.append({"type": 14, "divider": False, "spacing": 1})
         Items.append({"type": 10, "content": "-# {frase}"})

@@ -21,6 +21,9 @@ from core.ticket_v2 import Assemble
 logger = logging.getLogger(__name__)
 LOJI_RED = discord.Color.from_rgb(150, 12, 18)
 NONE = discord.AllowedMentions.none()
+TEMP_ROLES = "giveaway_temp_roles"  # roles won for some days
+EXTRAS = {"min_account_days": 0, "min_member_days": 0, "claim_hours": 0, "auto_coins": 0, "auto_role": None,
+          "auto_role_days": 0, "auto_vip": None, "auto_vip_days": 7}
 
 
 def Db():
@@ -86,9 +89,11 @@ async def Refund(guild_id: int, user_id: int, amount: int, prize: str):
 # ---------------- the buttons on the message ----------------
 
 
-class GiveawayButton(ui.DynamicItem[ui.Button], template=r"gw:(?P<act>join|info):(?P<id>[A-Z0-9]{4,12})"):
+class GiveawayButton(ui.DynamicItem[ui.Button], template=r"gw:(?P<act>join|info|claim):(?P<id>[A-Z0-9]{4,12})"):
     def __init__(self, act: str, gw_id: str):
-        super().__init__(ui.Button(label="Participar" if act == "join" else "Info", custom_id=f"gw:{act}:{gw_id}"))
+        Label = {"join": "Participar", "info": "Info", "claim": "Reclamar premio"}[act]
+        Style = discord.ButtonStyle.green if act == "claim" else discord.ButtonStyle.grey
+        super().__init__(ui.Button(label=Label, style=Style, custom_id=f"gw:{act}:{gw_id}"))
         self.act, self.gw_id = act, gw_id
 
     @classmethod
@@ -101,6 +106,8 @@ class GiveawayButton(ui.DynamicItem[ui.Button], template=r"gw:(?P<act>join|info)
             return await interaction.response.send_message("Los sorteos no están cargados ahora mismo.", ephemeral=True)
         if self.act == "join":
             await Cog.Join(interaction, self.gw_id)
+        elif self.act == "claim":
+            await Cog.Claim(interaction, self.gw_id)
         else:
             await Cog.Info(interaction, self.gw_id)
 
@@ -130,6 +137,11 @@ def DraftEmbed(guild: discord.Guild, d: dict) -> discord.Embed:
     embed.add_field(name="Necesitan (todos)", value=", ".join(f"<@&{R}>" for R in d["required"]) or "—", inline=True)
     embed.add_field(name="No pueden", value=", ".join(f"<@&{R}>" for R in d["blocked"]) or "—", inline=True)
     embed.add_field(name="Más suerte", value="\n".join(f"<@&{B['role']}> x{B['x']:g}" for B in d["bonuses"]) or "—", inline=True)
+    Extra = [X for X in (f"cuenta de {d['min_account_days']}+ días" if d.get("min_account_days") else "",
+                          f"{d['min_member_days']}+ días en el servidor" if d.get("min_member_days") else "",
+                          f"{d['claim_hours']} h para reclamar" if d.get("claim_hours") else "") if X]
+    embed.add_field(name="Requisitos extra", value=" · ".join(Extra) or "—", inline=True)
+    embed.add_field(name="Se entrega solo", value=G.AutoPrizeText(d) or "—", inline=True)
     embed.add_field(
         name="Diseño",
         value=("JSON propio" if d["json"] else "El de LOJI") + (" · banner" if d["banner"] else "") + (f" · avisa a <@&{d['ping']}>" if d["ping"] else ""),
@@ -179,6 +191,14 @@ class Builder(ui.View):
     @ui.button(label="Diseño JSON", style=discord.ButtonStyle.grey, row=0)
     async def Json(self, interaction: discord.Interaction, _):
         await interaction.response.send_modal(JsonModal(self))
+
+    @ui.button(label="Requisitos extra", style=discord.ButtonStyle.grey, row=0)
+    async def Extra(self, interaction: discord.Interaction, _):
+        await interaction.response.send_modal(ExtraModal(self))
+
+    @ui.button(label="Premio automático", style=discord.ButtonStyle.grey, row=0)
+    async def Auto(self, interaction: discord.Interaction, _):
+        await interaction.response.send_modal(AutoModal(self))
 
     @ui.button(label="Apariencia y aviso", style=discord.ButtonStyle.grey, row=0)
     async def Look(self, interaction: discord.Interaction, _):
@@ -258,7 +278,7 @@ class JsonModal(ui.Modal, title="Diseño propio (Components V2)"):
         self.add_item(ui.TextDisplay(
             "Pega el JSON de tu diseño (o súbelo como archivo). Yo pongo los botones donde haya un texto que sea solo "
             "`{botones}`, o al final. Variables: `{premio}` `{descripcion}` `{ganadores}` `{ganadores_lista}` `{fin}` "
-            "`{fin_fecha}` `{anfitrion}` `{participantes}` `{costo}` `{requisitos}` `{bloqueados}` `{bonus}` `{estado}` `{frase}`. "
+            "`{fin_fecha}` `{anfitrion}` `{participantes}` `{costo}` `{requisitos}` `{bloqueados}` `{bonus}` `{antiguedad}` `{reclamo}` `{premios_auto}` `{estado}` `{frase}`. "
             "Vacío = volver al diseño de LOJI."
         ))
         self.text = ui.TextInput(label="JSON", style=discord.TextStyle.paragraph, default=(builder.d["json"] or "")[:4000] or None, max_length=4000, required=False)
@@ -304,6 +324,68 @@ class LookModal(ui.Modal, title="Apariencia y aviso"):
             return await interaction.response.send_message("El color va en hex, por ejemplo `#BBA896`.", ephemeral=True)
         Roles = self.ping.values
         self.b.d.update(banner=Banner, color=Color_ if Color_.startswith("#") else f"#{Color_}", ping=Roles[0].id if Roles else None)
+        await self.b.Refresh(interaction)
+
+
+class ExtraModal(ui.Modal, title="Requisitos extra"):
+    def __init__(self, builder: "Builder"):
+        super().__init__()
+        self.b = builder
+        D = builder.d
+        self.account = ui.TextInput(label="Días mínimos de la cuenta de Discord (0 = no)", default=str(D["min_account_days"]), max_length=4)
+        self.member = ui.TextInput(label="Días mínimos en el servidor (0 = no)", default=str(D["min_member_days"]), max_length=4)
+        self.claim = ui.TextInput(label="Horas para reclamar (0 = no hace falta)", default=str(D["claim_hours"]), max_length=3)
+        for F in (self.account, self.member, self.claim):
+            self.add_item(F)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        try:
+            Account, Member, Claim = int(self.account.value or 0), int(self.member.value or 0), int(self.claim.value or 0)
+            assert 0 <= Account <= 3650 and 0 <= Member <= 3650 and 0 <= Claim <= 168
+        except (ValueError, AssertionError):
+            return await interaction.response.send_message("Números: días hasta 3650 y horas para reclamar hasta 168 (una semana).", ephemeral=True)
+        self.b.d.update(min_account_days=Account, min_member_days=Member, claim_hours=Claim)
+        await self.b.Refresh(interaction)
+
+
+class AutoModal(ui.Modal, title="Premio automático"):
+    def __init__(self, builder: "Builder"):
+        super().__init__()
+        self.b = builder
+        D = builder.d
+        self.coins = ui.TextInput(label="Monedas para cada ganador (0 = no)", default=str(D["auto_coins"]), max_length=9)
+        Defaults = [discord.SelectDefaultValue(id=D["auto_role"], type=discord.SelectDefaultValueType.role)] if D.get("auto_role") else []
+        self.role = ui.RoleSelect(min_values=0, max_values=1, required=False, default_values=Defaults)
+        self.days = ui.TextInput(label="Días con ese rol (0 = para siempre)", default=str(D["auto_role_days"]), max_length=4)
+        from core.vip import ORDER, TIERS
+
+        self.tier = ui.Select(options=[discord.SelectOption(label="Ninguno", value="none", default=not D.get("auto_vip"))]
+                              + [discord.SelectOption(label=TIERS[T]["name"], value=T, default=D.get("auto_vip") == T) for T in ORDER])
+        self.vip_days = ui.TextInput(label="Días de ese tier VIP", default=str(D["auto_vip_days"]), max_length=3)
+        self.add_item(self.coins)
+        self.add_item(ui.Label(text="Rol que se lleva cada ganador (opcional)", component=self.role))
+        self.add_item(self.days)
+        self.add_item(ui.Label(text="Tier VIP de regalo (opcional)", component=self.tier))
+        self.add_item(self.vip_days)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        try:
+            Coins_, Days, VipDays = int(self.coins.value.replace(".", "") or 0), int(self.days.value or 0), int(self.vip_days.value or 7)
+            assert Coins_ >= 0 and 0 <= Days <= 3650 and 1 <= VipDays <= 365
+        except (ValueError, AssertionError):
+            return await interaction.response.send_message("Monedas: un número; días del rol hasta 3650; días VIP de 1 a 365.", ephemeral=True)
+        Role = self.role.values[0] if self.role.values else None
+        if Role and (Role.managed or Role >= interaction.guild.me.top_role):
+            return await interaction.response.send_message("No puedo dar ese rol (es automático o está por encima del mío).", ephemeral=True)
+        Tier = (self.tier.values or ["none"])[0]
+        if Coins_:
+            from core.bot.Module import ModuleCheck
+            from core.economy.constants import MODULE
+
+            if not await ModuleCheck(interaction.guild.id, MODULE):
+                return await interaction.response.send_message("La economía está apagada: no puedo dar monedas.", ephemeral=True)
+        self.b.d.update(auto_coins=Coins_, auto_role=Role.id if Role else None, auto_role_days=Days,
+                        auto_vip=None if Tier == "none" else Tier, auto_vip_days=VipDays)
         await self.b.Refresh(interaction)
 
 
@@ -362,6 +444,7 @@ class Giveaways(commands.Cog):
             "json": d["json"], "banner": d["banner"], "color": d["color"], "ping": d["ping"],
             "phrase": d.get("phrase") or random.choice(G.PHRASES), "status": "active", "ends_at": Ends,
             "created_at": G.Now(), "winners": [], "rerolled": [],
+            **{K: d.get(K, V) for K, V in EXTRAS.items()}, "pending_claims": {}, "claimed": [], "expired": [],
         }
 
     @sorteo.command(name="crear", description="Crea un sorteo: premio, tiempo, requisitos, bonus, entrada y diseño")
@@ -373,7 +456,7 @@ class Giveaways(commands.Cog):
                  "banner": S.get("banner") or "", "color": S.get("color") or "#BBA896", "ping": None, "required": [], "blocked": [],
                  "bonuses": [B for B in S.get("bonuses") or [] if interaction.guild.get_role(B["role"])],
                  "channel": interaction.channel.id if isinstance(interaction.channel, discord.TextChannel) else None,
-                 "phrase": random.choice(G.PHRASES)}
+                 "phrase": random.choice(G.PHRASES), **EXTRAS}
         View = Builder(self, interaction.user, Draft)
         await interaction.response.send_message(embed=DraftEmbed(interaction.guild, Draft), view=View, ephemeral=True)
 
@@ -418,6 +501,8 @@ class Giveaways(commands.Cog):
             return await interaction.response.send_message("Ya estás dentro. ¿Te arrepientes?", view=LeaveView(self, gw_id), ephemeral=True)
         Roles = {R.id for R in Member.roles}
         Ok, Why = G.Eligible(Roles, Gw.get("required") or [], Gw.get("blocked") or [])
+        if Ok:
+            Ok, Why = G.AgeOk(getattr(Member, "created_at", None), getattr(Member, "joined_at", None), G.Now(), Gw)
         if not Ok:
             return await interaction.response.send_message(f"No puedes participar. {Why}", ephemeral=True, allowed_mentions=NONE)
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -522,6 +607,11 @@ class Giveaways(commands.Cog):
                 await self.End(Gw["_id"])
             except Exception as e:
                 logger.exception(f"[Giveaways] Ending {Gw['_id']} failed: {e!r}")
+        try:
+            await self.Expire()
+            await self.TempRoles()
+        except Exception as e:
+            logger.warning(f"[Giveaways] Claims / temporary roles failed: {e!r}")
 
     @Loop.before_loop
     async def BeforeLoop(self):
@@ -536,6 +626,8 @@ class Giveaways(commands.Cog):
                 continue
             Roles = {R.id for R in Member.roles}
             if not G.Eligible(Roles, gw.get("required") or [], gw.get("blocked") or [])[0]:
+                continue
+            if not G.AgeOk(getattr(Member, "created_at", None), getattr(Member, "joined_at", None), G.Now(), gw)[0]:
                 continue
             Out.append((E["user_id"], G.Weight(Roles, gw.get("bonuses") or [])[0]))
         return Out
@@ -557,6 +649,7 @@ class Giveaways(commands.Cog):
         Gw["winners"] = Winners
         await Db()[G.GIVEAWAYS].update_one({"_id": gw_id}, {"$set": {"winners": Winners}})
         await self.Redraw(Gw)
+        await self.AfterWin(Guild, Gw, Winners)
         await self.Announce(Guild, Gw, Winners, Total)
         return f"Terminado: {len(Winners)} ganador{'es' if len(Winners) != 1 else ''} de {Total} participantes."
 
@@ -571,12 +664,20 @@ class Giveaways(commands.Cog):
             Text = G.NOBODY if not total else G.NOBODY_VALID
         for K, V in Values.items():
             Text = Text.replace("{" + K + "}", V)
+        Claim = int(gw.get("claim_hours") or 0) and winners
+        View = None
+        if Claim:
+            Until = G.Now() + timedelta(hours=int(gw["claim_hours"]))
+            Text += f"\n-# Tenéis hasta {discord.utils.format_dt(Until, 'R')} para pulsar **Reclamar premio**; si no, elijo a otra persona."
+            View = ui.View(timeout=None)
+            View.add_item(GiveawayButton("claim", gw["_id"]))
+        Extra = {"view": View} if View else {}
         try:
             await Channel.send(Text, reference=Channel.get_partial_message(gw["message_id"]), mention_author=False,
-                               allowed_mentions=discord.AllowedMentions(users=[discord.Object(U) for U in winners], roles=False, everyone=False))
+                               allowed_mentions=discord.AllowedMentions(users=[discord.Object(U) for U in winners], roles=False, everyone=False), **Extra)
         except discord.HTTPException:
             try:
-                await Channel.send(Text, allowed_mentions=discord.AllowedMentions(users=[discord.Object(U) for U in winners], roles=False, everyone=False))
+                await Channel.send(Text, allowed_mentions=discord.AllowedMentions(users=[discord.Object(U) for U in winners], roles=False, everyone=False), **Extra)
             except discord.HTTPException:
                 pass
         Jump = f"https://discord.com/channels/{guild.id}/{gw['channel_id']}/{gw['message_id']}"
@@ -584,12 +685,137 @@ class Giveaways(commands.Cog):
             Member = guild.get_member(U)
             if not Member:
                 continue
+            Auto = G.AutoPrizeText(gw)
+            How = (f"Pulsa **Reclamar premio** en el sorteo antes de {gw['claim_hours']} h o se lo daré a otra persona." if Claim
+                   else (f"Ya te entregué: {Auto}." if Auto else ""))
             embed = discord.Embed(title="Ganaste un sorteo", color=LOJI_RED,
-                                  description=f"Te llevas **{discord.utils.escape_markdown(gw['prize'])}** en **{guild.name}**.\n[Ver el sorteo]({Jump})\n-# Habla con <@{gw['host']}> para recibirlo.")
+                                  description=f"Te llevas **{discord.utils.escape_markdown(gw['prize'])}** en **{guild.name}**.\n[Ver el sorteo]({Jump})\n"
+                                              + (f"{How}\n" if How else "") + f"-# Para lo demás, habla con <@{gw['host']}>.")
             try:
                 await Member.send(embed=embed)
             except discord.HTTPException:
                 pass
+
+    # ---- claiming and automatic prizes ----
+
+    async def AfterWin(self, guild: discord.Guild, gw: dict, winners: list[int]):
+        """With a claim deadline the winners have to claim; without one, the automatic prizes go out now."""
+        if not winners:
+            return
+        if int(gw.get("claim_hours") or 0):
+            Until = G.Now() + timedelta(hours=int(gw["claim_hours"]))
+            Pending = {**(gw.get("pending_claims") or {}), **{str(U): Until for U in winners}}
+            gw["pending_claims"] = Pending
+            await Db()[G.GIVEAWAYS].update_one({"_id": gw["_id"]}, {"$set": {"pending_claims": Pending}})
+            return
+        for U in winners:
+            await self.Deliver(guild, gw, U)
+
+    async def Deliver(self, guild: discord.Guild, gw: dict, user_id: int):
+        """The automatic prizes: coins, a role (maybe for some days) and a VIP tier for some days."""
+        Member = guild.get_member(user_id)
+        if int(gw.get("auto_coins") or 0):
+            from core.economy.constants import CREATED
+            from core.economy.service import Economy
+
+            try:
+                await Economy().Add(guild.id, user_id, int(gw["auto_coins"]), f"Sorteo: {gw['prize'][:60]}", kind=CREATED, ref="sorteo")
+            except Exception as e:
+                logger.warning(f"[Giveaways] Coins for {user_id}: {e!r}")
+        Role = guild.get_role(gw.get("auto_role") or 0)
+        if Role and Member:
+            try:
+                await Member.add_roles(Role, reason=f"Sorteo {gw['_id']}")
+                if int(gw.get("auto_role_days") or 0):
+                    await Db()[TEMP_ROLES].insert_one({"guild_id": guild.id, "user_id": user_id, "role": Role.id,
+                                                       "until": G.Now() + timedelta(days=int(gw["auto_role_days"])), "giveaway": gw["_id"]})
+            except discord.HTTPException as e:
+                logger.warning(f"[Giveaways] Role for {user_id}: {e}")
+        if gw.get("auto_vip") and Member:
+            from cogs.Modules.Community.vip import Save as VipSave, Settings as VipSettings
+
+            Tier = (await VipSettings(guild.id)).get(f"role_{gw['auto_vip']}")
+            TierRole = guild.get_role(Tier or 0)
+            if TierRole:
+                try:
+                    await Member.add_roles(TierRole, reason=f"Sorteo {gw['_id']}: tier VIP")
+                    await VipSave(guild.id, user_id, {"gift": {"tier": gw["auto_vip"], "until": G.Now() + timedelta(days=int(gw.get("auto_vip_days") or 7)),
+                                                               "by": gw["host"]}})
+                except discord.HTTPException as e:
+                    logger.warning(f"[Giveaways] VIP tier for {user_id}: {e}")
+
+    async def Claim(self, interaction: discord.Interaction, gw_id: str):
+        Key = f"pending_claims.{interaction.user.id}"
+        Gw = await Db()[G.GIVEAWAYS].find_one({"_id": gw_id, "guild_id": interaction.guild.id})
+        if not Gw:
+            return await interaction.response.send_message("Ese sorteo ya no existe.", ephemeral=True)
+        if interaction.user.id in (Gw.get("claimed") or []):
+            return await interaction.response.send_message("Ya reclamaste este premio.", ephemeral=True)
+        Until = (Gw.get("pending_claims") or {}).get(str(interaction.user.id))
+        if not Until:
+            return await interaction.response.send_message("Este botón es para quien ganó. Suerte en el próximo.", ephemeral=True)
+        if G.Now() >= G.Aware(Until):
+            return await interaction.response.send_message("Se te pasó el plazo para reclamarlo, lo siento.", ephemeral=True)
+        Taken = await Db()[G.GIVEAWAYS].find_one_and_update({"_id": gw_id, Key: {"$exists": True}},
+                                                            {"$unset": {Key: ""}, "$push": {"claimed": interaction.user.id}})
+        if not Taken:
+            return await interaction.response.send_message("Ya reclamaste este premio.", ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        await self.Deliver(interaction.guild, Gw, interaction.user.id)
+        Auto = G.AutoPrizeText(Gw)
+        await interaction.followup.send(f"Reclamado: **{discord.utils.escape_markdown(Gw['prize'])}** es tuyo." + (f"\nYa tienes: {Auto}." if Auto else "")
+                                        + f"\n-# Para lo demás, habla con <@{Gw['host']}>.", ephemeral=True, allowed_mentions=NONE)
+        Channel = interaction.guild.get_channel(Gw["channel_id"])
+        if Channel:
+            try:
+                await Channel.send(f"{interaction.user.mention} reclamó su premio: **{discord.utils.escape_markdown(Gw['prize'])}**.", allowed_mentions=NONE)
+            except discord.HTTPException:
+                pass
+
+    async def Expire(self):
+        """Winners who didn't claim in time: someone else is drawn in their place."""
+        for Gw in await Db()[G.GIVEAWAYS].find({"status": "ended", "pending_claims": {"$nin": [None, {}]}}).to_list(length=50):
+            Late = G.ExpiredClaims(Gw.get("pending_claims") or {}, G.Now())
+            if not Late:
+                continue
+            Guild = self.client.get_guild(Gw["guild_id"])
+            if not Guild:
+                continue
+            async with self.Lock(f"reroll:{Gw['_id']}"):
+                Removed = await Db()[G.GIVEAWAYS].find_one_and_update(
+                    {"_id": Gw["_id"]}, {"$unset": {f"pending_claims.{U}": "" for U in Late}, "$push": {"expired": {"$each": Late}}})
+                if not Removed:
+                    continue
+                Gw = await Db()[G.GIVEAWAYS].find_one({"_id": Gw["_id"]})
+                Before = set(Gw.get("winners") or []) | set(Gw.get("rerolled") or []) | set(Gw.get("expired") or [])
+                New = G.Draw(await self.Pool(Guild, Gw, Before), len(Late))
+                Winners = [U for U in Gw.get("winners") or [] if U not in Late] + New
+                Gw["winners"] = Winners
+                await Db()[G.GIVEAWAYS].update_one({"_id": Gw["_id"]}, {"$set": {"winners": Winners}})
+            await self.Redraw(Gw)
+            Channel = Guild.get_channel(Gw["channel_id"])
+            if Channel:
+                Late_ = " ".join(f"<@{U}>" for U in Late)
+                try:
+                    await Channel.send(f"{Late_} no reclamó a tiempo." + ("" if New else " No queda nadie más que pueda ganar."), allowed_mentions=NONE)
+                except discord.HTTPException:
+                    pass
+            if New:
+                await self.AfterWin(Guild, Gw, New)
+                await self.Announce(Guild, Gw, New, await Participants(Gw["_id"]), reroll=True)
+
+    async def TempRoles(self):
+        """Roles won for some days go when their time is up."""
+        for Doc in await Db()[TEMP_ROLES].find({"until": {"$lte": G.Now()}}).to_list(length=100):
+            Guild = self.client.get_guild(Doc["guild_id"])
+            Member = Guild.get_member(Doc["user_id"]) if Guild else None
+            Role = Guild.get_role(Doc["role"]) if Guild else None
+            if Member and Role and Role in Member.roles:
+                try:
+                    await Member.remove_roles(Role, reason="Sorteo: terminó el rol temporal")
+                except discord.HTTPException:
+                    continue
+            await Db()[TEMP_ROLES].delete_one({"_id": Doc["_id"]})
 
     # ---- staff commands ----
 
@@ -636,6 +862,7 @@ class Giveaways(commands.Cog):
             Gw["winners"] = New
             await Db()[G.GIVEAWAYS].update_one({"_id": Gw["_id"]}, {"$set": {"winners": New, "rerolled": Gw["rerolled"]}})
         await self.Redraw(Gw)
+        await self.AfterWin(interaction.guild, Gw, New)
         await self.Announce(interaction.guild, Gw, New, await Participants(Gw["_id"]), reroll=True)
         await interaction.followup.send("Nuevos ganadores: " + " ".join(f"<@{U}>" for U in New), ephemeral=True, allowed_mentions=NONE)
 

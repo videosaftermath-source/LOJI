@@ -9,12 +9,16 @@ Abre un constructor privado:
 - **Roles que NO pueden participar.**
 - **Más suerte para un rol:** por ejemplo Boosters **x1.2**. Si alguien tiene varios, cuenta **el más alto**; no se suman.
 - **Guardar bonus por defecto:** los próximos sorteos empiezan con esos bonus, ese color y ese banner.
+- **Requisitos extra:**
+  - días mínimos de la **cuenta de Discord** y días mínimos **en el servidor** (contra cuentas creadas para el sorteo);
+  - **horas para reclamar**: el ganador tiene que pulsar **Reclamar premio** a tiempo; si no, LOJI elige a otra persona sola y lo anuncia.
+- **Premio automático** (opcional, se entrega solo al ganar, o al reclamar si hay plazo): **monedas**, un **rol** (para siempre o por X días; se quita solo) y/o un **tier VIP** de regalo por X días (como `/vip regalar`).
 - **Apariencia y aviso:** banner y color (en el diseño de LOJI) y un rol al que avisar al publicar.
 - **Diseño JSON:** tu propio Components V2, pegado o subido como `.json`. LOJI pone los botones donde haya un texto que sea solo `{botones}`, o al final. Vacío = vuelve al diseño de LOJI.
 - **Vista previa** y **Publicar** en el canal elegido.
 
 ### Variables del diseño
-`{premio}` `{descripcion}` `{ganadores}` `{ganadores_lista}` `{fin}` (relativo) `{fin_fecha}` `{anfitrion}` `{participantes}` `{costo}` `{requisitos}` `{bloqueados}` `{bonus}` `{estado}` `{frase}` `{id}`
+`{premio}` `{descripcion}` `{ganadores}` `{ganadores_lista}` `{fin}` (relativo) `{fin_fecha}` `{anfitrion}` `{participantes}` `{costo}` `{requisitos}` `{bloqueados}` `{bonus}` `{antiguedad}` `{reclamo}` `{premios_auto}` `{estado}` `{frase}` `{id}`
 
 El mismo diseño se usa mientras está en curso y cuando termina: `{estado}` y `{ganadores_lista}` cambian solos.
 

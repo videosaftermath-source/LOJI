@@ -46,10 +46,16 @@ class Role:
 class Member:
     def __init__(self, id, roles=()):
         self.id, self.roles = id, [Role(R) for R in roles]
-        self.dms = []
+        self.dms, self.mention = [], f"<@{id}>"
 
     async def send(self, embed=None, **kw):
         self.dms.append(embed.title)
+
+    async def add_roles(self, *roles, reason=None):
+        self.roles += [R for R in roles if R not in self.roles]
+
+    async def remove_roles(self, *roles, reason=None):
+        self.roles = [R for R in self.roles if R not in roles]
 
 
 class Interaction:
@@ -111,7 +117,7 @@ def X(monkeypatch):
         async def send(self, text, **kw):
             Sent.append((text, kw.get("allowed_mentions")))
     Members = {}
-    Guild = N(id=1, name="Sótano", get_member=lambda i: Members.get(i), get_channel=lambda i: Channel() if i == 9 else None)
+    Guild = N(id=1, name="Sótano", get_member=lambda i: Members.get(i), get_channel=lambda i: Channel() if i == 9 else None, get_role=lambda i: None)
     Cog = gc.Giveaways.__new__(gc.Giveaways)
     Cog.client = N(get_guild=lambda i: Guild, http=None)
     Cog.pending, Cog.locks = {}, {}
@@ -183,3 +189,64 @@ def test_cancelling_refunds_everyone_once(X):
     assert "a 3 personas" in I.said[-1] and all(X.Balances[30 + K] == 100 for K in range(3))
     run(X.gc.Giveaways.cancelar.callback(X.Cog, I, "ABCD1234"))  # again: nothing
     assert "no está en curso" in I.said[-1] and all(X.Balances[30 + K] == 100 for K in range(3))
+
+
+def test_account_and_server_age():
+    Now = G.Now()
+    Gw = {"min_account_days": 30, "min_member_days": 7}
+    assert G.AgeOk(Now - timedelta(days=40), Now - timedelta(days=8), Now, Gw) == (True, "")
+    assert "cuenta" in G.AgeOk(Now - timedelta(days=5), Now - timedelta(days=8), Now, Gw)[1]
+    assert "servidor" in G.AgeOk(Now - timedelta(days=40), Now - timedelta(days=2), Now, Gw)[1]
+    assert G.AgeOk(None, None, Now, {})[0]  # no minimums
+    assert G.ExpiredClaims({"5": Now - timedelta(minutes=1), "6": Now + timedelta(hours=1)}, Now) == [5]
+    assert G.AutoPrizeText({"auto_coins": 500, "auto_role": 7, "auto_role_days": 3}) == "500 monedas · <@&7> durante 3 días"
+
+
+def test_young_accounts_cant_join(X):
+    run(X.D[G.GIVEAWAYS].update_one({"_id": "ABCD1234"}, {"$set": {"min_account_days": 30, "cost": 0}}))
+    Young = X.Members[40] = Member(40, [1])
+    Young.created_at = G.Now() - timedelta(days=3)
+    I = Interaction(X.Guild, Young)
+    run(X.Cog.Join(I, "ABCD1234"))
+    assert "30" in I.said[-1] and run(X.gc.Participants("ABCD1234")) == 0
+
+
+def test_claiming_automatic_prizes_and_rerolling_late_winners(X, monkeypatch):
+    run(X.D[G.GIVEAWAYS].update_one({"_id": "ABCD1234"}, {"$set": {"cost": 0, "claim_hours": 24, "auto_coins": 700,
+                                                                  "auto_role": 77, "auto_role_days": 2, "winners_count": 1}}))
+    Prize = Role(77)
+    X.Guild.get_role = lambda i: Prize if i == 77 else None
+    for K in range(3):
+        P = X.Members[50 + K] = Member(50 + K, [1])
+        run(X.Cog.Join(Interaction(X.Guild, P), "ABCD1234"))
+    run(X.Cog.End("ABCD1234", by=7))
+    Gw = run(X.D[G.GIVEAWAYS].find_one({"_id": "ABCD1234"}))
+    First = Gw["winners"][0]
+    assert list(Gw["pending_claims"]) == [str(First)] and not X.Balances.get(First)  # nothing until they claim
+    Other = next(U for U in (50, 51, 52) if U != First)
+    I = Interaction(X.Guild, X.Members[Other])
+    run(X.Cog.Claim(I, "ABCD1234"))
+    assert "para quien ganó" in I.said[-1]
+    # They don't claim in time: someone else is drawn
+    run(X.D[G.GIVEAWAYS].update_one({"_id": "ABCD1234"}, {"$set": {f"pending_claims.{First}": G.Now() - timedelta(minutes=1)}}))
+    run(X.Cog.Expire())
+    Gw = run(X.D[G.GIVEAWAYS].find_one({"_id": "ABCD1234"}))
+    Second = Gw["winners"][0]
+    assert Second != First and Gw["expired"] == [First] and list(Gw["pending_claims"]) == [str(Second)]
+    I = Interaction(X.Guild, X.Members[Second])
+    run(X.Cog.Claim(I, "ABCD1234"))
+    assert "Reclamado" in I.said[-1] and X.Balances[Second] == 700 and Prize in [R for R in X.Members[Second].roles]
+    run(X.Cog.Claim(I, "ABCD1234"))
+    assert "Ya reclamaste" in I.said[-1] and X.Balances[Second] == 700  # never twice
+    # The role was for 2 days
+    run(X.D[X.gc.TEMP_ROLES].update_many({}, {"$set": {"until": G.Now() - timedelta(seconds=1)}}))
+    run(X.Cog.TempRoles())
+    assert Prize not in X.Members[Second].roles and run(X.D[X.gc.TEMP_ROLES].count_documents({})) == 0
+
+
+def test_without_a_deadline_prizes_go_out_at_once(X):
+    run(X.D[G.GIVEAWAYS].update_one({"_id": "ABCD1234"}, {"$set": {"cost": 0, "auto_coins": 300, "winners_count": 1}}))
+    P = X.Members[60] = Member(60, [1])
+    run(X.Cog.Join(Interaction(X.Guild, P), "ABCD1234"))
+    run(X.Cog.End("ABCD1234", by=7))
+    assert X.Balances[60] == 300
