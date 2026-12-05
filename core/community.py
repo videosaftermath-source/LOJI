@@ -415,3 +415,8 @@ SECTIONS["giveaways"] = _GIVEAWAY_SETTINGS
 from core.levels import SETTINGS as _LEVEL_SETTINGS  # noqa: E402
 
 SECTIONS["levels"] = _LEVEL_SETTINGS
+from core.karma import SETTINGS as _KARMA_SETTINGS  # noqa: E402
+from core.weekly import SETTINGS as _WEEKLY_SETTINGS  # noqa: E402
+
+SECTIONS["karma"] = _KARMA_SETTINGS
+SECTIONS["weekly"] = _WEEKLY_SETTINGS

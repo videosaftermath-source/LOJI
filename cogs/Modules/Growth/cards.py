@@ -157,7 +157,7 @@ async def ProfileFile(member: discord.Member) -> tuple[discord.File, int | None]
     Data = await asyncio.to_thread(
         R.DrawProfile, await Background(member, Card), Avatar, member.display_name, Card.get("bio"),
         Current.name if Current else None, Color, Rank, Points, NextRole.name if NextRole else None,
-        int(Next["xp"]) if NextRole else None, Card.get("karma"), int(Account["balance"]) if Account else None,
+        int(Next["xp"]) if NextRole else None, int(Card.get("karma") or 0), int(Account["balance"]) if Account else None,
         await Badges(member, Era), Guild.name,
     )
     return discord.File(io.BytesIO(Data), filename="perfil.webp"), (Current.colour.value if Color else None)

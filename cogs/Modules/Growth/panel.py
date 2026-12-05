@@ -36,6 +36,14 @@ async def MainEmbed(guild: discord.Guild) -> discord.Embed:
         + "\n-# La nueva era: `/rank` · `/niveles top · era-tatsu`",
         inline=False,
     )
+    Wk, Ka = (await Store().Get(guild.id))["weekly"], (await Store().Get(guild.id))["karma"]
+    embed.add_field(
+        name="🏆 Top semanal",
+        value=("🟢 Activo" if Wk["enabled"] else "⏸️ Pausado") + f" · top {Wk['positions']} · cierra cada {['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][int(Wk['close_day'])]} a las {Wk['close_time']}"
+        + "\n-# `/niveles semanal` · podio en imagen y premios",
+        inline=False,
+    )
+    embed.add_field(name="⭐ Karma", value=f"{Ka['daily']} al día · boosters {Ka['daily_booster']} · VIP {Ka['daily_vip']}\n-# `/karma dar · ver · top`", inline=False)
     C = (await Store().Get(guild.id))["lojichat"]
     embed.add_field(
         name="🤖 LOJI (chat)",
@@ -62,6 +70,18 @@ class GrowthPanel(Owned):
         from cogs.Modules.Growth.levels_panel import LevelsPanel
 
         await LevelsPanel.Open(interaction, self.author)
+
+    @discord.ui.button(label="Top semanal", emoji="🏆", style=discord.ButtonStyle.blurple)
+    async def Weekly(self, interaction: discord.Interaction, _):
+        from cogs.Modules.Growth.social_panel import WeeklyPanel
+
+        await WeeklyPanel.Open(interaction, self.author)
+
+    @discord.ui.button(label="Karma", emoji="⭐", style=discord.ButtonStyle.blurple)
+    async def Karma(self, interaction: discord.Interaction, _):
+        from cogs.Modules.Growth.social_panel import KarmaPanel
+
+        await KarmaPanel.Open(interaction, self.author)
 
     @discord.ui.button(label="Anime", emoji="📺", style=discord.ButtonStyle.blurple)
     async def Anime(self, interaction: discord.Interaction, _):

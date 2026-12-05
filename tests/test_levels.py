@@ -61,6 +61,12 @@ def X(monkeypatch):
     async def Settings(guild_id):
         return S
     monkeypatch.setattr(lc, "Settings", Settings)
+    from core.weekly import SETTINGS as WEEKLY
+    Weekly = {**WEEKLY, "enabled": True}
+
+    async def WeeklySettings(guild_id):
+        return Weekly
+    monkeypatch.setattr(lc, "WeeklySettings", WeeklySettings)
     monkeypatch.setattr(Sup, "IsSupporter", lambda g, u: False)
     monkeypatch.setattr(lc.discord, "Member", Member)
     Guild = N(id=1, roles={I: Role(I) for I in (101, 102, 103, 50, 51, 7)}, chunked=True)

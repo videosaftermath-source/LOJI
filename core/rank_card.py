@@ -113,7 +113,8 @@ def Runs(text: str, font) -> list[tuple[str, str]]:
     I = 0
     while I < len(Chars):
         C = Chars[I]
-        if IsEmoji(C):
+        Next = Chars[I + 1] if I + 1 < len(Chars) else ""
+        if IsEmoji(C) and (ord(C) >= 0x10000 or Next == "\ufe0f" or HasColorEmoji(C)):
             Seq = C
             I += 1
             while I < len(Chars) and (ord(Chars[I]) in JOINERS or (Seq.endswith("‍") and IsEmoji(Chars[I]))):
@@ -131,6 +132,14 @@ def Runs(text: str, font) -> list[tuple[str, str]]:
             Out.append([Kind, C])
         I += 1
     return [(K, T) for K, T in Out]
+
+
+@lru_cache(maxsize=1024)
+def HasColorEmoji(char: str) -> bool:
+    """Symbols like ♡ or ★ are text in most fonts: only draw them as emoji if the color font has them."""
+    from core.economy.cards import UnicodeEmoji
+
+    return UnicodeEmoji(char) is not None
 
 
 def EmojiImage(seq: str, size: int) -> Image.Image | None:
@@ -385,7 +394,7 @@ def DrawProfile(background: Image.Image, avatar: bytes | None, name: str, bio: s
     Stats = [
         ("Puntos", Coins(points), f"siguiente: {Clean(next_name)}" if next_name else "todos los roles"),
         ("Puesto", f"#{rank}" if rank else "—", "en el ranking"),
-        ("Karma", Coins(karma) if karma is not None else "—", "muy pronto" if karma is None else "reputación"),
+        ("Karma", Coins(karma) if karma is not None else "—", "/karma dar"),
         ("Monedas", Coins(coins) if coins is not None else "—", "economía"),
     ]
     BoxW, BoxH, Gap = 300, 86, 12
@@ -399,6 +408,65 @@ def DrawProfile(background: Image.Image, avatar: bytes | None, name: str, bio: s
     DrawText(Card, (Ax, PH - 52), Fit(Clean(server), Font(22, "semi"), 600), Font(22, "semi"), (255, 255, 255, 90), shadow=False)
     Out = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
     Out.paste(Card, (0, 0), Rounded((PW, PH), RADIUS))
+    Buffer = io.BytesIO()
+    Out.save(Buffer, "WEBP", quality=88, method=4)
+    return Buffer.getvalue()
+
+
+# ---------------- the weekly podium ----------------
+
+MEDALS = [(241, 196, 15), (200, 206, 212), (205, 127, 50)]
+
+
+def Circle(size: int) -> Image.Image:
+    Mask = Image.new("L", (size * 4, size * 4), 0)
+    ImageDraw.Draw(Mask).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
+    return Mask.resize((size, size), Image.LANCZOS)
+
+
+def DrawPodium(background: Image.Image, entries: list[tuple[bytes | None, str, int]], title: str, subtitle: str) -> bytes:
+    """The top 3 of the week on their pedestals (2nd, 1st, 3rd), over one of the server's banners. WEBP bytes."""
+    Width, Height = 1500, 780
+    Card = Cover(background, (Width, Height)).convert("RGBA")
+    Card.alpha_composite(Image.new("RGBA", (Width, Height), (8, 6, 8, 150)))
+    Glow = Image.new("RGBA", (Width, Height), (0, 0, 0, 0))
+    ImageDraw.Draw(Glow).ellipse((450, 160, 1050, 700), fill=MEDALS[0] + (45,))
+    Card.alpha_composite(Glow.filter(ImageFilter.GaussianBlur(110)))
+    TitleFont = Font(64)
+    DrawText(Card, (Width / 2 - TextWidth(title, TitleFont) / 2, 36), title, TitleFont, (255, 255, 255, 255))
+    SubFont = Font(28, "semi")
+    DrawText(Card, (Width / 2 - TextWidth(subtitle, SubFont) / 2, 116), subtitle, SubFont, (255, 255, 255, 190), shadow=False)
+    # (position, centre x, pedestal height, avatar size)
+    Layout = [(2, 380, 170, 170), (1, 750, 240, 210), (3, 1120, 130, 170)]
+    for Place, Cx, Tall, Side in Layout:
+        Color = MEDALS[Place - 1]
+        Top = Height - 30 - Tall
+        Overlay(Card, lambda D, Cx=Cx, Top=Top: D.rounded_rectangle((Cx - 160, Top, Cx + 160, Height - 30), radius=26,
+                                                                    fill=(255, 255, 255, 26), outline=(255, 255, 255, 60), width=2))
+        Number = str(Place)
+        NumFont = Font(96)
+        DrawText(Card, (Cx - TextWidth(Number, NumFont) / 2, Top + Tall / 2 - 62), Number, NumFont, Color + (150,), shadow=False)
+        Entry = entries[Place - 1] if Place - 1 < len(entries) else None
+        PointsY, NameY = Top - 46, Top - 96
+        AvatarY = NameY - 22 - Side
+        Overlay(Card, lambda D, Cx=Cx, AvatarY=AvatarY, Side=Side, Color=Color: D.ellipse(
+            (Cx - Side / 2 - 8, AvatarY - 8, Cx + Side / 2 + 8, AvatarY + Side + 8), fill=Color + (255,)))
+        Face = None
+        if Entry and Entry[0]:
+            try:
+                Face = ImageOps.fit(Image.open(io.BytesIO(Entry[0])).convert("RGBA"), (Side, Side), Image.LANCZOS)
+            except Exception:
+                Face = None
+        if Face is None:
+            Face = Image.new("RGBA", (Side, Side), (40, 34, 38, 255))
+        Card.paste(Face, (int(Cx - Side / 2), int(AvatarY)), Circle(Side))
+        Name = Fit(Clean(Entry[1]), Font(36), 330) if Entry else "—"
+        DrawText(Card, (Cx - TextWidth(Name, Font(36)) / 2, NameY), Name, Font(36), (255, 255, 255, 255))
+        if Entry:
+            Points = f"{Coins(Entry[2])} puntos"
+            DrawText(Card, (Cx - TextWidth(Points, Font(26, "semi")) / 2, PointsY), Points, Font(26, "semi"), Color + (255,), shadow=False)
+    Out = Image.new("RGBA", (Width, Height), (0, 0, 0, 0))
+    Out.paste(Card, (0, 0), Rounded((Width, Height), RADIUS))
     Buffer = io.BytesIO()
     Out.save(Buffer, "WEBP", quality=88, method=4)
     return Buffer.getvalue()

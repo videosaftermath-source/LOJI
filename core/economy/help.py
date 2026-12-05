@@ -29,7 +29,12 @@ Gana créditos, colecciona mascotas y gástalos en la tienda, el gacha o el casi
 
 ⚡ **Más puntos:** los fines de semana dan **x1.5**, y en eventos especiales el staff puede poner **x2**. Con el **tag** o la vanity ganas un **20 % más** siempre.
 🏛️ Si estuviste en la era Tatsu con 5.000 puntos o más, tienes el rol **Era Tatsu** y tu puesto antiguo sale en tu tarjeta.
--# ⭐ El karma llega muy pronto."""),
+
+🏆 **Top semanal:** cada semana cuentan los puntos que ganas chateando. Al cierre, los primeros se llevan premios (rol, monedas y más puntos la semana siguiente) y salen en el **podio**. **`/niveles semanal`**: cómo va la semana.
+
+⭐ **Karma** (solo positivo, para presumir; sale en tu perfil):
+**`/karma dar <persona> [motivo]`**: dale karma a quien se lo merece. 3 al día (boosters 5, tiers VIP 7) y 1 al día a la misma persona. Necesitas el rango **Visitante**.
+**`/karma ver [persona]`** · **`/karma top`**: el karma de alguien y el ranking."""),
     ("mascotas", "🐾 Mascotas", """\
 Las mascotas salen del gacha. La **activa** te da una ventaja según su tipo:
 🌾 **Farmeador**: más dinero en `/trabajar` · 🗣️ **Charlatán**: más dinero por chatear

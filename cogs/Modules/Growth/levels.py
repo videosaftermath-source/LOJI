@@ -32,6 +32,10 @@ async def Settings(guild_id: int) -> dict:
     return (await Store().Get(guild_id))["levels"]
 
 
+async def WeeklySettings(guild_id: int) -> dict:
+    return (await Store().Get(guild_id))["weekly"]
+
+
 def Key(guild_id: int, user_id: int) -> str:
     return f"{guild_id}:{user_id}"
 
@@ -101,10 +105,18 @@ class Levels(commands.Cog):
         """Adds XP (a random grant with their multiplier, or `amount` from staff) and fixes their reward roles."""
         from core.supporters import IsSupporter
 
+        from core import weekly as W
+
         Roles = {R.id for R in member.roles}
+        Weekly = None
         if amount is None:
+            Weekly = await WeeklySettings(member.guild.id)
             Time, _ = L.TimeBonus(s, L.Now())
-            amount = L.Grant(s, L.Multiplier(Roles, s["multipliers"], IsSupporter(member.guild.id, member.id), s["supporter_bonus"]) * Time)
+            Prize = W.Bonus(Weekly, member.id, L.Now())  # last week's podium: a multiplier this week
+            amount = L.Grant(s, L.Multiplier(Roles, s["multipliers"], IsSupporter(member.guild.id, member.id), s["supporter_bonus"]) * Time * Prize)
+        if Weekly is not None and Weekly.get("enabled"):  # only points earned chatting count for the weekly top
+            Week = W.CurrentWeek(L.Now(), Weekly, s.get("utc_offset") or 0)
+            await Db()[W.WEEK].update_one({"guild_id": member.guild.id, "week": Week, "user_id": member.id}, {"$inc": {"xp": amount}}, upsert=True)
         Doc = await Db()[L.LEVELS].find_one_and_update(
             {"_id": Key(member.guild.id, member.id)},
             {"$inc": {"xp": amount, "messages": 1 if message else 0}, "$set": {"guild_id": member.guild.id, "user_id": member.id, "last_at": L.Now()}},
@@ -239,6 +251,34 @@ class Levels(commands.Cog):
     @niveles.command(name="top", description="Ranking de puntos")
     async def top(self, interaction: discord.Interaction, pagina: app_commands.Range[int, 1, 500] = 1):
         await self.Board(interaction, L.LEVELS, "xp", "Ranking · la nueva era", pagina)
+
+    @niveles.command(name="semanal", description="Cómo va el top semanal: quién gana esta semana y cuándo cierra")
+    async def semanal(self, interaction: discord.Interaction):
+        from core import weekly as W
+
+        Config = await Store().Get(interaction.guild.id)
+        S, Offset = Config["weekly"], Config["levels"].get("utc_offset") or 0
+        if not S["enabled"]:
+            return await interaction.response.send_message("El top semanal no está activado.", ephemeral=True)
+        Week = W.CurrentWeek(L.Now(), S, Offset)
+        Close = W.Aware(S.get("next_close")) or W.NextClose(L.Now(), S, Offset)
+        Docs = await Db()[W.WEEK].find({"guild_id": interaction.guild.id, "week": Week}).sort("xp", -1).limit(10).to_list(length=10)
+        Positions = int(S["positions"])
+        Lines = []
+        for I, D in enumerate(Docs, 1):
+            Prize = W.Prize(S, I) if I <= Positions else None
+            Mark = " ·  premio" if Prize else ""
+            Lines.append(f"`#{I}` <@{D['user_id']}> · **{L.Coins(D['xp'])}** puntos{Mark}")
+        embed = discord.Embed(title="Top semanal", color=LOJI_RED, description="\n".join(Lines) or "Nadie ha ganado puntos esta semana todavía. El podio está libre.")
+        embed.add_field(name="Cierra", value=f"{discord.utils.format_dt(Close, 'R')} · {discord.utils.format_dt(Close, 'f')}", inline=True)
+        embed.add_field(name="Con premio", value=f"Los **{Positions}** primeros", inline=True)
+        Mine = await Db()[W.WEEK].find_one({"guild_id": interaction.guild.id, "week": Week, "user_id": interaction.user.id})
+        if Mine:
+            Pos = await Db()[W.WEEK].count_documents({"guild_id": interaction.guild.id, "week": Week, "xp": {"$gt": Mine["xp"]}}) + 1
+            embed.set_footer(text=f"Tú: #{Pos} con {L.Coins(Mine['xp'])} puntos esta semana")
+        else:
+            embed.set_footer(text="Todavía no tienes puntos esta semana: a chatear")
+        await interaction.response.send_message(embed=embed, allowed_mentions=NONE)
 
     @niveles.command(name="era-tatsu", description="El salón de la fama de la era Tatsu")
     async def era(self, interaction: discord.Interaction, pagina: app_commands.Range[int, 1, 500] = 1):

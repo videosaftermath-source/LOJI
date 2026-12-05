@@ -23,6 +23,8 @@ En una base de datos privada (MongoDB) que solo usa el bot:
 - **AFK (`/afk`):** mientras estás AFK, tu razón, desde cuándo, tu apodo anterior y quién te mencionó (con el enlace al mensaje, nunca su texto). Se borra en cuanto vuelves a escribir.
 - **Niveles:** tu XP, cuántos mensajes te dieron XP y cuándo fue el último (nunca el texto). Y, de la era anterior, tus puntos y tu puesto en el ranking de Tatsu (copiados de su API).
 - **Tarjeta y perfil:** el fondo que elegiste, la frase que escribiste con `/tarjeta bio` y, si subiste tu propio banner (con tag, boost o tier VIP), esa imagen (recortada). Puedes pedir que se borre abriendo un ticket.
+- **Karma:** quién le dio karma a quién, cuándo y el motivo que se escribió; y tu total.
+- **Top semanal:** los puntos que ganaste chateando cada semana (solo se guardan la semana actual y la anterior).
 - **Sorteos:** en qué sorteos participas, cuándo entraste, lo que pagaste de entrada y si ganaste.
 - **Tiers VIP (Ko-fi):** tu tier, tu rol personalizado y a quién se lo diste, tu canal de voz VIP, las mascotas que elegiste y cuándo recibiste las monedas del mes. Ko-fi gestiona el pago; LOJI no ve ni guarda datos de pago.
 
@@ -76,6 +78,8 @@ In a private MongoDB database used only by the bot:
 - **AFK (`/afk`):** while you're AFK, your reason, since when, your previous nickname and who mentioned you (with the message link, never its text). Deleted as soon as you write again.
 - **Levels:** your XP, how many messages gave you XP and when the last one was (never their text). And, from the previous era, your points and rank in Tatsu's leaderboard (copied from its API).
 - **Card and profile:** the background you picked, the line you wrote with `/tarjeta bio` and, if you uploaded your own banner (with the tag, a boost or a VIP tier), that image (cropped). You can ask for it to be deleted by opening a ticket.
+- **Karma:** who gave karma to whom, when, and the reason written; and your total.
+- **Weekly top:** the points you earned chatting each week (only this week and the last one are kept).
 - **Giveaways:** which giveaways you entered, when, the entry fee you paid and whether you won.
 - **VIP tiers (Ko-fi):** your tier, your custom role and who you gave it to, your VIP voice channel, the pets you picked and when you got the monthly coins. Ko-fi handles payment; LOJI never sees or stores payment data.
 

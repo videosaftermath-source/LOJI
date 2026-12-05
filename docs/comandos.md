@@ -16,6 +16,8 @@ Todo se **configura en `/config`** y todo se **explica en `/ayuda`**.
 | `/tutorial marcha` | Práctica gratis de La Larga Marcha |
 | `/privacidad` | Tus datos y si participas en las recompensas por vanity o tag |
 | `/perfil [miembro]` | Tu perfil en imagen: fondo, avatar, rango, insignias (Era Tatsu, tier VIP, booster, tag, staff), tu frase, puntos, puesto, karma (pronto) y monedas |
+| `/karma dar · ver · top` | Karma (solo positivo): 3 al día (boosters 5, VIP 7), 1 al día a la misma persona, desde el rango Visitante. Sale en `/perfil` |
+| `/niveles semanal` | Cómo va el top semanal y cuándo cierra |
 | `/leveledroles` | Los roles de rango con los puntos que pide cada uno, tu progreso y los extras activos |
 | `/rank` · `/niveles top · era-tatsu` · `/tarjeta ver · fondo · bio · subir` | Tu tarjeta de puntos, el ranking, el salón de la fama de Tatsu, elegir fondo, tu frase y subir tu banner (tag, boosters y VIP) |
 | `/afk [razón]` | Pone [AFK] en tu apodo, avisa a quien te mencione y al volver te dice cuánto tiempo estuviste fuera y dónde te mencionaron |
