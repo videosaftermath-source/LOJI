@@ -7,6 +7,7 @@ import Disclosure from "./components/Disclosure.jsx";
 import Money from "./components/Money.jsx";
 import SoundToggle from "./components/SoundToggle.jsx";
 import Petals from "./components/Petals.jsx";
+import { useSmoothScroll } from "./smooth.js";
 import Home from "./pages/Home.jsx";
 import Profile from "./pages/Profile.jsx";
 import Leaderboard from "./pages/Leaderboard.jsx";
@@ -49,6 +50,7 @@ export default function App() {
   const [error, setError] = useState(null);
   const [params] = useSearchParams();
   const inCasino = useLocation().pathname.startsWith("/casino");
+  useSmoothScroll();
 
   const load = useCallback(async () => {
     try {
