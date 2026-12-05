@@ -1,5 +1,5 @@
 """
-Levels (see core/levels.py): XP for chatting, roles by XP, /rank, /niveles top · era-tatsu · puntos,
+Levels (see core/levels.py): XP for chatting, roles by XP, /rank, /niveles era-tatsu · puntos (rankings: /top),
 and the "new era" launch steps (import Tatsu's ranking, take the old level roles away, give the Era Tatsu role).
 """
 
@@ -248,12 +248,10 @@ class Levels(commands.Cog):
         embed.set_footer(text="✓ conseguido · ▸ el siguiente · /rank para ver tu tarjeta", icon_url=Guild.icon.url if Guild.icon else None)
         await interaction.response.send_message(embed=embed, allowed_mentions=NONE)
 
-    @niveles.command(name="top", description="Ranking de puntos")
-    async def top(self, interaction: discord.Interaction, pagina: app_commands.Range[int, 1, 500] = 1):
+    async def TopPoints(self, interaction: discord.Interaction, pagina: int = 1):
         await self.Board(interaction, L.LEVELS, "xp", "Ranking · la nueva era", pagina)
 
-    @niveles.command(name="semanal", description="Cómo va el top semanal: quién gana esta semana y cuándo cierra")
-    async def semanal(self, interaction: discord.Interaction):
+    async def TopWeekly(self, interaction: discord.Interaction):
         from core import weekly as W
 
         Config = await Store().Get(interaction.guild.id)

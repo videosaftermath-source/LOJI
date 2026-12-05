@@ -188,3 +188,22 @@ def test_closing_the_week(X, monkeypatch):
     assert "<@21>" in Content and File.filename == "podio.webp" and "`#1` <@21>" in Embed.description
     assert run(X.D[W.WEEK].count_documents({"week": "2020-01-01T00:00"})) == 0  # old weeks are cleaned up
     assert run(Cog.Close(G)) == "La semana todavía no ha terminado."
+
+
+def test_symbols_no_font_has_are_skipped():
+    from core import rank_card as R
+
+    assert R.Runs("꒰ Sótano ꒱ ♡", R.Font(30)) == [("text", " Sótano  ♡")]
+
+
+def test_the_podium_uses_the_custom_image(X):
+    from core import rank_card as R
+
+    Red = io.BytesIO()
+    Image.new("RGB", (2000, 1000), (220, 0, 0)).save(Red, "PNG")
+    run(X.D[X.wc.ASSETS].insert_one({"_id": 1, "image": R.PrepareUpload(Red.getvalue(), (1500, 780))}))
+    G = X.Guild
+    Ana = G.members[5] = Member(5, G)
+    File = run(X.wc.PodiumFile(G, [(Ana, 100)], X.Config["weekly"], T, -5))
+    Picture = Image.open(File.fp).convert("RGB")
+    assert Picture.size == (1500, 780) and Picture.getpixel((60, 400))[0] > Picture.getpixel((60, 400))[2] + 40  # reddish background

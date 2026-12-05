@@ -10,9 +10,17 @@ Los dos se configuran en `/config` → 🎉 Crecimiento y Entretenimiento.
   3. publica el **podio en imagen** (los 3 primeros con avatar, apodo y puntos, sobre uno de los 12 fondos) con la lista de premios, mencionando a los ganadores;
   4. empieza una semana nueva.
 - Quien se fue del servidor no cuenta para el podio.
-- **Panel:** canal del podio, rol de ganadores, 🎁 premio por puesto, 🗓️ cierre / puestos / fondo, ⏯️ activar, 👁️ vista previa (el podio de esta semana) y 🏁 **cerrar la semana ya** (con la credencial del Tenno; la siguiente semana cierra en su día normal).
+- **Panel:**
+  - canal del podio y rol de ganadores;
+  - **🎁 Editar el premio de un puesto** (menú): eliges el puesto y se abre con sus valores actuales (rol extra, monedas y multiplicador). Editar un puesto por encima de los que tienen premio lo añade;
+  - **🗓️ Cierre, puestos y fondo**: día, hora, cuántos puestos tienen premio, cuál de los 12 fondos usa el podio y el **nombre del servidor en las imágenes** (por defecto "Sótano Social": el nombre real tiene símbolos que las fuentes no dibujan; también se usa en `/rank` y `/perfil`);
+  - **🖼️ Imagen propia**: sube tu propio fondo para el podio (se recorta a 1500×780); envía el formulario sin imagen para volver a los 12 fondos;
+  - ⏯️ activar, 👁️ vista previa (el podio de esta semana) y 🏁 **cerrar la semana ya** (con la credencial del Tenno; la siguiente semana cierra en su día normal).
 - Si cambias el día o la hora con la semana en marcha, los puntos ya contados pasan a la semana con el cierre nuevo.
-- **`/niveles semanal`:** el top de la semana en directo, cuándo cierra y tu puesto.
+- **`/top semanal`:** el top de la semana en directo, cuándo cierra y tu puesto.
+
+## 🏅 Todos los rankings: `/top`
+`/top dinero` (los más ricos; con prefijo sigue siendo `!!top`) · `/top puntos` · `/top semanal` · `/top karma`.
 
 ## ⭐ Karma
 - **Solo positivo** y para presumir: sale en `/perfil` (y luego, insignias).
@@ -21,5 +29,5 @@ Los dos se configuran en `/config` → 🎉 Crecimiento y Entretenimiento.
   - **3 al día**, **5** para boosters y **7** para los tiers VIP (cuenta el mayor). El día empieza a la medianoche del servidor;
   - **1 al día a la misma persona**, nunca a uno mismo ni a bots;
   - el motivo se ve en el mensaje (sin enlaces ni menciones), y quien lo recibe recibe una mención.
-- **`/karma ver [persona]`** (si eres tú, también cuántos te quedan hoy) · **`/karma top`**.
+- **`/karma ver [persona]`** (si eres tú, también cuántos te quedan hoy) · **`/top karma`**.
 - **Panel:** rol necesario y límites.

@@ -33,17 +33,17 @@ async def MainEmbed(guild: discord.Guild) -> discord.Embed:
     embed.add_field(
         name="📈 Niveles",
         value=("🟢 Dando XP" if Lv["enabled"] else "⏸️ Sin dar XP") + f" · {len(Lv['channels'])} canal{'es' if len(Lv['channels']) != 1 else ''} · {len(Lv['roles'])} roles por XP"
-        + "\n-# La nueva era: `/rank` · `/niveles top · era-tatsu`",
+        + "\n-# La nueva era: `/rank` · `/top puntos` · `/niveles era-tatsu`",
         inline=False,
     )
     Wk, Ka = (await Store().Get(guild.id))["weekly"], (await Store().Get(guild.id))["karma"]
     embed.add_field(
         name="🏆 Top semanal",
         value=("🟢 Activo" if Wk["enabled"] else "⏸️ Pausado") + f" · top {Wk['positions']} · cierra cada {['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][int(Wk['close_day'])]} a las {Wk['close_time']}"
-        + "\n-# `/niveles semanal` · podio en imagen y premios",
+        + "\n-# `/top semanal` · podio en imagen y premios",
         inline=False,
     )
-    embed.add_field(name="⭐ Karma", value=f"{Ka['daily']} al día · boosters {Ka['daily_booster']} · VIP {Ka['daily_vip']}\n-# `/karma dar · ver · top`", inline=False)
+    embed.add_field(name="⭐ Karma", value=f"{Ka['daily']} al día · boosters {Ka['daily_booster']} · VIP {Ka['daily_vip']}\n-# `/karma dar · ver` · `/top karma`", inline=False)
     C = (await Store().Get(guild.id))["lojichat"]
     embed.add_field(
         name="🤖 LOJI (chat)",

@@ -1,4 +1,4 @@
-"""/karma dar · ver · top (see core/karma.py). The total lives on the profile card document (shown on /perfil)."""
+"""/karma dar · ver, and the ranking in /top karma (see core/karma.py). The total lives on the profile card document (shown on /perfil)."""
 
 import asyncio
 import logging
@@ -105,8 +105,7 @@ class Karma(commands.Cog):
             Text += f"\n-# Hoy puedes dar {max(0, Allowed - Given)} más (de {Allowed})."
         await interaction.response.send_message(embed=discord.Embed(color=LOJI_RED, description=Text), ephemeral=Member.id == interaction.user.id)
 
-    @karma.command(name="top", description="Quién tiene más karma")
-    async def top(self, interaction: discord.Interaction):
+    async def TopKarma(self, interaction: discord.Interaction):
         Docs = await Db()[CARDS].find({"guild_id": interaction.guild.id, "karma": {"$gt": 0}}).sort("karma", -1).limit(10).to_list(length=10)
         Lines = [f"`#{I}` <@{D['user_id']}> · **{Coins(D['karma'])}**" for I, D in enumerate(Docs, 1)]
         embed = discord.Embed(title="Karma", color=LOJI_RED, description="\n".join(Lines) or "Nadie tiene karma todavía. Sé el primero en dar: `/karma dar`.")

@@ -94,7 +94,7 @@ async def CardFile(member: discord.Member, override: bytes | None = None, banner
     Data = await asyncio.to_thread(
         R.Draw, Back, Avatar, member.display_name, Rank, Points, Prev, NextRole.name if NextRole else None,
         int(Next["xp"]) if NextRole else None, Current.name if Current else None, Color,
-        (int(Era["rank"]), int(Era["score"])) if Era else None, Guild.name,
+        (int(Era["rank"]), int(Era["score"])) if Era else None, S.get("display_name") or Guild.name,
     )
     return discord.File(io.BytesIO(Data), filename="tarjeta.webp")
 
@@ -158,7 +158,7 @@ async def ProfileFile(member: discord.Member) -> tuple[discord.File, int | None]
         R.DrawProfile, await Background(member, Card), Avatar, member.display_name, Card.get("bio"),
         Current.name if Current else None, Color, Rank, Points, NextRole.name if NextRole else None,
         int(Next["xp"]) if NextRole else None, int(Card.get("karma") or 0), int(Account["balance"]) if Account else None,
-        await Badges(member, Era), Guild.name,
+        await Badges(member, Era), S.get("display_name") or Guild.name,
     )
     return discord.File(io.BytesIO(Data), filename="perfil.webp"), (Current.colour.value if Color else None)
 

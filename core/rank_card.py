@@ -47,8 +47,8 @@ def Cover(image: Image.Image, size=(W, H)) -> Image.Image:
     return ImageOps.fit(image.convert("RGB"), size, Image.LANCZOS, centering=(0.5, 0.5))
 
 
-def PrepareUpload(data: bytes) -> bytes:
-    """A banner someone uploaded -> 1500x600 JPEG (cropped to fit). Raises ValueError if it isn't an image."""
+def PrepareUpload(data: bytes, size=(W, H)) -> bytes:
+    """A banner someone uploaded -> a JPEG of `size` (1500x600; cropped to fit). Raises ValueError if it isn't an image."""
     try:
         Picture = Image.open(io.BytesIO(data))
         Picture.load()
@@ -57,7 +57,7 @@ def PrepareUpload(data: bytes) -> bytes:
     if Picture.width < 600 or Picture.height < 240:
         raise ValueError("La imagen es muy pequeña: mínimo 600×240 (lo ideal, 1500×600).")
     Out = io.BytesIO()
-    Cover(ImageOps.exif_transpose(Picture)).save(Out, "JPEG", quality=88, optimize=True, progressive=True)
+    Cover(ImageOps.exif_transpose(Picture), size).save(Out, "JPEG", quality=88, optimize=True, progressive=True)
     return Out.getvalue()
 
 
@@ -126,6 +126,9 @@ def Runs(text: str, font) -> list[tuple[str, str]]:
             I += 1
             continue
         Kind = "text" if HasGlyph(font, C) else "fallback"
+        if Kind == "fallback" and not HasGlyph(Fallback(font.size), C):
+            I += 1  # no font can draw it: better nothing than a box
+            continue
         if Out and Out[-1][0] == Kind:
             Out[-1][1] += C
         else:

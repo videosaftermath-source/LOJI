@@ -301,7 +301,7 @@ class EconomyBasics(commands.Cog):
         embed.set_footer(text=f"Tu puesto: #{Rank}" if Rank else "Todavía no estás en el top")
         return embed
 
-    @commands.hybrid_command(name="top", description="Los más ricos del servidor")
+    @commands.command(name="top", description="Los más ricos del servidor (en slash: /top dinero)")
     @commands.guild_only()
     @ModuleIsEnabled(MODULE)
     async def top(self, ctx: commands.Context):

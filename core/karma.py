@@ -1,5 +1,5 @@
 """
-Karma (/karma dar · ver · top): positive only, to show off. It shows on /perfil.
+Karma (/karma dar · ver, /top karma): positive only, to show off. It shows on /perfil.
 
 - Who can give: whoever has the required role (by default the first rank role, Visitante).
 - How many a day (from the server's midnight): 3, boosters 5, VIP tiers (Ícono and up) 7. The best one counts.

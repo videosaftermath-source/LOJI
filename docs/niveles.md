@@ -24,7 +24,7 @@ Con **🏅 Rol por puntos**: un rol y los puntos necesarios (0 = quitarlo).
 - `/tarjeta fondo`: elegir entre los **12 fondos** del servidor (galería numerada + menú).
 - `/tarjeta subir <imagen>`: para quien lleva el **tag**, **boostea** o tiene un tier **VIP** (Ícono, Estrella o Leyenda). Se recorta a 1500×600, ves cómo queda y lo envías al staff, que lo aprueba o rechaza (con motivo) en el canal elegido en el panel. Le llega un MD con la respuesta. Si deja de cumplir las tres cosas, la tarjeta vuelve a su último fondo del servidor; cuando vuelve a cumplir alguna, vuelve su banner.
 - `/leveledroles`: todos los roles de rango con sus puntos, marcando los que ya tienes (✓) y el siguiente (▸), lo que te falta y los extras activos (fin de semana, evento, tag, roles con multiplicador).
-- `/niveles top [página]`: el ranking de la nueva era.
+- `/top puntos [página]`: el ranking de la nueva era (los demás rankings: `/top dinero · semanal · karma`).
 - `/niveles era-tatsu [página]`: el salón de la fama de Tatsu.
 - `/niveles puntos <miembro> <cantidad>`: dar o quitar puntos (administración; negativo para quitar).
 

@@ -10,7 +10,7 @@ Gana créditos, colecciona mascotas y gástalos en la tienda, el gacha o el casi
 **`/trabajar`**: gana entre 50 y 150 créditos. Se puede usar cada hora.
 **`/diario`**: recompensa diaria. Si lo reclamas todos los días, la racha da más (hasta 7 días). Si pasan 48 h sin reclamarlo, la racha se pierde.
 **`/pagar <usuario> <cantidad>`**: pásale créditos a alguien. Paga un impuesto por tramos: cuanto más mandas, más porcentaje se cobra de la parte alta.
-**`/top`**: los más ricos del servidor.
+**`/top dinero`**: los más ricos del servidor.
 
 💬 **Chatear también da dinero** en los canales elegidos por el staff, desde tu primer mensaje. Si completas tu racha de chat y estás por perderla, te avisamos por MD. Hay un tope diario y el spam no cuenta.
 Los precios pueden subir si hay mucho dinero en circulación (inflación).
@@ -22,7 +22,7 @@ Los precios pueden subir si hay mucho dinero en circulación (inflación).
 **`/rank [usuario]`**: tu tarjeta: puntos, puesto en el ranking y cuánto te falta para el siguiente rol.
 **`/perfil [usuario]`**: tu perfil completo: fondo, rango, insignias (Booster, Tag, Staff, tier VIP, Era Tatsu), tu frase, puntos, puesto, karma y monedas.
 **`/leveledroles`**: todos los roles de rango y los puntos que pide cada uno.
-**`/niveles top`**: el ranking de puntos.
+**`/top puntos`**: el ranking de puntos.
 **`/niveles era-tatsu`**: el salón de la fama de la era anterior.
 
 🎨 **Personaliza tu tarjeta y tu perfil:**
@@ -33,11 +33,11 @@ Los precios pueden subir si hay mucho dinero en circulación (inflación).
 ⚡ **Más puntos:** los fines de semana dan **x1.5**, y en eventos especiales el staff puede poner **x2**. Con el **tag** o la vanity ganas un **20 % más** siempre.
 🏛️ Si estuviste en la era Tatsu con 5.000 puntos o más, tienes el rol **Era Tatsu** y tu puesto antiguo sale en tu tarjeta.
 
-🏆 **Top semanal:** cada semana cuentan los puntos que ganas chateando. Al cierre, los primeros se llevan premios (rol, monedas y más puntos la semana siguiente) y salen en el **podio**. **`/niveles semanal`**: cómo va la semana.
+🏆 **Top semanal:** cada semana cuentan los puntos que ganas chateando. Al cierre, los primeros se llevan premios (rol, monedas y más puntos la semana siguiente) y salen en el **podio**. **`/top semanal`**: cómo va la semana.
 
 ⭐ **Karma** (solo positivo, para presumir; sale en tu perfil):
 **`/karma dar <persona> [motivo]`**: dale karma a quien se lo merece. 3 al día (boosters 5, tiers VIP 7) y 1 al día a la misma persona. Necesitas el rango **Visitante**.
-**`/karma ver [persona]`** · **`/karma top`**: el karma de alguien y el ranking.
+**`/karma ver [persona]`** · **`/top karma`**: el karma de alguien y el ranking.
 
 ## 🐾 Mascotas
 

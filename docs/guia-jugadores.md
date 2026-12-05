@@ -16,7 +16,7 @@ Aquí puedes ganar **créditos**, coleccionar **mascotas**, tirar en el **gacha*
 
 ## 📋 Comandos útiles
 > **`/saldo`**: tu dinero, tu racha y cuándo puedes volver a trabajar.
-> **`/top`**: los más ricos del servidor.
+> **`/top dinero`**: los más ricos del servidor.
 > **`/pagar @usuario cantidad`**: envía créditos. Tiene impuesto: 5% hasta 1.000; 8% de 1.000 a 10.000; 12% de 10.000 a 50.000; 15% de ahí en adelante.
 > **`/tienda`**, **`/inventario`** y **`/usar`**: compra roles y boosts, y úsalos.
 > **`/ayuda`**: la ayuda completa dentro de Discord.

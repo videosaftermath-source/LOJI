@@ -40,6 +40,7 @@ SETTINGS = {
     "event_until": None,
     "role_message": "{user} ahora es **{rol}**. Siguiente parada: {siguiente}.",
     "approval_channel": None,  # where staff approve the banners people upload
+    "display_name": "Sótano Social",  # the server's name on the images (the real one has symbols fonts can't draw)
     "tatsu_key": None,
     "era_role": None,  # the "Era Tatsu" role
     "era_min": 5000,  # Tatsu score needed for it

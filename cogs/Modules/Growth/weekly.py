@@ -18,6 +18,7 @@ from core.community import Store
 
 logger = logging.getLogger(__name__)
 LOJI_RED = discord.Color.from_rgb(150, 12, 18)
+ASSETS = "weekly_assets"  # guild -> {"image": the uploaded podium background (1500x780 JPEG)}
 MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 
@@ -54,6 +55,8 @@ async def Standings(guild: discord.Guild, week: str, limit: int) -> list[tuple[d
 
 
 async def PodiumFile(guild: discord.Guild, top: list[tuple[discord.Member, int]], s: dict, close, utc_offset: float, title: str = "TOP SEMANAL") -> discord.File:
+    Levels = (await Store().Get(guild.id))["levels"]
+    Name = Levels.get("display_name") or guild.name
     Entries = []
     for Member, Points in top[:3]:
         try:
@@ -61,8 +64,15 @@ async def PodiumFile(guild: discord.Guild, top: list[tuple[discord.Member, int]]
         except (discord.HTTPException, ValueError):
             Avatar = None
         Entries.append((Avatar, Member.display_name, Points))
-    Data = await asyncio.to_thread(R.DrawPodium, R.BannerImage(s.get("banner") or "07_geometrico_seigaiha"), Entries, title,
-                                   Subtitle(close, utc_offset, guild.name))
+    Custom = await Db()[ASSETS].find_one({"_id": guild.id})
+    if Custom and Custom.get("image"):
+        from PIL import Image
+
+        Background = Image.open(io.BytesIO(bytes(Custom["image"]))).convert("RGB")
+    else:
+        Background = R.BannerImage(s.get("banner") or "07_geometrico_seigaiha")
+    Data = await asyncio.to_thread(R.DrawPodium, Background, Entries, title,
+                                   Subtitle(close, utc_offset, Name))
     return discord.File(io.BytesIO(Data), filename="podio.webp")
 
 
@@ -167,7 +177,7 @@ class WeeklyTop(commands.Cog):
             if Channel and Top:
                 embed = discord.Embed(title="Top semanal", color=LOJI_RED, description="\n".join(Lines))
                 embed.set_image(url="attachment://podio.webp")
-                embed.set_footer(text=f"Nueva semana en marcha · cierra el {W.DAYS[int(S['close_day'])]} a las {S['close_time']} · /niveles semanal")
+                embed.set_footer(text=f"Nueva semana en marcha · cierra el {W.DAYS[int(S['close_day'])]} a las {S['close_time']} · /top semanal")
                 try:
                     await Channel.send(content=" ".join(M.mention for M, _ in Top), embed=embed,
                                        file=await PodiumFile(guild, Top, S, Close, Offset),
