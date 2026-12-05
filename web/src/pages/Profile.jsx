@@ -1,62 +1,113 @@
+import { useEffect, useState } from "react";
+import { useParams, Link } from "react-router-dom";
 import { useMe } from "../App.jsx";
-import { formatNumber } from "../api.js";
-import Currency from "../Currency.jsx";
+import { api, formatNumber } from "../api.js";
+import Money from "../components/Money.jsx";
+
+function Since(iso) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
+}
 
 export default function Profile() {
+  const { id } = useParams();
   const { me } = useMe();
-  const { coins, points } = me;
+  const mine = !id || id === me.id;
+  const [other, setOther] = useState(null);
+  const [error, setError] = useState(null);
+  const [bannerOk, setBannerOk] = useState(true);
+
+  useEffect(() => {
+    if (mine) return;
+    setOther(null);
+    setError(null);
+    api(`/members/${id}`).then(setOther).catch((e) => setError(e.message));
+  }, [id, mine]);
+
+  const p = mine ? me : other;
+  if (error) return <p className="alert">{error}</p>;
+  if (!p) return <div className="loading"><span className="spinner" /></div>;
+
+  const { coins, points } = p;
   const next = points.next;
   const span = next ? Math.max(1, next.at - next.from) : 1;
-  const progress = next ? Math.max(0, Math.min(100, Math.round(((points.total - next.from) / span) * 100))) : 100;
+  const progress = next ? Math.max(0, Math.min(100, ((points.total - next.from) / span) * 100)) : 100;
+  const accent = points.role?.color || "var(--red)";
 
   return (
-    <section className="profile">
-      <div className="card profile-head">
-        {me.avatar && <img className="avatar" src={me.avatar} alt="" />}
-        <div>
-          <h1>{me.name}</h1>
-          {points.role && (
-            <span className="role" style={{ "--role": points.role.color || "var(--gold)" }}>
-              {points.role.name}
-            </span>
-          )}
-          {me.access.admin ? <span className="badge">Admin</span> : me.access.staff ? <span className="badge">Staff</span> : null}
-          {me.bio && <p className="bio">“{me.bio}”</p>}
+    <section className="profile enter" style={{ "--accent": accent }}>
+      <div className="banner">
+        {bannerOk && p.banner && <img src={p.banner} alt="" onError={() => setBannerOk(false)} />}
+        <div className="banner-fade" />
+      </div>
+
+      <div className="profile-id">
+        {p.avatar ? <img className="avatar xl" src={p.avatar} alt="" /> : <span className="avatar xl blank" />}
+        <div className="who">
+          <h1>{p.name}</h1>
+          <div className="chips">
+            {points.role && <span className="chip role">{points.role.name}</span>}
+            {(p.badges || []).map((b) => (
+              <span className="chip" key={b.name} style={{ "--c": b.color || "var(--muted)" }}>
+                <i className="dot" />
+                {b.name}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="grid">
-        <div className="card stat">
+      {p.bio && <p className="bio">“{p.bio}”</p>}
+
+      <div className="stats">
+        <div className="stat">
           <span className="label">{coins.currency?.name || "Monedas"}</span>
-          <span className="value">
-            <Currency currency={coins.currency} /> {formatNumber(coins.balance)}
-          </span>
-          <span className="muted">{coins.rank ? `Puesto #${coins.rank} del servidor` : "Aún sin puesto"}</span>
+          <span className="value"><Money value={coins.balance} currency={coins.currency} /></span>
+          <span className="muted small">{coins.rank ? `#${coins.rank} del servidor` : "Sin puesto aún"}</span>
         </div>
-        <div className="card stat">
+        <div className="stat">
           <span className="label">Puntos</span>
           <span className="value">{formatNumber(points.total)}</span>
-          <span className="muted">{points.rank ? `Puesto #${points.rank} del servidor` : "Aún sin puesto"}</span>
+          <span className="muted small">{points.rank ? `#${points.rank} del servidor` : "Sin puesto aún"}</span>
+        </div>
+        <div className="stat">
+          <span className="label">Karma</span>
+          <span className="value">✦ {formatNumber(p.karma ?? 0)}</span>
+          <span className="muted small">Con /karma dar</span>
+        </div>
+        <div className="stat">
+          <span className="label">En el servidor desde</span>
+          <span className="value small-value">{Since(p.joined)}</span>
         </div>
       </div>
 
       <div className="card">
-        <span className="label">Siguiente rango</span>
+        <div className="row-between">
+          <span className="label">Siguiente rango</span>
+          {next && <span className="muted small">{formatNumber(points.total)} / {formatNumber(next.at)}</span>}
+        </div>
         {next ? (
           <>
-            <p>
-              <strong>{next.role.name}</strong> a los {formatNumber(next.at)} puntos · te faltan{" "}
-              {formatNumber(Math.max(0, next.at - points.total))}
+            <p className="next">
+              <strong style={{ color: next.role.color || "var(--gold)" }}>{next.role.name}</strong>
+              <span className="muted"> · faltan {formatNumber(Math.max(0, next.at - points.total))} puntos</span>
             </p>
-            <div className="bar" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-              <div style={{ width: `${progress}%` }} />
+            <div className="bar" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
+              <div style={{ transform: `scaleX(${progress / 100})` }} />
             </div>
           </>
         ) : (
-          <p>Ya tienes el rango más alto. 🏆</p>
+          <p className="next">Rango máximo alcanzado 🏆</p>
         )}
-        <p className="muted small">Ganas puntos chateando en los canales del servidor.</p>
       </div>
+
+      {mine ? (
+        <p className="muted small hint">
+          Personaliza tu perfil desde Discord: <code>/tarjeta fondo</code> · <code>/tarjeta bio</code> · <code>/tarjeta subir</code>
+        </p>
+      ) : (
+        <p className="small hint"><Link to="/ranking">← Volver al ranking</Link></p>
+      )}
     </section>
   );
 }

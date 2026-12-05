@@ -59,8 +59,35 @@ class Web(commands.Cog):
         async def Levels():
             return (await Store().Get(Settings.guild_id))["levels"]
 
+        async def Badges(member):
+            from cogs.Modules.Growth import cards
+            from core import levels as L
+
+            Era = await Db[L.TATSU].find_one({"_id": cards.Key(member.guild.id, member.id)})
+            return [{"name": N, "color": C} for N, C in await cards.Badges(member, Era)]
+
+        async def Banner(member):
+            from cogs.Modules.Growth import cards
+            from core.web.images import Jpeg
+
+            Card = await Db[cards.CARDS].find_one({"_id": cards.Key(member.guild.id, member.id)})
+            return await asyncio.to_thread(Jpeg, await cards.Background(member, Card))
+
+        from core.economy.config import EcoConfig
+        from core.economy.registry import Eco
+        from core.web.casino import WebCasino
+
+        async def EconomyConfig():
+            return await EcoConfig().Get(Settings.guild_id)
+
+        def Played(user_id: int):
+            Bot.dispatch("economy_progress", Settings.guild_id, user_id, "play", 1)
+
+        Casino = WebCasino(Db, Eco(), EconomyConfig, Played)
+        await Casino.Setup()
+
         App = CreateApp(
-            Settings, Db, Backend(Guild, Member, Config, Levels),
+            Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino),
             DiscordOAuth(Settings.client_id, Settings.client_secret, Settings.redirect_uri),
         )
         await App.state.sessions.Setup()

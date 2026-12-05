@@ -7,7 +7,11 @@ Routes:
   GET  /api/auth/callback   -> Discord sends you back here; we open your session
   POST /api/auth/logout
   GET  /api/me              -> your profile (coins, points, rank, staff/admin)
+  GET  /api/members/{id}    -> someone's profile (same data as /api/me, without their access)
+  GET  /api/members/{id}/banner -> their card banner (JPEG)
   GET  /api/leaderboard     -> ?kind=coins|points&page=1
+  GET  /api/casino          -> games, limits, paytable, your balance and stats, recent rounds
+  POST /api/casino/{game}   -> play: slots {amount} · coinflip {amount, side} · roulette {amount, bet}
 """
 
 import hmac
@@ -16,7 +20,7 @@ import secrets
 from typing import Awaitable, Callable
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from core.web import profile as P
 from core.web.oauth import OAuthError
@@ -39,11 +43,17 @@ class Backend:
         member: Callable[[int], Awaitable[object | None]],
         config: Callable[[], Awaitable[dict | None]],
         levels: Callable[[], Awaitable[dict]],
+        badges: Callable[[object], Awaitable[list[dict]]] | None = None,
+        banner: Callable[[object], Awaitable[bytes | None]] | None = None,
+        casino=None,
     ):
         self.guild = guild
         self.member = member
         self.config = config
         self.levels = levels
+        self.badges = badges  # [{"name", "color"}] like /perfil
+        self.banner = banner  # JPEG of the member's card banner (chosen, own upload, or the default)
+        self.casino = casino  # core.web.casino.WebCasino
 
 
 def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sessions | None = None) -> FastAPI:
@@ -109,7 +119,32 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     async def Me(request: Request):
         Member = await CurrentMember(request)
         Guild = backend.guild()
-        return await P.Build(db, Guild, Member, await backend.config(), await backend.levels())
+        return await P.Build(db, Guild, Member, await backend.config(), await backend.levels(), backend.badges)
+
+    async def Someone(user_id: str):
+        if not user_id.isdigit() or len(user_id) > 20:
+            raise HTTPException(404, "No encontrado")
+        Member = await backend.member(int(user_id))
+        if not Member:
+            raise HTTPException(404, "Esa persona no está en el servidor")
+        return Member
+
+    @app.get("/api/members/{user_id}")
+    async def MemberProfile(request: Request, user_id: str):
+        await CurrentMember(request)
+        Member = await Someone(user_id)
+        Data = await P.Build(db, backend.guild(), Member, await backend.config(), await backend.levels(), backend.badges)
+        Data.pop("access", None)
+        return Data
+
+    @app.get("/api/members/{user_id}/banner")
+    async def Banner(request: Request, user_id: str):
+        await CurrentMember(request)
+        Member = await Someone(user_id)
+        Data = await backend.banner(Member) if backend.banner else None
+        if not Data:
+            raise HTTPException(404, "Sin banner")
+        return Response(Data, media_type="image/jpeg", headers={"cache-control": "private, max-age=600"})
 
     @app.get("/api/leaderboard")
     async def Leaderboard(request: Request, kind: str = "coins", page: int = 1):
@@ -117,6 +152,32 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         if kind not in ("coins", "points"):
             raise HTTPException(400, "kind debe ser coins o points")
         return await P.Leaderboard(db, backend.guild(), kind, max(1, min(page, 1000)))
+
+    def Casino():
+        if not backend.casino:
+            raise HTTPException(503, "El casino no está disponible")
+        return backend.casino
+
+    @app.get("/api/casino")
+    async def CasinoLobby(request: Request):
+        Member = await CurrentMember(request)
+        return await Casino().Lobby(Member, await backend.config())
+
+    @app.post("/api/casino/{game}")
+    async def CasinoPlay(request: Request, game: str):
+        from core.web.casino import WebCasinoError
+
+        Member = await CurrentMember(request)
+        try:
+            Body = await request.json()
+        except Exception:
+            Body = None
+        if not isinstance(Body, dict):
+            raise HTTPException(400, "Petición no válida")
+        try:
+            return await Casino().Play(Member, await backend.config(), game, Body)
+        except WebCasinoError as e:
+            raise HTTPException(e.status, str(e))
 
     @app.get("/api/health")
     async def Health():

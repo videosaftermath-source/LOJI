@@ -44,7 +44,22 @@ async def Currency_(db, guild_id: int) -> dict:
     return Merge(DEFAULT_CONFIG, Saved)["currency"]
 
 
-async def Build(db, guild, member, config: dict | None, settings: dict) -> dict:
+def Hex(color) -> str | None:
+    if isinstance(color, (tuple, list)):
+        return "#%02x%02x%02x" % tuple(color[:3])
+    return color
+
+
+def BannerVersion(card: dict) -> str:
+    """Changes whenever the member picks another banner or uploads a new one, so browsers fetch it again."""
+    import hashlib
+
+    Custom = card.get("custom")
+    Parts = [str(card.get("banner")), str(card.get("preset")), hashlib.sha1(bytes(Custom)).hexdigest() if Custom else ""]
+    return hashlib.sha1("|".join(Parts).encode()).hexdigest()[:10]
+
+
+async def Build(db, guild, member, config: dict | None, settings: dict, badges=None) -> dict:
     """settings: the guild's levels settings (core.community Store()["levels"])."""
     G = guild.id
     Doc = await db[L.LEVELS].find_one({"_id": Key(G, member.id)}) or {}
@@ -58,13 +73,17 @@ async def Build(db, guild, member, config: dict | None, settings: dict) -> dict:
     Account = await db[USERS].find_one({"guild_id": G, "user_id": member.id}, {"balance": 1}) or {}
     Balance = int(Account.get("balance") or 0)
     CoinsRank = await db[USERS].count_documents({"guild_id": G, "balance": {"$gt": Balance}}) + 1 if Balance > 0 else None
-    Card = await db[CARDS].find_one({"_id": Key(G, member.id)}, {"bio": 1}) or {}
+    Card = await db[CARDS].find_one({"_id": Key(G, member.id)}, {"pending": 0}) or {}
     Currency = await Currency_(db, G)
     return {
         "id": str(member.id),
         "name": member.display_name,
         "avatar": Avatar(member),
         "bio": Card.get("bio"),
+        "karma": int(Card.get("karma") or 0),
+        "banner": f"/api/members/{member.id}/banner?v={BannerVersion(Card)}",
+        "badges": [{"name": B["name"], "color": Hex(B.get("color"))} for B in (await badges(member) if badges else [])],
+        "joined": member.joined_at.isoformat() if getattr(member, "joined_at", None) else None,
         "access": Access(member, config),
         "coins": {"balance": Balance, "rank": CoinsRank, "currency": Currency},
         "points": {
