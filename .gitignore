@@ -16,3 +16,4 @@ web/node_modules/
 web/dist/
 web/.wrangler/
 web/.dev.vars
+web/worker/assets.generated.js

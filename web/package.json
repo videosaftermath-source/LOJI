@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "deploy": "vite build && wrangler deploy",
-    "preview": "vite build && wrangler dev"
+    "preview": "vite build && wrangler dev",
+    "deploy:embedded": "vite build && node worker/embed.mjs && wrangler deploy -c wrangler.embedded.jsonc"
   },
   "dependencies": {
     "react": "^19.3.1",

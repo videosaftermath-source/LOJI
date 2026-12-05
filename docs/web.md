@@ -92,6 +92,8 @@ Es una contraseña larga que comparten el bot y Cloudflare. Sirve para que el bo
 
 Cada vez que se cambie algo en `main`, Cloudflare vuelve a publicar la web solo.
 
+> **Publicar sin GitHub:** `npm run deploy` (desde `web/`) sube la web con `wrangler`. Si la subida de archivos falla (por ejemplo, detrás de un proxy que cambia la cabecera `Authorization`), `npm run deploy:embedded` mete la web dentro del propio Worker y no necesita esa subida.
+
 ## Paso 6 — HeavenCloud: el `.env` del bot
 
 En el panel de HeavenCloud → **Files** → abre `.env` y añade al final:

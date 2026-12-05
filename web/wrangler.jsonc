@@ -11,7 +11,7 @@
   },
   // Conexión con el bot a través del Cloudflare Tunnel (Workers VPC). Pon aquí el ID del "VPC Service".
   "vpc_services": [
-    { "binding": "LOJI_API", "service_id": "PON_AQUI_EL_ID_DEL_VPC_SERVICE", "remote": true }
+    { "binding": "LOJI_API", "service_id": "01a243f7-bba7-7791-89e4-94b3f2ab9da8", "remote": true }
   ]
   // WEB_SECRET no va aquí: se guarda como secreto con `npx wrangler secret put WEB_SECRET`.
 }
