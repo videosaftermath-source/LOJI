@@ -191,11 +191,11 @@ button.sx-person { cursor: pointer; }
 .sx-fields .wide { grid-column: 1 / -1; }
 .sx-fields label { display: grid; gap: 6px; }
 .sx-fields label > span { display: flex; justify-content: space-between; font-size: 13px; color: var(--sx-dim); }
-.sx-fields input, .sx-fields textarea {
+.sx-fields input, .sx-fields textarea, .sx-fields select {
   font: inherit; color: var(--sx-ink); background: rgba(0, 0, 0, 0.35); border: 1px solid var(--sx-edge-2); border-radius: 10px; padding: 9px 12px; min-height: 40px;
   color-scheme: dark; width: 100%; resize: vertical; font-size: 16px;
 }
-.sx-fields input:focus-visible, .sx-fields textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-color: transparent; }
+.sx-fields input:focus-visible, .sx-fields textarea:focus-visible, .sx-fields select:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-color: transparent; }
 .sx-days { display: flex; gap: 6px; flex-wrap: wrap; }
 .sx-days button { min-width: 40px; height: 40px; padding: 0 10px; border-radius: 10px; background: rgba(255, 240, 230, 0.05); border: 1px solid var(--sx-edge-2); color: var(--sx-dim); box-shadow: none; }
 .sx-days button[aria-pressed="true"] { color: #fff3d6; border-color: rgba(242, 193, 78, 0.75); background: rgba(242, 193, 78, 0.14); }
@@ -209,6 +209,28 @@ button.sx-person { cursor: pointer; }
 .sx-warn { padding: 12px 14px; border-radius: 12px; font-size: 14px; color: #ffd9a0; background: rgba(242, 160, 40, 0.1); border: 1px solid rgba(242, 160, 40, 0.3); }
 .sx-warn ul { margin: 6px 0 0; padding-left: 18px; }
 .sx-error { color: #ff8e95 !important; font-size: 14px; }
+.sx-error a.sx-relogin { display: inline-block; margin-left: 10px; color: var(--gold); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- admin actions ---------- */
+.sx-issue-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 18px; }
+.sx-issue-bar + .sx-seg, .sx-leave + .sx-seg { margin-top: 0; }
+.sx-panel > .sx-leave { margin-bottom: 18px; }
+.sx-fields select { appearance: none; padding-right: 34px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--sx-dim) 50%), linear-gradient(135deg, var(--sx-dim) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+.sx-fields select option { background: #1a1012; color: var(--sx-ink); }
+.sx-fields label.sx-check { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.sx-fields label.sx-check input { width: 18px; min-height: 0; height: 18px; accent-color: var(--gold); flex: none; }
+.sx-fields label.sx-check span { font-size: 14px; color: var(--sx-ink); }
+.sx-preview { border-color: rgba(242, 193, 78, 0.35); }
+.sx-preview .sx-facts dd { margin: 2px 0 0; color: var(--sx-ink); }
+.sx-preview .sx-facts dt { font-size: 12px; color: var(--sx-dim); }
+.sx-mini { height: 32px !important; padding: 0 12px; border-radius: 8px; font-size: 13px; }
+.sx-inf-body > .ghost.sx-mini { margin-top: 8px; justify-self: start; }
+.sx-void { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+  background: rgba(224, 36, 47, 0.08); border: 1px solid rgba(224, 36, 47, 0.3); font-size: 13px; }
+.sx-void > span { margin-right: auto; color: var(--sx-ink); }
+.sx-void .sx-error { flex-basis: 100%; }
 
 /* ---------- member sheet ---------- */
 .sx-sheet-wrap { position: fixed; inset: 0; z-index: 200; }

@@ -9,6 +9,7 @@ from discord.ext import commands
 
 from core.bot.Checks import EnsureConfig
 from core.staff.hierarchy import CanActOn
+from core.staff import infractions as InfractionRules
 from core.bot.HelpEmbeds import (
     BotNotConfigured,
     NoPermissionChannel,
@@ -440,70 +441,12 @@ class Infractions(commands.Cog):
             if Status == 403:
                 return
 
-        Org = action
-        CheckedActions = []
-        isEscalated = False
-        NextType = None
-
-        Max = 30
-        Min = 0
-
-        while Min < Max:
-            TypeActions = await self.client.db["infractiontypeactions"].find_one(
-                {"guild_id": ctx.guild.id, "name": action}
-            )
-            if not TypeActions:
-                break
-
-            Escalation = TypeActions.get("Escalation")
-            if not Escalation:
-                break
-
-            Threshold = Escalation.get("Threshold")
-            NextType = Escalation.get("Next Type")
-
-            try:
-                Threshold = int(Threshold)
-            except (ValueError, TypeError):
-                break
-
-            if not NextType or action in CheckedActions:
-                break
-
-            InfractionsOfType = await self.client.db["infractions"].count_documents(
-                {
-                    "guild_id": ctx.guild.id,
-                    "staff": staff.id,
-                    "action": action,
-                    "Upscaled": {"$exists": False},
-                }
-            )
-            Current = InfractionsOfType + 1
-            if InfractionsOfType + 1 >= Threshold:
-                CheckedActions.append(
-                    {
-                        "action": action,
-                        "count": Current,
-                        "threshold": Threshold,
-                    }
-                )
-                Org = action
-                action = NextType
-                isEscalated = True
-            else:
-                break
-        FormeData = {
-            "guild_id": ctx.guild.id,
-            "staff": staff.id,
-            "management": ctx.author.id,
-            "action": action,
-            "reason": reason,
-            "notes": notes if notes else "`N/A`",
-            "expiration": expiration,
-            "random_string": random_string,
-            "annonymous": anonymous,
-            "timestamp": datetime.now(),
-        }
+        Plan = await InfractionRules.Escalate(self.client.db, ctx.guild.id, staff.id, action)
+        Org, action, isEscalated, NextType = Plan["original"], Plan["action"], Plan["escalated"], Plan["next_type"]
+        CheckedActions, TypeActions = Plan["chain"], Plan["type_doc"]
+        FormeData = InfractionRules.Document(
+            ctx.guild.id, staff.id, ctx.author.id, Plan, reason, notes, expiration, anonymous, isApproval
+        )
 
         try:
             if Type:
@@ -513,12 +456,7 @@ class Infractions(commands.Cog):
 
         embeds = []
         EscFrom = None
-        if isApproval:
-            FormeData["ApprovalStatus"] = True
         if NextType and isEscalated:
-            FormeData["EscalatedFrom"] = Org
-            FormeData["EscalationChain"] = list(CheckedActions)
-
             parts = []
             for step in CheckedActions:
                 count = step["count"]
@@ -575,8 +513,7 @@ class Infractions(commands.Cog):
             elif view.value is True:
                 pass
             elif view.value == "SkipExec":
-                FormeData["action"] = Org
-                FormeData["skipExec"] = True
+                InfractionRules.SkipEscalation(FormeData, Plan)
             else:
                 return await msg.edit(
                     content=f"{Emojis.no} **{ctx.author.display_name},** infraction cancelled.",
@@ -584,23 +521,6 @@ class Infractions(commands.Cog):
                     embed=None,
                 )
 
-        if NextType and isEscalated:
-            await self.client.db["infractions"].update_many(
-                {
-                    "guild_id": ctx.guild.id,
-                    "staff": staff.id,
-                    "action": Org,
-                    "Upscaled": {"$exists": False},
-                },
-                {"$set": {"Upscaled": True}},
-            )
-
-        InfractionResult = await self.client.db["infractions"].insert_one(FormeData)
-        if not InfractionResult.inserted_id:
-            await msg.edit(
-                content=f"{Emojis.crisis} **{ctx.author.display_name},** hi I had a issue submitting this infraction please head to support!",
-            )
-            return
         if isApproval:
             try:
                 channel = await self.client.fetch_channel(
@@ -614,18 +534,13 @@ class Infractions(commands.Cog):
                 return await msg.edit(
                     content=f"", embed=ChannelNotFound(), view=Support()
                 )
-            self.client.dispatch(
-                "infraction_approval", InfractionResult.inserted_id, Config
-            )
+        await InfractionRules.Commit(self.client.db, self.client.dispatch, Config, FormeData, Plan)
+        if isApproval:
             return await msg.edit(
                 content=f"{Emojis.tick} **{ctx.author.display_name},** I've successfully sent the infraction to approval.",
                 embed=None,
                 view=None,
             )
-
-        self.client.dispatch(
-            "infraction", InfractionResult.inserted_id, Config, TypeActions
-        )
 
         await msg.edit(
             content=f"{Emojis.tick} **{ctx.author.display_name},** I've successfully infracted **@{staff.display_name}**! {f'(Escalated to {action})' if isEscalated and FormeData.get('skipExec') is None else ''}",

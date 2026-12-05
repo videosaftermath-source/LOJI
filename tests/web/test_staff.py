@@ -37,9 +37,14 @@ class Pic(Avatar):
     url = "https://cdn/avatar.png"
 
 
+EVERYONE = Role(0, "@everyone", 0)
+
+
 def Member(id, roles=(), admin=False, name=None):
-    return NS(id=id, name=(name or f"user{id}").lower(), display_name=name or f"user{id}", display_avatar=Pic(), roles=[ROLES[r] for r in roles],
-              guild_permissions=NS(administrator=admin), bot=False, joined_at=None)
+    Roles = [ROLES[r] for r in roles]
+    return NS(id=id, name=(name or f"user{id}").lower(), display_name=name or f"user{id}", display_avatar=Pic(), roles=Roles,
+              guild_permissions=NS(administrator=admin), bot=False, joined_at=None,
+              top_role=max(Roles, key=lambda R: R.position, default=EVERYONE))
 
 
 class Guild:
@@ -55,7 +60,7 @@ class Guild:
         return ROLES.get(id)
 
 
-def Setup(user_id, modules=None, advanced=None, events=None):
+def Setup(user_id, modules=None, advanced=None, events=None, extra=None):
     db = DB()
     members = [
         Member(10, name="Visitante"),
@@ -74,6 +79,7 @@ def Setup(user_id, modules=None, advanced=None, events=None):
     }
     if advanced:
         config["Advanced Permissions"] = advanced
+    config.update(extra or {})
     db.db["mail_config"].insert_one({"_id": G, "profile_roles": [MOD, SENIOR], "medal_roles": [MEDAL], "offices": {}, "departments": []})
 
     async def member(uid):
@@ -90,6 +96,7 @@ def Setup(user_id, modules=None, advanced=None, events=None):
                     Backend(lambda: guild, member, cfg, lv, staff=staff), OAuth(user_id))
     client = TestClient(app, base_url="https://loji.test", headers={SECRET_HEADER: SECRET})
     Login(client)
+    client.app_state = staff
     return client, db
 
 
@@ -130,7 +137,8 @@ def test_overview_for_staff():
     Seed(db)
     D = client.get("/api/staff").json()
     assert D["can"] == {"quota": True, "infractions": False, "loa_active": True, "loa_pending": True, "loa_history": True,
-                        "loa_request": True, "loa_manage": True, "promotions": True, "suspensions": False}
+                        "loa_request": True, "loa_manage": True, "promotions": True, "suspensions": False,
+                        "infraction_issue": False, "infraction_void": False}
     assert [G["rank"]["name"] for G in D["team"]] == ["Moderador Senior", "Moderador"]  # highest first, names cleaned
     Mods = D["team"][1]["members"]
     assert [M["name"] for M in Mods] == ["Ana", "Carla"] and [M["loa"] for M in Mods] == [False, True]
@@ -267,3 +275,117 @@ def test_loa_request_follows_permissions():
     assert not client.get("/api/staff").json()["can"]["loa_request"]
     client, db = Setup(11)
     assert client.post("/api/staff/loa/cancel", headers=O).status_code == 404
+
+
+# ---------- phase 3: issuing and voiding infractions ----------
+
+INF = {"Infraction": {"channel": 777}}
+
+
+def Issue(client, **kw):
+    Body = {"staff": "11", "action": "Warning", "reason": "Llegó tarde", "expiration": "7d", **kw}
+    return client.post("/api/staff/infractions", json={**Body, "confirm": True}, headers=O)
+
+
+def test_issue_an_infraction_like_discord():
+    Events = []
+    client, db = Setup(12, events=Events, extra=INF)
+    Opt = client.get("/api/staff/infractions/options").json()
+    assert "Warning" in [T["name"] for T in Opt["types"]]
+    assert [P["id"] for P in Opt["people"]] == ["11", "13"]  # not herself, and only people below her
+    P = client.post("/api/staff/infractions/preview", json={"staff": "11", "action": "Warning", "reason": "Llegó tarde", "expiration": "7d"}, headers=O).json()
+    assert P["action"] == "Warning" and P["staff"]["name"] == "Ana" and P["expires"] and not P["approval"]
+    assert db.db["infractions"].count_documents({}) == 0  # the preview changes nothing
+    assert client.post("/api/staff/infractions", json={"staff": "11", "action": "Warning", "reason": "x"}, headers=O).status_code == 400  # no confirm
+    R = Issue(client)
+    assert R.status_code == 200, R.text
+    Doc = db.db["infractions"].find_one({"random_string": R.json()["id"]})
+    assert Doc["staff"] == 11 and Doc["management"] == 12 and Doc["Source"] == "web" and Doc["notes"] == "`N/A`"
+    assert Events[-1][0] == "infraction" and Events[-1][1] == Doc["_id"]
+    Audit = db.db["web_audit"].find_one({})
+    assert Audit["user"] == 12 and Audit["action"] == "infraction_issue" and Audit["target"] == 11
+
+
+def test_issue_escalates_and_goes_to_approval_like_discord():
+    Events = []
+    client, db = Setup(12, events=Events, extra={"Infraction": {"channel": 777, "Approval": {"channel": 778}},
+                                                 "Module Options": {"Infraction Confirmation": True}})
+    db.db["infractiontypeactions"].insert_one({"guild_id": G, "name": "Warning", "Escalation": {"Threshold": "2", "Next Type": "Strike"}})
+    db.db["infractions"].insert_one({"guild_id": G, "staff": 11, "action": "Warning", "random_string": "W1", "timestamp": datetime.now()})
+    P = client.post("/api/staff/infractions/preview", json={"staff": "11", "action": "Warning", "reason": "Otra vez"}, headers=O).json()
+    assert P["action"] == "Strike" and P["asked"] == "Warning" and P["approval"] and P["can_skip_escalation"]
+    R = Issue(client, reason="Otra vez", expiration="")
+    assert R.status_code == 200 and R.json()["action"] == "Strike"
+    Doc = db.db["infractions"].find_one({"random_string": R.json()["id"]})
+    assert Doc["ApprovalStatus"] is True and Doc["EscalatedFrom"] == "Warning"
+    assert db.db["infractions"].find_one({"random_string": "W1"})["Upscaled"] is True
+    assert Events[-1][0] == "infraction_approval"
+
+
+def test_issue_refusals():
+    client, db = Setup(11, extra=INF)  # staff, not admin
+    assert client.get("/api/staff/infractions/options").status_code == 403
+    assert Issue(client, staff="13").status_code == 403
+    client, db = Setup(12, extra=INF)
+    db.db["infractiontypeactions"].insert_one({"guild_id": G, "name": "Demotion", "DemoteRole": True})
+    db.db["infractiontypeactions"].insert_one({"guild_id": G, "name": "Termination", "RequiredRoles": [999]})
+    assert Issue(client, staff="12").status_code == 403  # herself
+    assert Issue(client, action="Inventada").status_code == 400
+    assert Issue(client, action="Demotion").status_code == 400  # needs Discord's rank picker
+    assert Issue(client, action="Termination").status_code == 403  # type limited to other roles
+    assert Issue(client, expiration="5y").status_code == 400
+    assert Issue(client, reason="").status_code == 400
+    client, db = Setup(12)  # no infraction channel
+    assert Issue(client).status_code == 400
+    assert db.db["infractions"].count_documents({}) == 0
+
+
+def test_rank_rule_on_the_web():
+    client, db = Setup(13, advanced={"infraction issue": [STAFF]}, extra=INF)  # Carla may issue, but Bea is above her
+    R = Issue(client, staff="12")
+    assert R.status_code == 403 and "rango" in R.json()["error"]
+    R = Issue(client, staff="11")  # Ana has the same rank
+    assert R.status_code == 403
+
+
+def test_actions_need_a_recent_login():
+    client, db = Setup(12, extra=INF)
+    db.db["web_sessions"].update_many({}, {"$set": {"created_at": datetime.now() - timedelta(hours=73)}})
+    R = Issue(client)
+    assert R.status_code == 403 and R.json().get("relogin") is True
+    assert db.db["infractions"].count_documents({}) == 0
+    db.db["web_sessions"].update_many({}, {"$set": {"created_at": datetime.now() - timedelta(hours=71)}})
+    assert Issue(client).status_code == 200
+
+
+def test_actions_are_paced():
+    client, db = Setup(12, extra=INF)
+    assert Issue(client).status_code == 200
+    R = Issue(client)
+    assert R.status_code == 429
+    assert db.db["infractions"].count_documents({}) == 1
+
+
+def test_void_like_discord():
+    Events = []
+    client, db = Setup(12, events=Events, extra=INF)
+    Seed(db)
+    assert client.post("/api/staff/infractions/void", json={"id": "A1"}, headers=O).status_code == 400  # no confirm
+    R = client.post("/api/staff/infractions/void", json={"id": "A1", "confirm": True}, headers=O)
+    assert R.status_code == 200, R.text
+    Doc = db.db["infractions"].find_one({"random_string": "A1"})
+    assert Doc["voided"] is True and "expiration" not in Doc
+    assert [E[0] for E in Events[-2:]] == ["infraction_void", "infraction_log"] and Events[-1][2] == "delete"
+    client.app_state.actions.clear()
+    R = client.post("/api/staff/infractions/void", json={"id": "A1", "confirm": True}, headers=O)
+    assert R.status_code == 409  # already voided: the web never deletes for good
+    assert db.db["infractions"].find_one({"random_string": "A1"})
+    assert client.post("/api/staff/infractions/void", json={"id": "ZZ", "confirm": True}, headers=O).status_code == 404
+
+
+def test_cannot_void_your_own():
+    client, db = Setup(12, extra=INF)
+    db.db["infractions"].insert_one({"guild_id": G, "staff": 12, "management": 11, "action": "Warning", "random_string": "M1", "timestamp": datetime.now()})
+    R = client.post("/api/staff/infractions/void", json={"id": "M1", "confirm": True}, headers=O)
+    assert R.status_code == 403
+    assert not db.db["infractions"].find_one({"random_string": "M1"}).get("voided")
