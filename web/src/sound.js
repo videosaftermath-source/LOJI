@@ -137,6 +137,26 @@ export const sfx = {
     noise({ start: seconds - 0.05, dur: 0.06, vol: 0.25, freq: 2500, q: 3 });
   },
 
+  // Gacha: a rising swell while the lantern charges, then one sound per card.
+  summon(seconds = 2.2, rarity = "rare") {
+    if (!ready()) return;
+    noise({ dur: seconds, vol: 0.12, freq: 300, sweep: 5000, q: 0.7 });
+    tone({ freq: 110, type: "sawtooth", dur: seconds, vol: 0.05, slide: rarity === "legendary" ? 440 : 330 });
+    tone({ freq: 220, type: "triangle", dur: seconds, vol: 0.08, slide: rarity === "legendary" ? 880 : 660 });
+    noise({ start: seconds - 0.05, dur: 0.6, vol: 0.3, freq: 1200, q: 0.5, type: "lowpass", sweep: 200 });
+  },
+  reveal(rarity = "common") {
+    if (!ready()) return;
+    const base = { common: "C5", rare: "E5", epic: "G5", legendary: "C6" }[rarity];
+    noise({ dur: 0.08, vol: 0.12, freq: 2600, q: 2 });
+    tone({ freq: NOTES[base], type: "triangle", dur: 0.3, vol: 0.14 });
+    if (rarity === "epic" || rarity === "legendary") tone({ freq: NOTES[base] * 1.5, type: "sine", start: 0.06, dur: 0.4, vol: 0.1 });
+    if (rarity === "legendary") {
+      ["E6", "G6"].forEach((n, i) => tone({ freq: NOTES[n], type: "triangle", start: 0.12 + i * 0.1, dur: 0.6, vol: 0.12 }));
+      coins(0.25, 10);
+    }
+  },
+
   // Results
   win() {
     if (!ready()) return;

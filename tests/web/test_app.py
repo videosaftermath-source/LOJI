@@ -96,11 +96,16 @@ def Setup(user_id=10, members=None, economy_on=True):
 
     played = []
     casino = WebCasino(db, eco, ecfg, played.append)
+    from core.web.gacha import WebGacha
+
+    pulled = []
+    gacha = WebGacha(db, eco, ecfg, lambda uid, n: pulled.append((uid, n)))
     settings = WebSettings(SECRET, "cid", "csecret", "https://loji.test", G)
-    backend = Backend(lambda: guild, member, cfg, lv, badges, banner, casino)
+    backend = Backend(lambda: guild, member, cfg, lv, badges, banner, casino, gacha)
     app = CreateApp(settings, db, backend, OAuth(user_id))
     app.state.backend = backend
     app.state.played = played
+    app.state.pulled = pulled
     app.state.eco = eco
     client = TestClient(app, base_url="https://loji.test", headers={SECRET_HEADER: SECRET})
     app.state.guild = guild

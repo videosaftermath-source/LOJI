@@ -87,8 +87,15 @@ class Web(commands.Cog):
         await Casino.Setup()
         self.casino = Casino
 
+        from core.web.gacha import WebGacha
+
+        def Pulled(user_id: int, count: int):
+            Bot.dispatch("economy_progress", Settings.guild_id, user_id, "gacha", count)
+
+        Gacha = WebGacha(Db, Eco(), EconomyConfig, Pulled)
+
         App = CreateApp(
-            Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino),
+            Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha),
             DiscordOAuth(Settings.client_id, Settings.client_secret, Settings.redirect_uri),
         )
         await App.state.sessions.Setup()
