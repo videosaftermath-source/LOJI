@@ -5,6 +5,8 @@ import { useLobby, play, reduceMotion } from "../../casino.js";
 import BetPanel from "../../components/BetPanel.jsx";
 import { GameLayout, Outcome } from "../../components/GameLayout.jsx";
 import SlotSymbol, { SYMBOLS, SYMBOL_NAMES } from "../../components/Symbols.jsx";
+import { sfx, resultSound } from "../../sound.js";
+import { celebrate } from "../../effects.js";
 
 const rand = () => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
 const FILL = [14, 20, 26]; // symbols each reel travels: they stop one after another
@@ -39,8 +41,17 @@ export default function Slots() {
       const cell = el.firstChild.offsetHeight;
       const travel = (el.children.length - 3) * cell;
       gsap.set(el, { y: 0 });
-      if (fast) tl.to(el, { y: -travel, duration: 0.25, ease: "power2.out" }, i * 0.1);
-      else tl.to(el, { y: -travel, duration: 1.1 + i * 0.45, ease: "back.out(0.9)" }, 0);
+      let seen = 0; // cells that have passed the payline, for the tick sound
+      const onUpdate = () => {
+        const n = Math.floor(-gsap.getProperty(el, "y") / cell);
+        if (n > seen) {
+          seen = n;
+          sfx.reelTick(i);
+        }
+      };
+      const onComplete = () => sfx.reelStop(i);
+      if (fast) tl.to(el, { y: -travel, duration: 0.25, ease: "power2.out", onComplete }, i * 0.1);
+      else tl.to(el, { y: -travel, duration: 1.1 + i * 0.45, ease: "back.out(0.9)", onUpdate, onComplete }, 0);
     });
   }, [strips]);
 
@@ -57,6 +68,7 @@ export default function Slots() {
       return false;
     }
     setState("spinning");
+    sfx.lever();
     gsap.fromTo(cabinet.current, { y: 0 }, { y: 2, duration: 0.06, yoyo: true, repeat: 3, ease: "none" });
     await new Promise((resolve) => {
       pending.current = { resolve };
@@ -75,6 +87,8 @@ export default function Slots() {
     setLit(data.payout > 0 ? winners(data.reels) : [false, false, false]);
     setState(outcome.tone === "jackpot" ? "jackpot" : outcome.tone === "win" ? "win" : "idle");
     setResult(outcome);
+    resultSound(outcome.tone);
+    if (outcome.tone === "win" || outcome.tone === "jackpot") celebrate(outcome.tone);
     setBalance(data.balance);
     setBusy(false);
     return true;

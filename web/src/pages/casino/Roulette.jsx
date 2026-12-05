@@ -4,6 +4,8 @@ import { useMe } from "../../App.jsx";
 import { useLobby, play, reduceMotion } from "../../casino.js";
 import BetPanel from "../../components/BetPanel.jsx";
 import { GameLayout, Outcome } from "../../components/GameLayout.jsx";
+import { sfx, resultSound } from "../../sound.js";
+import { celebrate } from "../../effects.js";
 
 // European wheel order, clockwise from 0.
 const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
@@ -78,11 +80,14 @@ export default function Roulette() {
     const turns = reduceMotion() ? 1 : 6;
     const target = angle.current - current + 360 * turns + (360 - pocket);
     angle.current = target;
+    sfx.ball(reduceMotion() ? 0.4 : 4.2);
     await new Promise((resolve) =>
       gsap.to(wheel.current, { rotation: target, duration: reduceMotion() ? 0.4 : 4.2, ease: "power3.out", onComplete: resolve })
     );
     const outcome = Outcome(data.bet, data.payout);
     setResult({ ...outcome, title: `${data.number} ${data.color === "red" ? "rojo" : data.color === "black" ? "negro" : "verde"} · ${outcome.title}` });
+    resultSound(outcome.tone);
+    if (outcome.tone === "win" || outcome.tone === "jackpot") celebrate(outcome.tone);
     setLast((l) => [{ n: data.number, c: data.color }, ...l].slice(0, 14));
     setBalance(data.balance);
     setBusy(false);

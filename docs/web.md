@@ -155,11 +155,12 @@ Para **apagar la web**, borra `WEB_SECRET` del `.env` y reinicia. El bot sigue f
 ## Qué hay ya
 
 - **Perfil**: el mismo de `/perfil`, con el banner que eligió cada uno (o el suyo propio), insignias, frase, karma, monedas, puntos y rango. Desde el ranking se puede abrir el perfil de cualquiera.
-- **Casino**: tragamonedas, moneda y ruleta, con las mismas reglas que en Discord. Cada juego usa los mismos límites, esperas y ventaja de la casa que `/casino`; la tragamonedas usa los de la *tragamonedas de lujo*. Las partidas cuentan para las misiones, igual que en Discord.
-- **Aviso fijo** al pie de todas las páginas: las monedas no tienen valor real y no se pueden comprar ni canjear por dinero.
+- **Casino**: tragamonedas, moneda, ruleta, carrera, crash, blackjack, minas y mayor o menor, con las mismas reglas que en Discord. Crash, blackjack, minas y mayor o menor se juegan en varios pasos: la partida la guarda el bot, así que si recargas la página sigue donde estaba. No se puede jugar el mismo juego a la vez en Discord y en la web. Si dejas una partida a medias, se termina sola como en Discord (en blackjack te plantas; en minas y mayor o menor cobras lo que llevabas; en crash cuenta tu retiro automático o el cohete explota). Si el bot se reinicia a mitad de una partida, se cierra pagándote lo que llevabas. Cada juego usa los mismos límites, esperas y ventaja de la casa que `/casino`; la tragamonedas usa los de la *tragamonedas de lujo*. Las partidas cuentan para las misiones, igual que en Discord.
+- **Aviso fijo** al pie de las páginas del casino: las monedas no tienen valor real y no se pueden comprar ni canjear por dinero.
+- **Componentes de React Bits** (Click Spark y Shiny Text) en `web/src/components/bits/`, con su licencia.
+- **Sonidos y efectos**: sonidos del casino creados en el propio navegador (sin archivos), apagados al entrar y con un botón de altavoz arriba. Lluvia de monedas y confeti al ganar, pétalos de sakura de fondo y el premio contando hacia arriba. Quien tenga activado "reducir movimiento" en su sistema no ve las animaciones.
 
 ## Lo que viene
 
-1. **Casino (2ª parte)**: crash, blackjack, minas, mayor o menor y carrera.
-2. **Gacha**: banners, tiradas x1/x10, pity e historial.
-3. **Panel de staff**: lista del staff, cuota de mensajes, infracciones (aplicar y anular), suspensiones, LOA y ascensos, con registro de todo en los canales de log.
+1. **Gacha**: banners, tiradas x1/x10, pity e historial.
+2. **Panel de staff**: lista del staff, cuota de mensajes, infracciones (aplicar y anular), suspensiones, LOA y ascensos, con registro de todo en los canales de log.

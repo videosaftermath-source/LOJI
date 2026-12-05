@@ -1,10 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { NavLink, Route, Routes, useSearchParams, Link } from "react-router-dom";
+import { NavLink, Route, Routes, useSearchParams, Link, useLocation } from "react-router-dom";
 import { api, LOGIN_URL } from "./api.js";
 import { Icon } from "./components/Icons.jsx";
 import { SymbolDefs } from "./components/Symbols.jsx";
 import Disclosure from "./components/Disclosure.jsx";
 import Money from "./components/Money.jsx";
+import SoundToggle from "./components/SoundToggle.jsx";
+import Petals from "./components/Petals.jsx";
+import { useSmoothScroll } from "./smooth.js";
 import Home from "./pages/Home.jsx";
 import Profile from "./pages/Profile.jsx";
 import Leaderboard from "./pages/Leaderboard.jsx";
@@ -13,6 +16,11 @@ import Lobby from "./pages/casino/Lobby.jsx";
 import Slots from "./pages/casino/Slots.jsx";
 import Coinflip from "./pages/casino/Coinflip.jsx";
 import Roulette from "./pages/casino/Roulette.jsx";
+import Crash from "./pages/casino/Crash.jsx";
+import Blackjack from "./pages/casino/Blackjack.jsx";
+import Mines from "./pages/casino/Mines.jsx";
+import HiLo from "./pages/casino/HiLo.jsx";
+import Race from "./pages/casino/Race.jsx";
 
 const MeContext = createContext(null);
 export const useMe = () => useContext(MeContext);
@@ -46,6 +54,8 @@ export default function App() {
   const [me, setMe] = useState(undefined); // undefined = loading, null = logged out
   const [error, setError] = useState(null);
   const [params] = useSearchParams();
+  const inCasino = useLocation().pathname.startsWith("/casino");
+  useSmoothScroll();
 
   const load = useCallback(async () => {
     try {
@@ -84,6 +94,7 @@ export default function App() {
   return (
     <MeContext.Provider value={{ me, reload: load, setBalance }}>
       <SymbolDefs />
+      <Petals />
       <header className="top">
         <Link to="/" className="brand">
           <img src="/icono.png" alt="" />
@@ -99,6 +110,7 @@ export default function App() {
                 {me.avatar && <img className="avatar xs" src={me.avatar} alt="" />}
                 <span className="me-name">{me.name}</span>
               </Link>
+              <SoundToggle />
               <button className="icon-btn" onClick={logout} title="Salir" aria-label="Salir">
                 <Icon.logout className="ico" />
               </button>
@@ -126,13 +138,18 @@ export default function App() {
               <Route path="/casino/tragamonedas" element={<Slots />} />
               <Route path="/casino/moneda" element={<Coinflip />} />
               <Route path="/casino/ruleta" element={<Roulette />} />
+              <Route path="/casino/crash" element={<Crash />} />
+              <Route path="/casino/blackjack" element={<Blackjack />} />
+              <Route path="/casino/minas" element={<Mines />} />
+              <Route path="/casino/mayor-o-menor" element={<HiLo />} />
+              <Route path="/casino/carrera" element={<Race />} />
               <Route path="/gacha" element={<Soon title="Gacha" text="Tira en los banners del servidor, revisa tu pity y tu historial." />} />
               <Route path="/staff" element={me.access.staff ? <Soon title="Panel de staff" text="Revisión del staff, sanciones, cuota de mensajes y más." /> : <Soon title="Solo staff" text="Esta sección es para el staff del servidor." />} />
               <Route path="*" element={<Soon title="No encontrado" text="Esta página no existe." />} />
             </Routes>
           )}
           <footer className="foot">
-            <Disclosure />
+            {me && inCasino && <Disclosure />}
             <p className="muted small">LOJI · hecho con cariño para el servidor</p>
           </footer>
         </main>

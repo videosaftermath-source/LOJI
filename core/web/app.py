@@ -11,7 +11,9 @@ Routes:
   GET  /api/members/{id}/banner -> their card banner (JPEG)
   GET  /api/leaderboard     -> ?kind=coins|points&page=1
   GET  /api/casino          -> games, limits, paytable, your balance and stats, recent rounds
-  POST /api/casino/{game}   -> play: slots {amount} · coinflip {amount, side} · roulette {amount, bet}
+  POST /api/casino/{game}   -> play: slots {amount} · coinflip {amount, side} · roulette {amount, bet} · race {amount, horse}
+                               crash/blackjack/mines/hilo: {action: "start", amount, ...} then {action: ...}
+  GET  /api/casino/{game}/state -> the game in progress, to pick it up after reloading
 """
 
 import hmac
@@ -162,6 +164,16 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     async def CasinoLobby(request: Request):
         Member = await CurrentMember(request)
         return await Casino().Lobby(Member, await backend.config())
+
+    @app.get("/api/casino/{game}/state")
+    async def CasinoState(request: Request, game: str):
+        from core.web.casino import WebCasinoError
+
+        Member = await CurrentMember(request)
+        try:
+            return await Casino().State(Member, game)
+        except WebCasinoError as e:
+            raise HTTPException(e.status, str(e))
 
     @app.post("/api/casino/{game}")
     async def CasinoPlay(request: Request, game: str):
