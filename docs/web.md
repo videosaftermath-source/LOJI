@@ -156,7 +156,8 @@ Para **apagar la web**, borra `WEB_SECRET` del `.env` y reinicia. El bot sigue f
 
 - **Perfil**: el mismo de `/perfil`, con el banner que eligió cada uno (o el suyo propio), insignias, frase, karma, monedas, puntos y rango. Desde el ranking se puede abrir el perfil de cualquiera.
 - **Casino**: tragamonedas, moneda y ruleta, con las mismas reglas que en Discord. Cada juego usa los mismos límites, esperas y ventaja de la casa que `/casino`; la tragamonedas usa los de la *tragamonedas de lujo*. Las partidas cuentan para las misiones, igual que en Discord.
-- **Aviso fijo** al pie de todas las páginas: las monedas no tienen valor real y no se pueden comprar ni canjear por dinero.
+- **Aviso fijo** al pie de las páginas del casino: las monedas no tienen valor real y no se pueden comprar ni canjear por dinero.
+- **Sonidos y efectos**: sonidos del casino creados en el propio navegador (sin archivos), apagados al entrar y con un botón de altavoz arriba. Lluvia de monedas y confeti al ganar, pétalos de sakura de fondo y el premio contando hacia arriba. Quien tenga activado "reducir movimiento" en su sistema no ve las animaciones.
 
 ## Lo que viene
 

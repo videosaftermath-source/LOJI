@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { formatNumber } from "../api.js";
 import { CoinIcon } from "./Money.jsx";
+import { sfx } from "../sound.js";
 
 // Amount input + quick buttons + play button, with the game's limits and cooldown.
 export default function BetPanel({ game, settings, balance, currency, busy, onPlay, playLabel = "Jugar", children }) {
@@ -20,6 +21,7 @@ export default function BetPanel({ game, settings, balance, currency, busy, onPl
   const submit = async (e) => {
     e.preventDefault();
     if (!valid || busy || wait) return;
+    sfx.bet();
     const ok = await onPlay(amount);
     if (ok) setWait(settings.cooldown);
   };
@@ -40,10 +42,10 @@ export default function BetPanel({ game, settings, balance, currency, busy, onPl
         />
       </div>
       <div className="quick">
-        <button type="button" className="ghost" onClick={() => setAmount(clamp(amount / 2))} disabled={busy}>½</button>
-        <button type="button" className="ghost" onClick={() => setAmount(clamp(amount * 2))} disabled={busy}>×2</button>
-        <button type="button" className="ghost" onClick={() => setAmount(settings.min)} disabled={busy}>Mín</button>
-        <button type="button" className="ghost" onClick={() => setAmount(clamp(Math.min(balance, settings.max)))} disabled={busy}>Máx</button>
+        <button type="button" className="ghost" onClick={() => { sfx.click(); setAmount(clamp(amount / 2)); }} disabled={busy}>½</button>
+        <button type="button" className="ghost" onClick={() => { sfx.click(); setAmount(clamp(amount * 2)); }} disabled={busy}>×2</button>
+        <button type="button" className="ghost" onClick={() => { sfx.click(); setAmount(settings.min); }} disabled={busy}>Mín</button>
+        <button type="button" className="ghost" onClick={() => { sfx.click(); setAmount(clamp(Math.min(balance, settings.max))); }} disabled={busy}>Máx</button>
       </div>
       <p className="muted small limits">
         Entre {formatNumber(settings.min)} y {formatNumber(settings.max)}

@@ -4,6 +4,8 @@ import { useMe } from "../../App.jsx";
 import { useLobby, play, reduceMotion } from "../../casino.js";
 import BetPanel from "../../components/BetPanel.jsx";
 import { GameLayout, Outcome } from "../../components/GameLayout.jsx";
+import { sfx, resultSound } from "../../sound.js";
+import { celebrate } from "../../effects.js";
 
 export default function Coinflip() {
   const { me, setBalance } = useMe();
@@ -30,6 +32,7 @@ export default function Coinflip() {
     const base = Math.ceil(turn.current / 360) * 360;
     const target = base + (reduceMotion() ? 360 : 360 * 6) + (data.landed === "cruz" ? 180 : 0);
     turn.current = target;
+    sfx.flip();
     await new Promise((resolve) => {
       if (reduceMotion()) {
         gsap.to(coin.current, { rotationX: target, duration: 0.3, onComplete: resolve });
@@ -38,10 +41,13 @@ export default function Coinflip() {
       gsap.timeline({ onComplete: resolve })
         .to(coin.current, { rotationX: target, duration: 1.5, ease: "power2.out" }, 0)
         .to(coin.current, { y: -110, scale: 1.12, duration: 0.7, ease: "power2.out" }, 0)
-        .to(coin.current, { y: 0, scale: 1, duration: 0.8, ease: "bounce.out" }, 0.7);
+        .to(coin.current, { y: 0, scale: 1, duration: 0.8, ease: "bounce.out" }, 0.7)
+        .add(() => sfx.coinLand(), 0.98);
     });
     const outcome = Outcome(data.bet, data.payout);
     setResult({ ...outcome, title: `Salió ${data.landed} · ${outcome.title}` });
+    resultSound(outcome.tone);
+    if (outcome.tone === "win" || outcome.tone === "jackpot") celebrate(outcome.tone);
     setHistory((h) => [data.landed, ...h].slice(0, 12));
     setBalance(data.balance);
     setBusy(false);

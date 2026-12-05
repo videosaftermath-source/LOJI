@@ -357,3 +357,20 @@ table.recent { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .casino-hero-art .float, .slot-machine .bulbs i, .cell.lit svg { animation: none !important; }
   @keyframes fade { from { opacity: 0; } }
 }
+
+/* ---------- Effects ---------- */
+.petals { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.shell { position: relative; z-index: 1; }
+.fx-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
+.icon-btn.sound.on { color: var(--gold, #f2c14e); }
+
+/* Casino hero with the server's banner */
+.casino-hero {
+  background:
+    linear-gradient(90deg, rgba(14, 8, 9, 0.96) 0%, rgba(14, 8, 9, 0.82) 42%, rgba(14, 8, 9, 0.25) 100%),
+    url("/banners/casino.jpg") center right / cover no-repeat;
+}
+/* the banner is the art now: keep only a soft glow so the character stays visible */
+.casino-hero-art .float { display: none; }
+.casino-hero-art .orb { display: none; }
+@media (max-width: 760px) { .casino-hero { background-position: 70% center; } }

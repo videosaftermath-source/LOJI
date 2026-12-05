@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Icon } from "./Icons.jsx";
-import Money from "./Money.jsx";
+import Money, { CoinIcon } from "./Money.jsx";
+import CountUp from "./CountUp.jsx";
 
 // Common frame for a casino game: header, the stage, the bet panel and the last result.
 export function GameLayout({ title, subtitle, stage, panel, result, currency }) {
@@ -20,7 +21,7 @@ export function GameLayout({ title, subtitle, stage, panel, result, currency }) 
             {result && (
               <>
                 <strong>{result.title}</strong>
-                {result.amount != null && <Money value={result.amount} currency={currency} />}
+                {result.amount != null && (result.amount > 0 ? <span className="money"><CoinIcon currency={currency} /><CountUp value={result.amount} /></span> : <Money value={result.amount} currency={currency} />)}
               </>
             )}
           </div>

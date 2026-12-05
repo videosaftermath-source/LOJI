@@ -5,6 +5,8 @@ import { Icon } from "./components/Icons.jsx";
 import { SymbolDefs } from "./components/Symbols.jsx";
 import Disclosure from "./components/Disclosure.jsx";
 import Money from "./components/Money.jsx";
+import SoundToggle from "./components/SoundToggle.jsx";
+import Petals from "./components/Petals.jsx";
 import Home from "./pages/Home.jsx";
 import Profile from "./pages/Profile.jsx";
 import Leaderboard from "./pages/Leaderboard.jsx";
@@ -85,6 +87,7 @@ export default function App() {
   return (
     <MeContext.Provider value={{ me, reload: load, setBalance }}>
       <SymbolDefs />
+      <Petals />
       <header className="top">
         <Link to="/" className="brand">
           <img src="/icono.png" alt="" />
@@ -100,6 +103,7 @@ export default function App() {
                 {me.avatar && <img className="avatar xs" src={me.avatar} alt="" />}
                 <span className="me-name">{me.name}</span>
               </Link>
+              <SoundToggle />
               <button className="icon-btn" onClick={logout} title="Salir" aria-label="Salir">
                 <Icon.logout className="ico" />
               </button>
