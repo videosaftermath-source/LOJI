@@ -1,0 +1,91 @@
+"""
+Starts LOJI's website API (core/web) inside the bot, plus the Cloudflare Tunnel if configured.
+Nothing happens until WEB_SECRET is in .env. See docs/web.md.
+"""
+
+import asyncio
+import logging
+
+import discord
+from discord.ext import commands
+
+from core.web import settings as WS
+
+logger = logging.getLogger(__name__)
+
+
+class Web(commands.Cog):
+    def __init__(self, client: commands.Bot):
+        self.client = client
+        self.server = None
+        self.tasks: list[asyncio.Task] = []
+        self.tunnel = None
+
+    async def cog_load(self):
+        try:
+            Settings = WS.Load()
+        except ValueError as e:
+            logger.error(f"[Web] {e}. The website stays off.")
+            return
+        if not Settings:
+            return
+        import uvicorn
+
+        from core.community import Store
+        from core.web.app import Backend, CreateApp
+        from core.web.oauth import DiscordOAuth
+
+        Bot = self.client
+        Db = Bot.db
+
+        def Guild():
+            return Bot.get_guild(Settings.guild_id)
+
+        async def Member(user_id: int):
+            G = Guild()
+            if not G:
+                return None
+            M = G.get_member(user_id)
+            if M:
+                return M
+            try:
+                return await G.fetch_member(user_id)
+            except (discord.NotFound, discord.HTTPException):
+                return None
+
+        async def Config():
+            return await Db["Config"].find_one({"_id": Settings.guild_id})
+
+        async def Levels():
+            return (await Store().Get(Settings.guild_id))["levels"]
+
+        App = CreateApp(
+            Settings, Db, Backend(Guild, Member, Config, Levels),
+            DiscordOAuth(Settings.client_id, Settings.client_secret, Settings.redirect_uri),
+        )
+        await App.state.sessions.Setup()
+        Config_ = uvicorn.Config(App, host=Settings.host, port=Settings.port, log_level="warning", proxy_headers=False)
+        self.server = uvicorn.Server(Config_)
+        self.server.install_signal_handlers = lambda: None  # the bot owns the signals
+        self.tasks.append(asyncio.create_task(self.server.serve()))
+        logger.info(f"[Web] API listening on {Settings.host}:{Settings.port}")
+        if Settings.tunnel_token:
+            from core.web.tunnel import Tunnel
+
+            self.tunnel = Tunnel(Settings.tunnel_token)
+            self.tasks.append(asyncio.create_task(self.tunnel.Run()))
+
+    async def cog_unload(self):
+        if self.tunnel:
+            await self.tunnel.Stop()
+        if self.server:
+            self.server.should_exit = True
+        for T in self.tasks:
+            try:
+                await asyncio.wait_for(T, 15)
+            except (asyncio.TimeoutError, asyncio.CancelledError, Exception):
+                T.cancel()
+
+
+async def setup(client: commands.Bot) -> None:
+    await client.add_cog(Web(client))

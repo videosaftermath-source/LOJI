@@ -11,3 +11,8 @@ migrate.py
 .idea/inspectionProfiles/profiles_settings.xml
 .idea/birb.iml
 /.idea
+/bin/
+web/node_modules/
+web/dist/
+web/.wrangler/
+web/.dev.vars

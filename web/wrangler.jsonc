@@ -1,0 +1,17 @@
+// Cloudflare Worker settings. Paso a paso en docs/web.md.
+{
+  "name": "loji",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Conexión con el bot a través del Cloudflare Tunnel (Workers VPC). Pon aquí el ID del "VPC Service".
+  "vpc_services": [
+    { "binding": "LOJI_API", "service_id": "PON_AQUI_EL_ID_DEL_VPC_SERVICE", "remote": true }
+  ]
+  // WEB_SECRET no va aquí: se guarda como secreto con `npx wrangler secret put WEB_SECRET`.
+}
