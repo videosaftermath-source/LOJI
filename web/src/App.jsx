@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { NavLink, Route, Routes, useSearchParams, Link } from "react-router-dom";
+import { NavLink, Route, Routes, useSearchParams, Link, useLocation } from "react-router-dom";
 import { api, LOGIN_URL } from "./api.js";
 import { Icon } from "./components/Icons.jsx";
 import { SymbolDefs } from "./components/Symbols.jsx";
@@ -46,6 +46,7 @@ export default function App() {
   const [me, setMe] = useState(undefined); // undefined = loading, null = logged out
   const [error, setError] = useState(null);
   const [params] = useSearchParams();
+  const inCasino = useLocation().pathname.startsWith("/casino");
 
   const load = useCallback(async () => {
     try {
@@ -132,7 +133,7 @@ export default function App() {
             </Routes>
           )}
           <footer className="foot">
-            <Disclosure />
+            {me && inCasino && <Disclosure />}
             <p className="muted small">LOJI · hecho con cariño para el servidor</p>
           </footer>
         </main>
