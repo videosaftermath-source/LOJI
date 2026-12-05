@@ -16,6 +16,9 @@ Routes:
   GET  /api/casino/{game}/state -> the game in progress, to pick it up after reloading
   GET  /api/gacha           -> active banners with their prizes, your pity, rates and history
   POST /api/gacha/{banner}  -> pull {count: 1 | 10}
+  GET  /api/staff           -> staff panel (read-only): what you may see, stats and the roster
+  GET  /api/staff/quota | infractions?scope=&staff= | loa | promotions?staff= | suspensions
+  GET  /api/staff/members/{id} -> a staff member's profile, with what your permissions allow
 """
 
 import hmac
@@ -51,6 +54,7 @@ class Backend:
         banner: Callable[[object], Awaitable[bytes | None]] | None = None,
         casino=None,
         gacha=None,
+        staff=None,
     ):
         self.guild = guild
         self.member = member
@@ -60,6 +64,7 @@ class Backend:
         self.banner = banner  # JPEG of the member's card banner (chosen, own upload, or the default)
         self.casino = casino  # core.web.casino.WebCasino
         self.gacha = gacha  # core.web.gacha.WebGacha
+        self.staff = staff  # core.web.staff.WebStaff
 
 
 def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sessions | None = None) -> FastAPI:
@@ -220,6 +225,45 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
             return await Gacha().Pull(Member, await backend.config(), banner, Body)
         except WebGachaError as e:
             raise HTTPException(e.status, str(e))
+
+    async def Staff(request: Request, call):
+        from core.web.staff import StaffError
+
+        Member = await CurrentMember(request)
+        if not backend.staff:
+            raise HTTPException(503, "El panel de staff no está disponible")
+        try:
+            return await call(backend.staff, Member)
+        except StaffError as e:
+            raise HTTPException(e.status, str(e))
+
+    @app.get("/api/staff")
+    async def StaffOverview(request: Request):
+        return await Staff(request, lambda S, M: S.Overview(M))
+
+    @app.get("/api/staff/quota")
+    async def StaffQuota(request: Request):
+        return await Staff(request, lambda S, M: S.Quota(M))
+
+    @app.get("/api/staff/infractions")
+    async def StaffInfractions(request: Request, scope: str = "active", staff: str = ""):
+        return await Staff(request, lambda S, M: S.Infractions(M, scope, staff or None))
+
+    @app.get("/api/staff/loa")
+    async def StaffLOA(request: Request):
+        return await Staff(request, lambda S, M: S.LOAs(M))
+
+    @app.get("/api/staff/promotions")
+    async def StaffPromotions(request: Request, staff: str = ""):
+        return await Staff(request, lambda S, M: S.Promotions(M, staff or None))
+
+    @app.get("/api/staff/suspensions")
+    async def StaffSuspensions(request: Request):
+        return await Staff(request, lambda S, M: S.Suspensions(M))
+
+    @app.get("/api/staff/members/{user_id}")
+    async def StaffMember(request: Request, user_id: str):
+        return await Staff(request, lambda S, M: S.Profile(M, user_id))
 
     @app.get("/api/health")
     async def Health():

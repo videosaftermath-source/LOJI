@@ -94,8 +94,12 @@ class Web(commands.Cog):
 
         Gacha = WebGacha(Db, Eco(), EconomyConfig, Pulled)
 
+        from core.web.staff import WebStaff
+
+        Staff = WebStaff(Db, Guild, Member, Config)
+
         App = CreateApp(
-            Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha),
+            Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff),
             DiscordOAuth(Settings.client_id, Settings.client_secret, Settings.redirect_uri),
         )
         await App.state.sessions.Setup()
