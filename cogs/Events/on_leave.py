@@ -59,7 +59,7 @@ class on_leave(commands.Cog):
             icon_url=L.get("ExtendedUser", {}).get("thumbnail"),
         )
         embed.set_thumbnail(url=L.get("ExtendedUser", {}).get("thumbnail"))
-        embed.set_footer(text=L.get("LoaID"))
+        embed.set_footer(text=L.get("LoaID") + (" · pedida desde la web" if L.get("Source") == "web" else ""))
 
         mentions = C.get("LOA", {}).get("Mentions", {}).get("Leave", [])
         mentions = " ".join(f"<@&{roleId}>" for roleId in mentions if roleId)

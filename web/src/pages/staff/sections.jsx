@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
 import { api, formatNumber } from "../../api.js";
 import { day, left, short } from "./format.js";
+import LeaveRequest from "./LeaveRequest.jsx";
 
 // Loads one section when its tab opens; shows a calm message instead of breaking.
 export function useSection(path) {
   const [state, setState] = useState({ data: null, error: null });
+  const [round, setRound] = useState(0);
   useEffect(() => {
     let live = true;
-    setState({ data: null, error: null });
+    if (!round) setState({ data: null, error: null }); // reloads keep showing the old data meanwhile
     api(path).then((data) => live && setState({ data, error: null }))
       .catch((e) => live && setState({ data: null, error: e.message }));
     return () => { live = false; };
-  }, [path]);
-  return state;
+  }, [path, round]);
+  return { ...state, reload: () => setRound((r) => r + 1) };
 }
 
 function Loading({ data, error, children }) {
@@ -200,14 +202,20 @@ function LOAList({ title, rows, empty, onOpen, pending }) {
 
 export function LOAs({ onOpen }) {
   const s = useSection("/staff/loa");
+  // The bot posts (or removes) the request in its channel a moment later, so look again after that.
+  const changed = () => setTimeout(s.reload, 1500);
+  const hasLists = s.data && (s.data.active || s.data.pending || s.data.history);
   return (
     <Loading {...s}>
       {s.data && (
-        <div className="sx-cols">
+        <>
+        <LeaveRequest key={s.data.mine?.id || "none"} mine={s.data.mine} canRequest={s.data.can_request} canCancel={s.data.can_cancel} onChange={changed} />
+        {hasLists && <div className="sx-cols">
           <LOAList title="Ahora de ausencia" rows={s.data.active} empty="Todo el staff está disponible." onOpen={onOpen} />
           <LOAList title="Esperando respuesta" rows={s.data.pending} empty="No hay peticiones pendientes." onOpen={onOpen} pending />
           <LOAList title="Tus ausencias pasadas" rows={s.data.history} empty="Aún no has pedido ninguna." onOpen={onOpen} />
-        </div>
+        </div>}
+        </>
       )}
     </Loading>
   );
