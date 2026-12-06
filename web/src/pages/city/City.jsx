@@ -1,0 +1,437 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useMe } from "../../App.jsx";
+import { api, formatNumber } from "../../api.js";
+import Money from "../../components/Money.jsx";
+import { BARRIO_COLORS, barrioAt, bounds, draw, iso, plotAt, toMap } from "./iso.js";
+import "../staff/staff.css";
+import "./city.css";
+
+const ease = (t) => 1 - Math.pow(1 - t, 3);
+const LANDMARK_INFO = {
+  palace: ["Ciudad Prohibida del Sótano", "Al norte, la residencia del Emperador. Al sur, el Museo del servidor (pronto)."],
+  council: ["Consejo Supremo", "Cinco residencias junto a los lagos, reservadas para el Consejo."],
+  plaza: ["Plaza del Sótano", "La zona social: avatares, juegos y eventos. Muy pronto."],
+  park: ["Parque Jingshan", "Un respiro verde al norte del palacio."],
+  tower: ["Torres Jingshan", "Edificios con 9 pisos y un penthouse de alquiler semanal. Muy pronto."],
+};
+
+function inRect(u, v, [x, y, w, h]) {
+  return u >= x && u <= x + w && v >= y && v <= y + h;
+}
+
+function Fit(box, w, h, pad = 40) {
+  const [x0, y0, x1, y1] = box;
+  const s = Math.min((w - pad * 2) / (x1 - x0), (h - pad * 2) / (y1 - y0));
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s };
+}
+
+function Due(iso_) {
+  if (!iso_) return "";
+  return new Date(iso_).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+}
+
+export default function City() {
+  const { setBalance } = useMe();
+  const [params] = useSearchParams();
+  const [city, setCity] = useState(null);
+  const [error, setError] = useState(null);
+  const [focus, setFocus] = useState(null); // barrio id, or null for the whole city
+  const [selected, setSelected] = useState(null); // plot id
+  const [landmark, setLandmark] = useState(null);
+  const [hover, setHover] = useState(null); // {kind, id, x, y}
+  const [confirm, setConfirm] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const canvas = useRef(null);
+  const wrap = useRef(null);
+  const cam = useRef({ x: 0, y: 450, s: 0.5 });
+  const fly = useRef(null);
+  const size = useRef({ w: 800, h: 600 });
+  const drag = useRef(null);
+  const state = useRef({});
+  const inited = useRef(false);
+
+  const load = useCallback(() => api("/city").then((d) => { setCity(d); setBalance?.(d.me.balance); }).catch((e) => setError(e.message)), [setBalance]);
+  useEffect(() => { load(); }, [load]);
+
+  const byId = useMemo(() => Object.fromEntries((city?.plots || []).map((p) => [p.id, p])), [city]);
+  const plotsOf = useCallback((b) => (city?.plots || []).filter((p) => p.barrio === b), [city]);
+  const overview = useCallback(() => {
+    if (!city) return cam.current;
+    const all = bounds(city.plots);
+    all[1] -= 80; // the towers stand up
+    return Fit(all, size.current.w, size.current.h, 24);
+  }, [city]);
+
+  const flyTo = useCallback((target) => {
+    fly.current = { from: { ...cam.current }, to: target, t0: performance.now(), ms: 650 };
+  }, []);
+
+  const enter = useCallback((b) => {
+    setFocus(b);
+    setSelected(null);
+    setLandmark(null);
+    setConfirm(null);
+    if (b) flyTo(Fit(bounds(plotsOf(b)), size.current.w, size.current.h, 60));
+    else flyTo(overview());
+  }, [flyTo, overview, plotsOf]);
+
+  // Keep what the draw loop needs in a ref, so it doesn't restart on every state change.
+  state.current = { city, focus, selected: byId[selected], hover, landmark };
+
+  // Size and first camera
+  useEffect(() => {
+    if (!city) return;
+    const resize = () => {
+      const r = wrap.current.getBoundingClientRect();
+      size.current = { w: r.width, h: r.height };
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.current.width = Math.round(r.width * dpr);
+      canvas.current.height = Math.round(r.height * dpr);
+    };
+    resize();
+    if (!inited.current) {
+      cam.current = overview();
+      inited.current = true;
+      const asked = city.plots.find((p) => p.id === params.get("parcela"));
+      if (asked) {
+        enter(asked.barrio);
+        setSelected(asked.id);
+      }
+    }
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap.current);
+    return () => ro.disconnect();
+  }, [city, overview]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Draw loop
+  useEffect(() => {
+    if (!city) return;
+    let raf;
+    const g = canvas.current.getContext("2d");
+    const frame = (now) => {
+      const f = fly.current;
+      if (f) {
+        const t = Math.min(1, (now - f.t0) / f.ms), e = ease(t);
+        cam.current = { x: f.from.x + (f.to.x - f.from.x) * e, y: f.from.y + (f.to.y - f.from.y) * e, s: f.from.s + (f.to.s - f.from.s) * e };
+        if (t >= 1) fly.current = null;
+      }
+      const S = state.current, c = cam.current, dpr = canvas.current.width / size.current.w;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = "#0d090a";
+      g.fillRect(0, 0, canvas.current.width, canvas.current.height);
+      g.setTransform(c.s * dpr, 0, 0, c.s * dpr, (size.current.w / 2 - c.x * c.s) * dpr, (size.current.h / 2 - c.y * c.s) * dpr);
+      draw(g, S.city, {
+        focus: S.focus,
+        hoverBarrio: S.hover?.kind === "barrio" ? S.hover.id : null,
+        hoverPlot: S.hover?.kind === "plot" ? S.city.plots.find((p) => p.id === S.hover.id) : null,
+        selected: S.selected,
+        time: now,
+      });
+      // Barrio names over the whole city
+      if (!S.focus && c.s < 1.4) {
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const small = size.current.w < 640;
+        g.font = `600 ${small ? 10.5 : 12.5}px Inter, system-ui, sans-serif`;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        for (const [b, info] of Object.entries(S.city.layout.barrios)) {
+          const ps = S.city.plots.filter((p) => p.barrio === b);
+          const [x0, y0, x1, y1] = bounds(ps);
+          const sx = ((x0 + x1) / 2 - c.x) * c.s + size.current.w / 2, sy = ((y0 + y1) / 2 - c.y) * c.s + size.current.h / 2;
+          const w = g.measureText(info.name).width + (small ? 12 : 20), hh = small ? 18 : 24;
+          g.fillStyle = S.hover?.id === b ? "rgba(60,38,10,0.95)" : "rgba(12,8,9,0.85)";
+          g.strokeStyle = S.hover?.id === b ? "#f2c14e" : "rgba(255,236,222,0.25)";
+          g.beginPath(); g.roundRect(sx - w / 2, sy - hh / 2, w, hh, small ? 7 : 9); g.fill(); g.stroke();
+          g.fillStyle = S.hover?.id === b ? "#ffe08a" : "#f6eee9";
+          g.fillText(info.name, sx, sy + 0.5);
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [city]);
+
+  const world = (e) => {
+    const r = canvas.current.getBoundingClientRect(), c = cam.current;
+    return [(e.clientX - r.left - size.current.w / 2) / c.s + c.x, (e.clientY - r.top - size.current.h / 2) / c.s + c.y, e.clientX - r.left, e.clientY - r.top];
+  };
+  const plotMode = () => focus || cam.current.s > overview().s * 1.8;
+
+  const pick = (e) => {
+    const [wx, wy, sx, sy] = world(e);
+    if (plotMode()) {
+      const p = plotAt(city.plots, wx, wy);
+      if (p) return { kind: "plot", id: p.id, x: sx, y: sy };
+    }
+    const [u, v] = toMap(wx, wy);
+    for (const t of city.layout.towers) {
+      const [tx, ty] = iso(t.x + 1.5, t.y + 1.5);
+      if (Math.abs(wx - tx) < 16 && wy < ty + 8 && wy > ty - 100) return { kind: "landmark", id: "tower", x: sx, y: sy };
+    }
+    for (const k of ["palace", "council", "plaza", "park"]) if (inRect(u, v, city.layout.landmarks[k].rect)) return { kind: "landmark", id: k, x: sx, y: sy };
+    const b = barrioAt(city.layout, u, v);
+    return b ? { kind: "barrio", id: b, x: sx, y: sy } : null;
+  };
+
+  const onMove = (e) => {
+    const d = drag.current;
+    if (d) {
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
+      if (d.moved) {
+        fly.current = null;
+        cam.current = { ...cam.current, x: d.cx - dx / cam.current.s, y: d.cy - dy / cam.current.s };
+        setHover(null);
+        return;
+      }
+    }
+    setHover(pick(e));
+  };
+  const onDown = (e) => {
+    drag.current = { x: e.clientX, y: e.clientY, cx: cam.current.x, cy: cam.current.y, moved: false };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onUp = (e) => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.moved) return;
+    const h = pick(e);
+    setConfirm(null);
+    if (!h) return;
+    if (h.kind === "barrio" && !plotMode()) return enter(h.id);
+    if (h.kind === "barrio") { if (h.id !== focus) enter(h.id); return; }
+    if (h.kind === "landmark") { setSelected(null); setLandmark(h.id); return; }
+    if (h.kind === "plot") {
+      const p = byId[h.id];
+      if (focus && p.barrio !== focus) return enter(p.barrio);
+      setLandmark(null);
+      setSelected(h.id);
+    }
+  };
+  const zoom = (factor, sx, sy) => {
+    const c = cam.current;
+    const s = Math.max(overview().s * 0.7, Math.min(6, c.s * factor));
+    const ax = sx ?? size.current.w / 2, ay = sy ?? size.current.h / 2;
+    const wx = (ax - size.current.w / 2) / c.s + c.x, wy = (ay - size.current.h / 2) / c.s + c.y;
+    fly.current = null;
+    cam.current = { s, x: wx - (ax - size.current.w / 2) / s, y: wy - (ay - size.current.h / 2) / s };
+  };
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      zoom(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  });
+
+  const act = async (kind, plot) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const r = await api(`/city/${kind}`, { method: "POST", body: { plot } });
+      setNotice(kind === "buy" ? { ok: true, text: `¡${r.name} es tuya! Bienvenido al barrio.` } : { ok: true, text: `Dejaste la parcela. Te devolvimos ${formatNumber(r.refund)}.` });
+      setBalance?.(r.balance);
+      setConfirm(null);
+      await load();
+    } catch (e) {
+      setNotice({ ok: false, text: e.message });
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (error) return <p className="alert">{error}</p>;
+  if (!city) return <div className="loading"><span className="spinner" /></div>;
+
+  const free = city.plots.filter((p) => !p.owner).length;
+  const P = byId[selected];
+  const home = city.me.plots[0] && byId[city.me.plots[0].id];
+  const cursor = hover ? "pointer" : "grab";
+
+  return (
+    <div className="sx ct">
+      <header className="ct-head">
+        <div>
+          <span className="eyebrow">La ciudad del servidor</span>
+          <h1>Beijing <em>del Sótano</em></h1>
+        </div>
+        <div className="ct-stats">
+          <span className="sx-stat"><b>{free}</b> parcelas libres de {city.plots.length}</span>
+          <span className="sx-stat">Tu saldo <Money value={city.me.balance} currency={city.currency} /></span>
+        </div>
+      </header>
+      {!city.enabled && <p className="alert">La ciudad está cerrada por ahora: puedes mirar, pero no comprar.</p>}
+
+      <div className="ct-main">
+        <div className="ct-stage" ref={wrap}>
+          <canvas
+            ref={canvas}
+            style={{ cursor: drag.current?.moved ? "grabbing" : cursor }}
+            onPointerMove={onMove}
+            onPointerDown={onDown}
+            onPointerUp={onUp}
+            onPointerLeave={() => { setHover(null); drag.current = null; }}
+            aria-label="Mapa de la ciudad"
+          />
+          {hover && !drag.current?.moved && <Tip hover={hover} city={city} byId={byId} focus={focus} />}
+          <div className="ct-tools">
+            {focus && <button className="ct-back" onClick={() => enter(null)}>← Toda la ciudad</button>}
+            <div className="ct-zoom">
+              <button onClick={() => zoom(1.3)} aria-label="Acercar">+</button>
+              <button onClick={() => zoom(1 / 1.3)} aria-label="Alejar">−</button>
+            </div>
+          </div>
+          {!focus && !P && !landmark && <p className="ct-hint">Pasa el cursor por un barrio y haz clic para entrar · rueda para hacer zoom · arrastra para moverte</p>}
+          {(P || landmark || notice) && (
+            <div className="ct-float">
+              {notice && <p className={`ct-notice ${notice.ok ? "ok" : "bad"}`}>{notice.text}</p>}
+              {P ? (
+                <PlotCard p={P} city={city} confirm={confirm} setConfirm={setConfirm} busy={busy} act={act} close={() => setSelected(null)} />
+              ) : landmark ? (
+                <section className="ct-card">
+                  <h2>{LANDMARK_INFO[landmark][0]}</h2>
+                  <p className="ct-muted">{LANDMARK_INFO[landmark][1]}</p>
+                  <button className="ct-ghost" onClick={() => setLandmark(null)}>Cerrar</button>
+                </section>
+              ) : null}
+            </div>
+          )}
+        </div>
+
+        <div className="ct-below">
+          <Barrios city={city} focus={focus} enter={(b) => { enter(b); wrap.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }}
+            home={home} goHome={() => { enter(home.barrio); setSelected(home.id); wrap.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
+          <section className="ct-card ct-rules">
+            <h3>Cómo funciona</h3>
+            <ul>
+              <li>Una casa por persona. Los boosters pueden tener además una parcela en la Torre del Tambor.</li>
+              <li>La renta es semanal y <b>gratis si hablas en el servidor</b> esa semana. Si no, se cobra el {city.rules.rent_percent}% del precio.</li>
+              <li>{city.rules.unpaid_weeks} semanas sin poder pagar y la parcela vuelve a estar en venta.</li>
+              <li>Si pierdes el rol que pide tu barrio, tienes {city.rules.grace_days} días para recuperarlo.</li>
+              <li>Si dejas tu parcela te devolvemos el {city.rules.refund_percent}% de lo que pagaste.</li>
+            </ul>
+          </section>
+        </div>
+
+      </div>
+    </div>
+  );
+}
+
+function Tip({ hover, city, byId, focus }) {
+  let body;
+  if (hover.kind === "barrio") {
+    const b = city.layout.barrios[hover.id];
+    const ps = city.plots.filter((p) => p.barrio === hover.id);
+    body = <><b>{b.name}</b><span>{ps.filter((p) => !p.owner).length} libres · {focus === hover.id ? b.about : "clic para entrar"}</span></>;
+  } else if (hover.kind === "landmark") {
+    body = <><b>{LANDMARK_INFO[hover.id][0]}</b><span>clic para ver</span></>;
+  } else {
+    const p = byId[hover.id];
+    body = p.owner ? (
+      <span className="ct-tip-owner">{p.owner.avatar && <img src={p.owner.avatar} alt="" />}<span><b>{p.owner.name}</b><span>{city.layout.barrios[p.barrio].name} #{p.n}</span></span></span>
+    ) : (
+      <><b>{city.layout.barrios[p.barrio].name} #{p.n}</b><span>Se vende · <Money value={p.price} currency={city.currency} /></span></>
+    );
+  }
+  return <div className="ct-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>{body}</div>;
+}
+
+function Barrios({ city, focus, enter, home, goHome }) {
+  return (
+    <section className="ct-card">
+      <header className="ct-barrios-head">
+        <div>
+          <h2>Barrios</h2>
+          <p className="ct-muted">{focus ? `Estás en ${city.layout.barrios[focus].name}. Elige una parcela en el mapa.` : "Elige un barrio para entrar y ver sus parcelas."}</p>
+        </div>
+        {home && <button className="ct-home" onClick={goHome}>🏠 Ir a mi casa · {city.me.plots[0].name}</button>}
+      </header>
+      <ul className="ct-barrios">
+        {Object.entries(city.layout.barrios).map(([id, b]) => {
+          const ps = city.plots.filter((p) => p.barrio === id);
+          const info = city.barrios[id];
+          return (
+            <li key={id}>
+              <button className={focus === id ? "on" : ""} onClick={() => enter(focus === id ? null : id)} style={{ "--bc": BARRIO_COLORS[id] }}>
+                <span className="ct-bname"><i /><b>{b.name}</b></span>
+                <small>{info.locked ? "🔒 " + info.locked : b.about}</small>
+                <span className="ct-num"><span><b>{ps.filter((p) => !p.owner).length}</b> libres de {ps.length}</span><Money value={info.price} currency={city.currency} /></span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function PlotCard({ p, city, confirm, setConfirm, busy, act, close }) {
+  const b = city.layout.barrios[p.barrio], info = city.barrios[p.barrio];
+  const mine = city.me.plots.find((x) => x.id === p.id);
+  const homeTaken = b.kind === "home" ? city.me.has_home : city.me.has_booster;
+  let problem = null;
+  if (!p.owner) {
+    if (!city.enabled) problem = "La ciudad está cerrada por ahora.";
+    else if (info.locked) problem = info.locked;
+    else if (homeTaken) problem = b.kind === "home" ? "Ya tienes casa. Déjala antes de comprar otra." : "Ya tienes tu parcela de booster.";
+    else if (city.me.balance < p.price) problem = `Te faltan ${formatNumber(p.price - city.me.balance)}.`;
+  }
+  return (
+    <section className="ct-card ct-plot" style={{ "--bc": BARRIO_COLORS[p.barrio] }}>
+      <header>
+        <span className="ct-chip">{b.name}</span>
+        <button className="ct-x" onClick={close} aria-label="Cerrar">×</button>
+      </header>
+      <h2>{b.name} <em>#{p.n}</em></h2>
+      {p.owner ? (
+        <div className="ct-owner">
+          {p.owner.avatar && <img src={p.owner.avatar} alt="" />}
+          <span><small>{mine ? "Tu casa" : "Aquí vive"}</small><b>{p.owner.name}</b></span>
+        </div>
+      ) : (
+        <dl className="ct-facts">
+          <div><dt>Precio</dt><dd><Money value={p.price} currency={city.currency} /></dd></div>
+          <div><dt>Renta si no hablas</dt><dd><Money value={info.rent} currency={city.currency} /> / semana</dd></div>
+        </dl>
+      )}
+      {mine && (
+        <>
+          <p className="ct-muted">
+            Próxima renta: {Due(mine.rent_due)}. Gratis si hablas en el servidor antes.
+            {mine.unpaid > 0 && <b className="ct-warn"> Tienes {mine.unpaid} semana sin pagar.</b>}
+            {mine.lost_at && <b className="ct-warn"> Perdiste el rol de este barrio: recupéralo pronto o perderás la parcela.</b>}
+          </p>
+          {confirm === "leave" ? (
+            <div className="ct-confirm">
+              <p>¿Seguro? Te devolvemos <Money value={mine.refund} currency={city.currency} /> y la parcela queda en venta.</p>
+              <button className="ct-danger" disabled={busy} onClick={() => act("leave", p.id)}>Sí, dejar la parcela</button>
+              <button className="ct-ghost" onClick={() => setConfirm(null)}>Cancelar</button>
+            </div>
+          ) : (
+            <button className="ct-ghost" onClick={() => setConfirm("leave")}>Dejar parcela</button>
+          )}
+        </>
+      )}
+      {!p.owner && (problem ? (
+        <p className="ct-lock">{problem}</p>
+      ) : confirm === "buy" ? (
+        <div className="ct-confirm">
+          <p>Vas a pagar <Money value={p.price} currency={city.currency} />. Te quedarán {formatNumber(city.me.balance - p.price)}.</p>
+          <button className="ct-buy" disabled={busy} onClick={() => act("buy", p.id)}>{busy ? "Comprando…" : "Confirmar compra"}</button>
+          <button className="ct-ghost" onClick={() => setConfirm(null)}>Cancelar</button>
+        </div>
+      ) : (
+        <button className="ct-buy" onClick={() => setConfirm("buy")}>Comprar por {formatNumber(p.price)}</button>
+      ))}
+    </section>
+  );
+}

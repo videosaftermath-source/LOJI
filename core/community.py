@@ -420,3 +420,6 @@ from core.weekly import SETTINGS as _WEEKLY_SETTINGS  # noqa: E402
 
 SECTIONS["karma"] = _KARMA_SETTINGS
 SECTIONS["weekly"] = _WEEKLY_SETTINGS
+from core.city.rules import SETTINGS as _CITY_SETTINGS  # noqa: E402
+
+SECTIONS["city"] = _CITY_SETTINGS

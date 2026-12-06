@@ -1,0 +1,107 @@
+/* Beijing del Sótano: the map takes the stage; the side column holds the barrios, the chosen plot and the rules. */
+.ct { display: grid; gap: 18px; }
+.ct-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.ct-head h1 { margin: 0; font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -0.03em; line-height: 1; }
+.ct-stats { display: flex; gap: 22px; flex-wrap: wrap; }
+.ct-main { display: grid; gap: 18px; }
+.ct-stage {
+  position: relative; height: clamp(480px, 74vh, 860px); border-radius: 24px; overflow: hidden;
+  border: 1px solid var(--sx-edge); background: radial-gradient(120% 90% at 50% 40%, #1a1113 0%, #0d090a 70%);
+  touch-action: none; user-select: none;
+}
+.ct-stage canvas { display: block; width: 100%; height: 100%; }
+.ct-tools { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; pointer-events: none; }
+.ct-tools > * { pointer-events: auto; }
+.ct-back, .ct-zoom button {
+  height: 38px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--sx-edge-2); color: var(--sx-ink);
+  background: rgba(14, 9, 10, 0.82); backdrop-filter: blur(8px); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+.ct-zoom { display: flex; gap: 6px; margin-left: auto; }
+.ct-zoom button { width: 38px; padding: 0; font-size: 18px; }
+.ct-back:active, .ct-zoom button:active { transform: scale(0.97); }
+@media (hover: hover) { .ct-back:hover, .ct-zoom button:hover { border-color: var(--gold); } }
+.ct-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0; padding: 7px 14px; border-radius: 999px;
+  font-size: 12.5px; color: var(--sx-dim); background: rgba(14, 9, 10, 0.78); border: 1px solid var(--sx-edge); white-space: nowrap; pointer-events: none; }
+.ct-tip {
+  position: absolute; z-index: 2; display: grid; gap: 2px; padding: 8px 12px; border-radius: 12px; pointer-events: none; max-width: 240px;
+  background: rgba(14, 9, 10, 0.94); border: 1px solid var(--sx-edge-2); box-shadow: 0 16px 30px -16px #000; font-size: 13px;
+}
+.ct-tip b { color: #fff; font-weight: 650; }
+.ct-tip > span { color: var(--sx-dim); }
+.ct-tip-owner { display: flex !important; align-items: center; gap: 10px; }
+.ct-tip-owner img { width: 30px; height: 30px; border-radius: 50%; }
+.ct-tip-owner span { display: grid; color: var(--sx-dim); }
+
+.ct-card { display: grid; gap: 12px; padding: 20px; border-radius: 20px; border: 1px solid var(--sx-edge); background: linear-gradient(180deg, #150d0f, #0d090a); }
+.ct-card h2 { margin: 0; font-family: var(--sx-serif); font-style: italic; font-weight: 400; font-size: 2rem; line-height: 1.05; color: var(--sx-ink); }
+.ct-card h2 em { color: var(--sx-dim); }
+.ct-card h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
+.ct-muted { margin: 0; color: var(--sx-dim); font-size: 14px; line-height: 1.55; }
+.ct-barrios { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ct-barrios-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.ct-barrios-head div { display: grid; gap: 6px; }
+.ct-barrios { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px !important; }
+.ct-barrios button {
+  width: 100%; height: 100%; display: grid; gap: 6px; align-content: start; justify-items: stretch; padding: 14px; border-radius: 14px;
+  border: 1px solid var(--sx-edge); background: rgba(255, 240, 230, 0.03); color: var(--sx-ink); font: inherit; text-align: left; cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.ct-barrios button.on { border-color: var(--bc); background: color-mix(in srgb, var(--bc) 12%, transparent); }
+.ct-barrios button:active { transform: scale(0.99); }
+@media (hover: hover) { .ct-barrios button:hover { border-color: color-mix(in srgb, var(--bc) 60%, transparent); } }
+.ct-bname { display: flex; align-items: center; gap: 9px; }
+.ct-barrios i { width: 11px; height: 11px; border-radius: 4px; background: var(--bc); }
+.ct-barrios b { font-weight: 650; font-size: 15px; }
+.ct-barrios small { color: var(--sx-dim); font-size: 12.5px; line-height: 1.45; }
+.ct-num { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--sx-edge);
+  color: var(--sx-dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ct-num b { color: #fff; font-size: 14px; }
+.ct-num .money { font-size: 13px; color: var(--sx-ink); }
+.ct-float { position: absolute; z-index: 3; top: 64px; right: 14px; width: min(340px, calc(100% - 28px)); display: grid; gap: 10px; }
+.ct-float .ct-card { background: rgba(16, 10, 12, 0.94); backdrop-filter: blur(10px); box-shadow: 0 24px 50px -24px #000; animation: sx-fade 0.35s var(--sx-ease) both; }
+.ct-below { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
+.ct-plot { border-color: color-mix(in srgb, var(--bc) 45%, transparent); }
+.ct-plot header { display: flex; justify-content: space-between; align-items: center; }
+.ct-chip { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #0d090a; background: var(--bc); }
+.ct-x { width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--sx-edge); background: none; color: var(--sx-dim); font-size: 20px; cursor: pointer; }
+.ct-owner { display: flex; align-items: center; gap: 12px; }
+.ct-owner img { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--bc); }
+.ct-owner span { display: grid; }
+.ct-owner small { color: var(--sx-dim); font-size: 12px; }
+.ct-owner b { font-size: 16px; }
+.ct-facts { margin: 0; display: grid; gap: 8px; }
+.ct-facts div { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.ct-facts dt { color: var(--sx-dim); }
+.ct-facts dd { margin: 0; }
+.ct-buy, .ct-danger, .ct-ghost, .ct-home {
+  height: 46px; border-radius: 12px; font: inherit; font-weight: 650; cursor: pointer; transition: transform 160ms ease, filter 160ms ease;
+}
+.ct-buy { border: 0; color: #1a1006; background: linear-gradient(180deg, #ffe08a, #f2c14e); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 12px 26px -14px #f2c14e; }
+.ct-danger { border: 0; color: #fff; background: #b3262e; }
+.ct-ghost, .ct-home { border: 1px solid var(--sx-edge-2); color: var(--sx-ink); background: rgba(255, 240, 230, 0.05); }
+.ct-home { height: 40px; padding: 0 16px; text-align: left; }
+.ct-buy:active, .ct-danger:active, .ct-ghost:active, .ct-home:active { transform: scale(0.98); }
+.ct-buy:disabled, .ct-danger:disabled { opacity: 0.6; cursor: progress; }
+@media (hover: hover) { .ct-buy:hover { filter: brightness(1.06); } .ct-ghost:hover, .ct-home:hover { border-color: var(--gold); } }
+.ct-buy:focus-visible, .ct-ghost:focus-visible, .ct-danger:focus-visible, .ct-home:focus-visible, .ct-barrios button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.ct-confirm { display: grid; gap: 8px; }
+.ct-confirm p { margin: 0; font-size: 14px; color: var(--sx-dim); }
+.ct-lock { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 14px; color: var(--sx-dim); border: 1px dashed var(--sx-edge-2); }
+.ct-warn { color: #ff9a8a; font-weight: 600; }
+.ct-notice { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 14px; }
+.ct-notice.ok { color: #c9f5d6; background: rgba(60, 160, 100, 0.15); border: 1px solid rgba(123, 224, 160, 0.35); }
+.ct-notice.bad { color: #ffc9c2; background: rgba(180, 40, 40, 0.15); border: 1px solid rgba(255, 120, 110, 0.35); }
+.ct-rules ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; color: var(--sx-dim); font-size: 13.5px; line-height: 1.5; }
+.ct-rules b { color: var(--sx-ink); }
+
+@media (max-width: 1100px) { .ct-below { grid-template-columns: 1fr; } }
+@media (max-width: 960px) {
+  .ct-float { top: auto; bottom: 10px; left: 10px; right: 10px; width: auto; max-height: 58%; overflow: auto; }
+  .ct-float .ct-card { padding: 14px; gap: 9px; }
+  .ct-float .ct-card h2 { font-size: 1.5rem; }
+  .ct-owner img { width: 34px; height: 34px; }
+  .ct-buy, .ct-danger, .ct-ghost { height: 42px; }
+  .ct-stage { height: auto; aspect-ratio: 1 / 1; max-height: 78vh; }
+  .ct-hint { display: none; }
+}

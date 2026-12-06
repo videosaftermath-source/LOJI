@@ -76,6 +76,15 @@ export default function Profile() {
           <span className="muted small">Con /karma dar</span>
         </div>
         <div className="stat">
+          <span className="label">Casa</span>
+          {p.house ? (
+            <Link className="value small-value" to={`/ciudad?parcela=${p.house.id}`}>🏠 {p.house.name}</Link>
+          ) : (
+            <span className="value small-value">Sin casa</span>
+          )}
+          <span className="muted small">{p.house ? "Beijing del Sótano" : <Link to="/ciudad">Ver la ciudad</Link>}</span>
+        </div>
+        <div className="stat">
           <span className="label">En el servidor desde</span>
           <span className="value small-value">{Since(p.joined)}</span>
         </div>

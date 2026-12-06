@@ -71,6 +71,7 @@ class Backend:
         gacha=None,
         staff=None,
         vip=None,
+        city=None,
     ):
         self.guild = guild
         self.member = member
@@ -82,6 +83,7 @@ class Backend:
         self.gacha = gacha  # core.web.gacha.WebGacha
         self.staff = staff  # core.web.staff.WebStaff
         self.vip = vip  # core.web.vip.WebVip
+        self.city = city  # core.web.city.WebCity
 
 
 def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sessions | None = None) -> FastAPI:
@@ -147,7 +149,13 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     async def Me(request: Request):
         Member = await CurrentMember(request)
         Guild = backend.guild()
-        return await P.Build(db, Guild, Member, await backend.config(), await backend.levels(), backend.badges)
+        Data = await P.Build(db, Guild, Member, await backend.config(), await backend.levels(), backend.badges)
+        return await WithHouse(Data, Member)
+
+    async def WithHouse(data: dict, member) -> dict:
+        if backend.city:
+            data["house"] = await backend.city.House(member.guild.id, member.id)
+        return data
 
     async def Someone(user_id: str):
         if not user_id.isdigit() or len(user_id) > 20:
@@ -163,7 +171,7 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Member = await Someone(user_id)
         Data = await P.Build(db, backend.guild(), Member, await backend.config(), await backend.levels(), backend.badges)
         Data.pop("access", None)
-        return Data
+        return await WithHouse(Data, Member)
 
     @app.get("/api/members/{user_id}/banner")
     async def Banner(request: Request, user_id: str):
@@ -358,6 +366,29 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         if not backend.vip:
             raise HTTPException(503, "La sección VIP no está disponible")
         return await backend.vip.Page(Member)
+
+    def City():
+        if not backend.city:
+            raise HTTPException(503, "La ciudad no está disponible")
+        return backend.city
+
+    @app.get("/api/city")
+    async def CityMap(request: Request):
+        Member = await CurrentMember(request)
+        return await City().Map(Member)
+
+    @app.post("/api/city/{action}")
+    async def CityAction(request: Request, action: str):
+        from core.city.rules import CityError
+
+        Member = await CurrentMember(request)
+        if action not in ("buy", "leave"):
+            raise HTTPException(404, "No encontrado")
+        Data = await Body(request)
+        try:
+            return await (City().Buy if action == "buy" else City().Leave)(Member, Data)
+        except CityError as e:
+            raise HTTPException(e.status, str(e))
 
     @app.get("/api/health")
     async def Health():

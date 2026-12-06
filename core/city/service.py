@@ -1,0 +1,159 @@
+"""
+The city's database side: buying, leaving, and the sweep that charges rent and frees plots.
+Money always moves through core/economy, so balances and the ledger stay as one.
+"""
+
+import logging
+
+from pymongo.errors import DuplicateKeyError
+
+from core.city import plan as P
+from core.city import rules as R
+from core.economy.service import InsufficientFunds
+
+logger = logging.getLogger(__name__)
+
+
+def Name(plot: dict) -> str:
+    return f"{P.BARRIOS[plot['barrio']]['name']} #{plot['n']}"
+
+
+class City:
+    def __init__(self, db, economy):
+        """economy: core.economy.service.EconomyService."""
+        self.db = db
+        self.eco = economy
+        self.plots = db[R.PLOTS]
+
+    async def Setup(self):
+        await self.plots.create_index([("guild_id", 1), ("user_id", 1)])
+        await self.plots.create_index([("guild_id", 1), ("rent_due", 1)])
+
+    async def Owned(self, guild_id: int) -> list[dict]:
+        return await self.plots.find({"guild_id": guild_id}).to_list(length=None)
+
+    async def Mine(self, guild_id: int, user_id: int) -> list[dict]:
+        return await self.plots.find({"guild_id": guild_id, "user_id": user_id}).to_list(length=None)
+
+    async def Buy(self, member, plot_id: str, who: dict, settings: dict) -> dict:
+        S = R.Merge(settings)
+        if not S["enabled"]:
+            raise R.CityError("La ciudad está cerrada por ahora.", 403)
+        G, U = member.guild.id, member.id
+        async with self.eco.Lock(G, U):
+            Plot, Problem = R.CanBuy(plot_id, await self.Mine(G, U), who, S)
+            if Problem:
+                raise R.CityError(Problem, 403)
+            Price = R.Price(S, Plot["barrio"])
+            Now = R.Now()
+            Doc = {"_id": R.Key(G, Plot["id"]), "guild_id": G, "user_id": U, "plot": Plot["id"], "barrio": Plot["barrio"],
+                   "price": Price, "bought_at": Now, "rent_due": Now + R.WEEK, "unpaid": 0, "lost_at": None}
+            try:
+                await self.plots.insert_one(Doc)
+            except DuplicateKeyError:
+                raise R.CityError("Alguien compró esa parcela antes que tú.", 409)
+            try:
+                if Price:
+                    Account = await self.eco.Remove(G, U, Price, f"Ciudad: compra de {Name(Plot)}", ref=Plot["id"])
+                    Balance = int(Account["balance"])
+                else:
+                    Balance = await self.eco.Balance(G, U)
+            except InsufficientFunds as e:
+                await self.plots.delete_one({"_id": Doc["_id"], "user_id": U})
+                raise R.CityError(f"No te alcanza: cuesta {Price:,} y tienes {e.balance:,}.".replace(",", "."), 402)
+            except Exception:
+                await self.plots.delete_one({"_id": Doc["_id"], "user_id": U})
+                raise
+        return {"plot": Plot, "price": Price, "balance": Balance}
+
+    async def Leave(self, member, plot_id: str, settings: dict) -> dict:
+        G, U = member.guild.id, member.id
+        async with self.eco.Lock(G, U):
+            Doc = await self.plots.find_one_and_delete({"_id": R.Key(G, str(plot_id)), "user_id": U})
+            if not Doc:
+                raise R.CityError("Esa parcela no es tuya.", 404)
+            Back = R.Refund(settings, Doc.get("price", 0))
+            Plot = P.Plot(Doc["plot"]) or {"barrio": Doc["barrio"], "n": "?"}
+            if Back:
+                Account = await self.eco.Add(G, U, Back, f"Ciudad: dejaste {Name(Plot)}", ref=Doc["plot"])
+                Balance = int(Account["balance"])
+            else:
+                Balance = await self.eco.Balance(G, U)
+        return {"refund": Back, "balance": Balance}
+
+    async def Release(self, doc: dict, why: str):
+        await self.plots.delete_one({"_id": doc["_id"], "user_id": doc["user_id"]})
+        logger.info(f"[City] {doc['plot']} of {doc['user_id']} is free again ({why})")
+
+    async def Sweep(self, guild_id: int, settings: dict, member, who, last_active) -> list[tuple[dict, str]]:
+        """Grace for lost roles, then rent. member(user_id) -> member, None (gone) or False (Discord couldn't say: skip);
+        who(member) -> dict for rules.Qualifies;
+        last_active(user_id) -> datetime or None. Returns the plots that were lost, with why."""
+        S = R.Merge(settings)
+        Now = R.Now()
+        Lost: list[tuple[dict, str]] = []
+        for Doc in await self.Owned(guild_id):
+            M = await member(Doc["user_id"])
+            if M is False:
+                continue
+            Ok = M is not None and R.Qualifies(Doc["barrio"], who(M), S) is None
+            Step = R.GraceStep(Doc, Ok, S, Now)
+            if Step == "lose":
+                await self.Release(Doc, "left" if M is None else "role")
+                Lost.append((Doc, "left" if M is None else "role"))
+                continue
+            if Step == "start":
+                await self.plots.update_one({"_id": Doc["_id"]}, {"$set": {"lost_at": Now}})
+            elif Step == "ok" and Doc.get("lost_at"):
+                await self.plots.update_one({"_id": Doc["_id"]}, {"$set": {"lost_at": None}})
+            Due = R.Aware(Doc.get("rent_due"))
+            if not Due or Due > Now or M is None:
+                continue
+            Next = {"rent_due": Due + R.WEEK}
+            if R.Active(await last_active(Doc["user_id"]), S, Now):
+                await self.plots.update_one({"_id": Doc["_id"]}, {"$set": {**Next, "unpaid": 0}})
+                continue
+            Rent = R.Rent(S, Doc["barrio"])
+            Plot = P.Plot(Doc["plot"]) or {"barrio": Doc["barrio"], "n": "?"}
+            try:
+                if Rent:
+                    await self.eco.Remove(guild_id, Doc["user_id"], Rent, f"Ciudad: renta de {Name(Plot)}", ref=Doc["plot"])
+                await self.plots.update_one({"_id": Doc["_id"]}, {"$set": {**Next, "unpaid": 0}})
+            except InsufficientFunds:
+                Unpaid, Lose = R.AfterUnpaid(Doc, S)
+                if Lose:
+                    await self.Release(Doc, "rent")
+                    Lost.append((Doc, "rent"))
+                else:
+                    await self.plots.update_one({"_id": Doc["_id"]}, {"$set": {**Next, "unpaid": Unpaid}})
+        return Lost
+
+
+def Who(member, sections: dict) -> dict:
+    """What the rules need to know about a member. sections: the community config (Store().Get)."""
+    from core import vip
+
+    Roles = [R.id for R in getattr(member, "roles", []) or []]
+    Vip = sections.get("vip") or {}
+    Tier = vip.Highest(Roles, Vip)
+    return {
+        "roles": Roles,
+        "level_roles": (sections.get("levels") or {}).get("roles") or [],
+        # Estrella and Leyenda count as boosters, like for the rest of the booster perks.
+        "booster": getattr(member, "premium_since", None) is not None or bool(Tier and vip.TIERS[Tier]["booster"]),
+        "vip": Tier,
+    }
+
+
+_city: City | None = None
+
+
+def Service() -> City:
+    """The one City, shared by the cog and the website."""
+    global _city
+    if _city is None:
+        from core.economy.registry import Eco
+
+        Eco_ = Eco()
+        _city = City(Eco_.economy.db, Eco_.economy)
+    return _city
