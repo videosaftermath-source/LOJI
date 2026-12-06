@@ -138,7 +138,7 @@ def test_overview_for_staff():
     D = client.get("/api/staff").json()
     assert D["can"] == {"quota": True, "infractions": False, "loa_active": True, "loa_pending": True, "loa_history": True,
                         "loa_request": True, "loa_manage": True, "promotions": True, "suspensions": False,
-                        "infraction_issue": False, "infraction_void": False}
+                        "infraction_issue": False, "infraction_void": False, "promote": False}
     assert [G["rank"]["name"] for G in D["team"]] == ["Moderador Senior", "Moderador"]  # highest first, names cleaned
     Mods = D["team"][1]["members"]
     assert [M["name"] for M in Mods] == ["Ana", "Carla"] and [M["loa"] for M in Mods] == [False, True]
@@ -389,3 +389,52 @@ def test_cannot_void_your_own():
     R = client.post("/api/staff/infractions/void", json={"id": "M1", "confirm": True}, headers=O)
     assert R.status_code == 403
     assert not db.db["infractions"].find_one({"random_string": "M1"}).get("voided")
+
+
+# ---------- phase 3: promotions ----------
+
+PROMO = {"Promo": {"channel": 888, "System": {"type": "single", "single": {"Hierarchy": [MOD, SENIOR]}}}}
+
+
+def Promote(client, **kw):
+    return client.post("/api/staff/promotions", json={"staff": "11", "reason": "Gran mes", **kw, "confirm": True}, headers=O)
+
+
+def test_promote_like_discord():
+    Events = []
+    client, db = Setup(12, events=Events, extra=PROMO)
+    Opt = client.get("/api/staff/promotions/options").json()
+    assert Opt["system"] == "single" and [R["name"] for R in Opt["ladders"][0]["ranks"]] == ["Moderador", "Moderador Senior"]
+    assert "12" not in [P["id"] for P in Opt["people"]]
+    P = client.post("/api/staff/promotions/preview", json={"staff": "11", "reason": "Gran mes"}, headers=O).json()
+    assert P["previous"]["name"] == "Moderador" and P["new"]["name"] == "Moderador Senior"
+    assert db.db["promotions"].count_documents({}) == 0
+    R = Promote(client)
+    assert R.status_code == 200, R.text
+    Doc = db.db["promotions"].find_one({"random_string": R.json()["id"]})
+    assert Doc["new"] == SENIOR and Doc["previous"] == MOD and Doc["Source"] == "web" and Doc["single"] == {"SkipTo": None}
+    assert Events[-1][0] == "promotion" and Events[-1][1] == Doc["_id"]
+    assert db.db["web_audit"].find_one({"action": "promote"})["target"] == 11
+
+
+def test_promote_refusals():
+    client, db = Setup(11, extra=PROMO)  # not admin
+    assert client.get("/api/staff/promotions/options").status_code == 403
+    client, db = Setup(12, extra=PROMO)
+    assert Promote(client, staff="12").status_code == 403  # herself
+    assert Promote(client, reason="").status_code == 400
+    assert Promote(client, rank=str(ADMIN)).status_code == 400  # not on the ladder
+    client.app_state.guild().get_member(11).roles.append(ROLES[SENIOR])
+    R = Promote(client)
+    assert R.status_code == 409 and "alto" in R.json()["error"]  # already at the top
+    client, db2 = Setup(12, extra={"Promo": {**PROMO["Promo"], "Cooldown": 7}})
+    db2.db["Cooldown"].insert_one({"User": 13, "Guild": G, "LastPromoted": datetime.now()})
+    assert Promote(client, staff="13").status_code == 409
+    assert db2.db["promotions"].count_documents({}) == 0
+
+
+def test_cannot_promote_to_your_level():
+    # Carla (Moderador) may use /promote, but the next rank is above her own
+    client, db = Setup(13, advanced={"promote": [STAFF]}, extra=PROMO)
+    R = Promote(client)  # Ana: Moderador -> Moderador Senior, which is above Carla's top role
+    assert R.status_code == 403

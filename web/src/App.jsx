@@ -23,6 +23,7 @@ import HiLo from "./pages/casino/HiLo.jsx";
 import Race from "./pages/casino/Race.jsx";
 import Gacha from "./pages/Gacha.jsx";
 import Staff from "./pages/staff/Staff.jsx";
+import Vip from "./pages/vip/Vip.jsx";
 
 const MeContext = createContext(null);
 export const useMe = () => useContext(MeContext);
@@ -38,6 +39,7 @@ function Nav({ me }) {
     ["/casino", "Casino", Icon.casino],
     ["/gacha", "Gacha", Icon.gacha],
     ["/ranking", "Ranking", Icon.ranking],
+    ["/vip", "VIP", Icon.vip],
   ];
   if (me.access.staff) items.push(["/staff", "Staff", Icon.staff]);
   return (
@@ -146,6 +148,7 @@ export default function App() {
               <Route path="/casino/mayor-o-menor" element={<HiLo />} />
               <Route path="/casino/carrera" element={<Race />} />
               <Route path="/gacha" element={<Gacha />} />
+              <Route path="/vip" element={<Vip />} />
               <Route path="/staff" element={me.access.staff ? <Staff /> : <Soon title="Solo staff" text="Esta sección es para el staff del servidor." />} />
               <Route path="*" element={<Soon title="No encontrado" text="Esta página no existe." />} />
             </Routes>

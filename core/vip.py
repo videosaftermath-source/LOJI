@@ -94,13 +94,15 @@ SETTINGS = {
     "temp_minutes": 5,  # an empty temporary (Ícono) channel is deleted after this
     # The shop message.
     "channel": None, "message_id": None,
-    "kofi": "",  # link of the Ko-fi page (the buttons)
+    "kofi": "https://ko-fi.com/sotanosocial/tiers",  # link of the Ko-fi page (the buttons)
     "banner": "",
     "title": "## :ESS_moneda: Tienda del Sótano",
     "text": "Apoya al servidor y desbloquea ventajas exclusivas. Los roles se dan y se quitan solos con tu suscripción de **Ko-fi**.",
     "footer": "-# ✦ Los beneficios se activan al momento. Si cancelas, tienes 3 días de margen antes de perder tu rol personalizado ✦",
     "color": "#BBA896",
-    "banner_icono": "", "banner_estrella": "", "banner_leyenda": "",
+    "banner_icono": "https://cdn.imgchest.com/files/b361cb6bbb61.png",
+    "banner_estrella": "https://cdn.imgchest.com/files/17939ded0bc4.png",
+    "banner_leyenda": "https://cdn.imgchest.com/files/3508e32853c4.png",
     "price_icono": "", "price_estrella": "", "price_leyenda": "",  # empty = the tier's price
     "color_icono": "#BBA896", "color_estrella": "#E3C567", "color_leyenda": "#960C12",
     "text_icono": TEXTS["icono"], "text_estrella": TEXTS["estrella"], "text_leyenda": TEXTS["leyenda"],

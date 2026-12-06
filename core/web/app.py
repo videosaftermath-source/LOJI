@@ -16,6 +16,7 @@ Routes:
   GET  /api/casino/{game}/state -> the game in progress, to pick it up after reloading
   GET  /api/gacha           -> active banners with their prizes, your pity, rates and history
   POST /api/gacha/{banner}  -> pull {count: 1 | 10}
+  GET  /api/vip             -> the paid tiers, booster and tag perks (from the bot's settings) and which you have
   GET  /api/staff           -> staff panel (read-only): what you may see, stats and the roster
   GET  /api/staff/quota | infractions?scope=&staff= | loa | promotions?staff= | suspensions
   GET  /api/staff/members/{id} -> a staff member's profile, with what your permissions allow
@@ -26,6 +27,9 @@ Routes:
   POST /api/staff/infractions/preview {staff, action, reason, notes?, expiration?, anonymous?} -> what would happen
   POST /api/staff/infractions {..., confirm: true, skip_escalation?} -> issue it (same as /infraction issue)
   POST /api/staff/infractions/void {id, confirm: true} -> void it (same as the Void button)
+  GET  /api/staff/promotions/options -> ladders and people you may promote
+  POST /api/staff/promotions/preview {staff, reason, department?, rank?} -> who goes from what to what
+  POST /api/staff/promotions {..., confirm: true} -> promote (same as /promote)
   Admin actions need a login from the last 72 hours; otherwise 403 with "relogin": true.
 """
 
@@ -66,6 +70,7 @@ class Backend:
         casino=None,
         gacha=None,
         staff=None,
+        vip=None,
     ):
         self.guild = guild
         self.member = member
@@ -76,6 +81,7 @@ class Backend:
         self.casino = casino  # core.web.casino.WebCasino
         self.gacha = gacha  # core.web.gacha.WebGacha
         self.staff = staff  # core.web.staff.WebStaff
+        self.vip = vip  # core.web.vip.WebVip
 
 
 def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sessions | None = None) -> FastAPI:
@@ -319,6 +325,21 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         await Fresh(request)
         return await Staff(request, lambda S, M: S.Void(M, Data))
 
+    @app.get("/api/staff/promotions/options")
+    async def StaffPromoteOptions(request: Request):
+        return await Staff(request, lambda S, M: S.PromoteOptions(M))
+
+    @app.post("/api/staff/promotions/preview")
+    async def StaffPromotePreview(request: Request):
+        Data = await Body(request)
+        return await Staff(request, lambda S, M: S.PromotePreview(M, Data))
+
+    @app.post("/api/staff/promotions")
+    async def StaffPromote(request: Request):
+        Data = await Body(request)
+        await Fresh(request)
+        return await Staff(request, lambda S, M: S.Promote(M, Data))
+
     @app.get("/api/staff/promotions")
     async def StaffPromotions(request: Request, staff: str = ""):
         return await Staff(request, lambda S, M: S.Promotions(M, staff or None))
@@ -330,6 +351,13 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     @app.get("/api/staff/members/{user_id}")
     async def StaffMember(request: Request, user_id: str):
         return await Staff(request, lambda S, M: S.Profile(M, user_id))
+
+    @app.get("/api/vip")
+    async def Vip(request: Request):
+        Member = await CurrentMember(request)
+        if not backend.vip:
+            raise HTTPException(503, "La sección VIP no está disponible")
+        return await backend.vip.Page(Member)
 
     @app.get("/api/health")
     async def Health():
