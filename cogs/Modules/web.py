@@ -102,8 +102,13 @@ class Web(commands.Cog):
 
         Vip = WebVip(Db, Guild, EconomyConfig)
 
+        from core.city.service import Service as CityService
+        from core.web.city import WebCity
+
+        City = WebCity(CityService(), Guild, Store().Get, EconomyConfig)
+
         App = CreateApp(
-            Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip),
+            Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip, City),
             DiscordOAuth(Settings.client_id, Settings.client_secret, Settings.redirect_uri),
         )
         await App.state.sessions.Setup()

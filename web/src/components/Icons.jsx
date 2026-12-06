@@ -17,6 +17,9 @@ export const Icon = {
   staff: (p) => (
     <svg viewBox="0 0 24 24" {...p}><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" {...P} /><path d="M9 12l2 2 4-4" {...P} /></svg>
   ),
+  city: (p) => (
+    <svg viewBox="0 0 24 24" {...p}><path d="M3 21h18M5 21V10l4-3v14M9 21V4l6 3v14M15 21v-9l4-2v11" {...P} /><path d="M12 10h.01M12 14h.01" {...P} /></svg>
+  ),
   vip: (p) => (
     <svg viewBox="0 0 24 24" {...p}><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" {...P} /><path d="M8 16h8" {...P} /></svg>
   ),

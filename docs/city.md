@@ -1,0 +1,66 @@
+# Beijing del Sótano (la ciudad)
+
+Una ciudad compartida donde cada miembro compra su parcela con las monedas del servidor. Se ve y se compra en la web
+(`/ciudad`), y LOJI publica una imagen de la ciudad en un canal de Discord que se actualiza cada 5 minutos.
+
+## El mapa
+
+Inspirado en Beijing: el palacio en el centro, los hutongs dentro del 2º anillo y los barrios entre el 2º y el 3er
+anillo. El 4º anillo queda libre para crecer más adelante sin mover a nadie.
+
+| Barrio | Parcelas | Quién puede comprar | Precio |
+|---|---|---|---|
+| Hutongs (siheyuan) | 83 | Rol **Asentado** o un nivel superior | 6.000 |
+| Torre del Tambor | 50 | Boosters (Estrella y Leyenda cuentan como boosters) | 1.500 |
+| Sanlitun | 10 | VIP de pago (Ícono, Estrella o Leyenda) | 3.000 |
+| Xicheng · Dongcheng · Fengtai · Guomao | 173 | Todos | 2.500 |
+
+**316 parcelas** en total. Aparte, sin vender: la Ciudad Prohibida (residencia del Emperador y el Museo del servidor),
+las 5 residencias del Consejo Supremo junto a los lagos, la Plaza del Sótano (la futura zona social), el Parque
+Jingshan y las 7 Torres Jingshan (pisos de alquiler, más adelante).
+
+## Reglas
+
+- **Una casa por persona** (en cualquier barrio salvo la Torre del Tambor). Los boosters pueden tener además **una**
+  parcela en la Torre del Tambor.
+- **Renta semanal, gratis si hablas**: cada semana, si escribiste en el servidor (y la economía te pagó por ello), no
+  pagas nada. Si no, LOJI cobra el 10 % del precio. Si no tienes con qué pagar **dos semanas seguidas**, la parcela
+  vuelve a estar en venta.
+- **Perder el rol**: si dejas de boostear, pierdes el VIP o el rol que pide tu barrio, tienes **2 días** para
+  recuperarlo. Pasados, la parcela vuelve a estar en venta. Si te vas del servidor, igual.
+- **Dejar la parcela**: te devolvemos el 50 % de lo que pagaste.
+- LOJI avisa por mensaje privado a quien pierde una parcela.
+
+Precios, renta, días de gracia, semanas sin pagar y devolución se pueden cambiar en la sección `city` de la
+configuración de comunidad (colección `community_config`).
+
+## En Discord
+
+- `/ciudad ver`: la imagen de la ciudad y cuántas parcelas quedan.
+- `/ciudad casa [miembro]`: dónde vive alguien.
+- `/ciudad canal #canal` (administración): el canal donde LOJI mantiene la imagen. Solo la vuelve a dibujar si algo
+  cambió, o cuando pasa del día a la noche.
+- De 19:00 a 7:00 (hora del servidor, `activity.utc_offset` de la economía) la imagen sale de noche, con las luces
+  encendidas. En la web cada uno ve la hora de su reloj y puede cambiarla con el botón ☀/☾.
+
+## Para quien programe
+
+- `core/city/plan.py`: el plano (parcelas, barrios, monumentos). Es determinista: `xicheng-12` siempre es la misma
+  parcela.
+- `core/city/rules.py`: reglas puras (quién puede comprar, renta, gracia).
+- `core/city/service.py`: compra, venta y el barrido de cada hora (renta y gracia). El dinero pasa siempre por
+  `core/economy`.
+- `core/city/voxel.py` y `core/city/kit.py`: los edificios, hechos con vóxeles (diseños propios). `core/city/sprites.py`
+  los dibuja de día y de noche y los junta en `web/public/city/day.png`, `night.png` y `atlas.json`. Si cambias el kit,
+  vuelve a generarlos con `python -m core.city.sprites` (unos segundos) y súbelos con el resto del código.
+- Qué edificio sale en cada parcela depende solo de su id (`sprites.SpriteFor`), así que la web y Discord coinciden.
+- `core/city/render.py`: la imagen para Discord con esos sprites. `web/src/pages/city/iso.js` dibuja lo mismo en la web.
+- `cogs/Modules/city.py`, `core/web/city.py` y las rutas `/api/city`, `/api/city/buy`, `/api/city/leave`.
+- Las parcelas con dueño están en la colección `city_plots`.
+
+## Lo que viene
+
+1. Pisos y penthouses de las Torres Jingshan (alquiler semanal).
+2. Interior de las casas para decorar (al final).
+3. La Plaza: zona social con avatares.
+4. Consejo Supremo, Emperador y Museo.
