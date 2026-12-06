@@ -294,7 +294,7 @@ export default function City() {
 
       <div className="ct-main">
         <div className="ct-stage" ref={wrap}>
-          <canvas
+          <canvas data-lenis-prevent
             ref={canvas}
             style={{ cursor: drag.current?.moved ? "grabbing" : cursor }}
             onPointerMove={onMove}
