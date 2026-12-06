@@ -222,6 +222,8 @@ button.sx-person { cursor: pointer; }
 .sx-fields label.sx-check { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .sx-fields label.sx-check input { width: 18px; min-height: 0; height: 18px; accent-color: var(--gold); flex: none; }
 .sx-fields label.sx-check span { font-size: 14px; color: var(--sx-ink); }
+.sx-promo-step { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 15px; }
+.sx-promo-step > span[aria-hidden] { color: var(--gold); font-size: 18px; }
 .sx-preview { border-color: rgba(242, 193, 78, 0.35); }
 .sx-preview .sx-facts dd { margin: 2px 0 0; color: var(--sx-ink); }
 .sx-preview .sx-facts dt { font-size: 12px; color: var(--sx-dim); }

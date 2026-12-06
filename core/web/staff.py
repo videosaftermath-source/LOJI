@@ -16,10 +16,12 @@ someone more than the bot would:
 
   infraction issue -> /infraction issue      (Admin, module "infractions")
   infraction void  -> /infraction view: Void  (Admin, module "infractions")
+  promote          -> /promote                 (Admin, module "promotions")
 
 What changes anything goes through the same code and events as Discord: your own LOA request and cancelling it
 (core.staff.loa, "leave_request" / "leave_request_cancel"), and issuing or voiding an infraction
-(core.staff.infractions, "infraction" / "infraction_approval" / "infraction_void" / "infraction_log").
+(core.staff.infractions, "infraction" / "infraction_approval" / "infraction_void" / "infraction_log"), and
+promoting someone (core.staff.promotions, "promotion").
 Admin actions also need: a preview first, the rank rule (core.staff.hierarchy.CanActOn), a recent login
 (checked by the API) and a pace limit. Each one is written to web_audit.
 """
@@ -30,6 +32,7 @@ from types import SimpleNamespace
 
 from core.staff import infractions as INF
 from core.staff import loa as LOA_
+from core.staff import promotions as PROMO
 from core.staff.hierarchy import CanActOn
 from core.web import profile as P
 
@@ -45,6 +48,7 @@ VIEWS = {
     "suspensions": ("suspension active", "Admin", "suspensions"),
     "infraction_issue": ("infraction issue", "Admin", "infractions"),
     "infraction_void": ("infraction view", "Admin", "infractions"),
+    "promote": ("promote", "Admin", "promotions"),
 }
 # Same as /infraction list: infractions still waiting for approval don't count yet.
 COUNTED = {"$or": [{"ApprovalStatus": {"$exists": False}}, {"ApprovalStatus": False}]}
@@ -659,3 +663,109 @@ class WebStaff:
         self.dispatch("infraction_log", Doc["_id"], "delete", viewer)
         await self.Audit(viewer, Guild, "infraction_void", Doc.get("staff"), {"infraction": Id, "type": Doc.get("action")})
         return {"ok": True, "id": Id}
+
+    # ---------- promoting ----------
+
+    def RankChoice(self, role, viewer) -> dict:
+        return {**RankInfo(role), "allowed": viewer.top_role.position > role.position}
+
+    async def OGRanks(self, guild) -> list:
+        """Servers without a ladder: /promote lets you pick any role; the web offers the profile ranks."""
+        Mail = await self.Mail(guild.id)
+        return sorted((R for R in (guild.get_role(I) for I in Mail.get("profile_roles") or []) if R), key=lambda R: R.position)
+
+    async def PromoteOptions(self, viewer) -> dict:
+        from core.staff.profiles import Rank
+
+        Guild, Config, Can_ = await self.Context(viewer)
+        self.Need(Can_, "promote")
+        System = PROMO.System(Config)
+        Ladders = []
+        if System == "single":
+            Ladders = [{"name": None, "ranks": [self.RankChoice(R, viewer) for R in PROMO.Ladder(Config, Guild) or []]}]
+        elif System == "multi":
+            Ladders = [{"name": D["name"], "ranks": [self.RankChoice(R, viewer) for R in PROMO.Ladder(Config, Guild, D["name"]) or []]}
+                       for D in PROMO.Departments(Config)]
+        else:
+            Ladders = [{"name": None, "ranks": [self.RankChoice(R, viewer) for R in await self.OGRanks(Guild)]}]
+        Mail = await self.Mail(Guild.id)
+        Ranks = {R for R in Mail.get("profile_roles") or [] if Guild.get_role(R)}
+        People = [self.Person(Guild, M.id, Ranks or None) for M in self.Members(Guild)
+                  if M.id != viewer.id and ((Rank(M, Ranks) if Ranks else None) or IsStaff(Config, M))]
+        People.sort(key=lambda X: X["name"].lower())
+        return {"system": System, "ladders": Ladders, "people": People}
+
+    async def PromotePlan(self, viewer, body: dict) -> dict:
+        Guild, Config, Can_ = await self.Context(viewer)
+        self.Need(Can_, "promote")
+        if not (Config or {}).get("Promo"):
+            raise StaffError(400, "Los ascensos no están configurados en el bot.")
+        Who = str(body.get("staff") or "")
+        if not Who.isdigit() or len(Who) > 20:
+            raise StaffError(400, "Elige a quién.")
+        if int(Who) == viewer.id:
+            raise StaffError(403, "No puedes ascenderte a ti mismo.")
+        Member = await self.member(int(Who))
+        if not Member:
+            raise StaffError(404, "Esa persona no está en el servidor.")
+        if getattr(Member, "bot", False):
+            raise StaffError(400, "No se puede ascender a un bot.")
+        Reason = str(body.get("reason") or "").strip()
+        if not Reason:
+            raise StaffError(400, "Escribe el motivo.")
+        if len(Reason) > REASON_MAX:
+            raise StaffError(400, f"El motivo es demasiado largo (máximo {REASON_MAX} caracteres).")
+        Channel = (Config.get("Promo") or {}).get("channel")
+        if not Channel or (hasattr(Guild, "get_channel") and not Guild.get_channel(int(Channel))):
+            raise StaffError(400, "No hay canal de ascensos configurado en el bot. Avisa a la administración.")
+        Until = await PROMO.OnCooldown(self.db, Guild.id, Member.id, (Config.get("Promo") or {}).get("Cooldown"))
+        if Until:
+            raise StaffError(409, f"{Member.display_name} ascendió hace poco. Podrás volver a ascenderle el {Until.strftime('%d/%m/%Y')}.")
+        System = PROMO.System(Config)
+        RankId = str(body.get("rank") or "")
+        Skip = Guild.get_role(int(RankId)) if RankId.isdigit() else None
+        if RankId and not Skip:
+            raise StaffError(400, "Ese rango no existe.")
+        Department = str(body.get("department") or "") or None
+        if System == "og":
+            Allowed_ = await self.OGRanks(Guild)
+            if not Skip or Skip not in Allowed_:
+                raise StaffError(400, "Elige el rango nuevo.")
+            if viewer.top_role.position <= Skip.position:
+                raise StaffError(403, f"No puedes ascender a nadie a {Skip.name}: está a tu nivel o por encima.")
+            Previous, New = None, Skip
+        else:
+            Ladder = PROMO.Ladder(Config, Guild, Department)
+            if Ladder is None:
+                raise StaffError(400, "Elige el departamento.")
+            if not Ladder:
+                raise StaffError(400, "La escalera de rangos no está configurada en el bot.")
+            if Skip is not None and Skip not in Ladder:
+                raise StaffError(400, "Ese rango no es de esta escalera.")
+            Previous, New, Problem = PROMO.Next(Ladder, viewer, Member, Skip)
+            if Problem in ("skip_not_allowed", "not_allowed"):
+                raise StaffError(403, f"No puedes ascender a nadie a {New.name}: está a tu nivel o por encima.")
+            if Problem == "top":
+                raise StaffError(409, f"{Member.display_name} ya está en lo más alto de la escalera.")
+        return {"guild": Guild, "config": Config, "member": Member, "previous": Previous, "new": New, "reason": Reason,
+                "system": System, "department": Department, "skip": RankId or None}
+
+    def PromoSummary(self, P_: dict) -> dict:
+        return {"staff": self.Person(P_["guild"], P_["member"].id), "previous": RankInfo(P_["previous"]),
+                "new": RankInfo(P_["new"]), "reason": P_["reason"], "department": P_["department"]}
+
+    async def PromotePreview(self, viewer, body: dict) -> dict:
+        return self.PromoSummary(await self.PromotePlan(viewer, body))
+
+    async def Promote(self, viewer, body: dict) -> dict:
+        if body.get("confirm") is not True:
+            raise StaffError(400, "Revisa la vista previa y confirma.")
+        P_ = await self.PromotePlan(viewer, body)
+        self.Pace(viewer)
+        Doc = PROMO.Document(P_["guild"].id, viewer.id, P_["member"].id, P_["reason"], P_["new"], P_["previous"],
+                             P_["system"], P_["department"], P_["skip"], source="web")
+        R = await self.db["promotions"].insert_one(Doc)
+        self.dispatch("promotion", R.inserted_id, P_["config"])
+        await self.Audit(viewer, P_["guild"], "promote", P_["member"].id,
+                         {"promotion": Doc["random_string"], "new": Doc["new"], "previous": Doc["previous"]})
+        return {**self.PromoSummary(P_), "id": Doc["random_string"]}

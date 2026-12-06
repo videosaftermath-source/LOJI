@@ -98,8 +98,12 @@ class Web(commands.Cog):
 
         Staff = WebStaff(Db, Guild, Member, Config, Bot.dispatch)
 
+        from core.web.vip import WebVip
+
+        Vip = WebVip(Db, Guild, EconomyConfig)
+
         App = CreateApp(
-            Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff),
+            Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip),
             DiscordOAuth(Settings.client_id, Settings.client_secret, Settings.redirect_uri),
         )
         await App.state.sessions.Setup()

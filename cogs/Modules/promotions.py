@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 from core.bot.Module import ModuleIsEnabled
 from core.bot.autocompletes import DepartmentAutocomplete, RoleAutocomplete
 from core.format import IsSeperateBot
+from core.staff import promotions as PromoRules
 
 environment = os.getenv("ENVIRONMENT")
 
@@ -186,72 +187,22 @@ async def SingleHierarchy(
             content=f"{Emojis.no} **{interaction.user.display_name}**, the hierarchy roles have not been set up yet.",
         )
 
-    SortedRoles = [
-        interaction.guild.get_role(int(roleId))
-        for roleId in HierarchyRoles
-        if interaction.guild.get_role(int(roleId))
-    ]
-    SortedRoles.sort(key=lambda r: r.position)
-    HierarchyRoles = [role for role in SortedRoles if role in user.roles]
-    PreviousRole = (
-        max(HierarchyRoles, key=lambda r: r.position) if HierarchyRoles else None
-    )
+    SortedRoles = PromoRules.Ladder(context.Config, interaction.guild)
     SkipRole = interaction.guild.get_role(int(rank)) if rank else None
-    if SkipRole and SkipRole in SortedRoles:
-        if interaction.user.top_role.position <= SkipRole.position:
-            await context.msg.edit(
-                content=f"{Emojis.no} **{interaction.user.display_name}**, you are not authorized to promote **{user.display_name}** to `{SkipRole.name}`.",
-            )
-            return
-
-    NextRole = SkipRole
-
-    if not SkipRole:
-        UserRolesInHierarchy = [role for role in SortedRoles if role in user.roles]
-        if not UserRolesInHierarchy:
-            NextRole = SortedRoles[0] if SortedRoles else None
-        else:
-            NextRole = None
-            for i, role in enumerate(SortedRoles):
-                if role in user.roles:
-                    if i + 1 < len(SortedRoles):
-                        NextRole = SortedRoles[i + 1]
-                    break
-    if NextRole and interaction.user.top_role.position <= NextRole.position:
+    PreviousRole, NextRole, Problem = PromoRules.Next(SortedRoles, interaction.user, user, SkipRole)
+    if Problem in ("skip_not_allowed", "not_allowed"):
         await context.msg.edit(
             content=f"{Emojis.no} **{interaction.user.display_name}**, you are not authorized to promote **{user.display_name}** to `{NextRole.name}`.",
         )
         return
-
-    if not NextRole and not SkipRole:
+    if Problem == "top":
         await context.msg.edit(
             content=f"{Emojis.no} **{interaction.user.display_name}**, **@{user.display_name}** is already at the top of the hierarchy and cannot be promoted further.",
         )
         return
 
-    if not NextRole:
-        await context.msg.edit(
-            content=f"{Emojis.no} **{interaction.user.display_name}**, **@{user.display_name}** i was unable to calculate which role comes next.",
-            view=Support(),
-        )
-
     Object = await interaction.client.db["promotions"].insert_one(
-        {
-            "management": interaction.user.id,
-            "staff": user.id,
-            "reason": reason,
-            "random_string": "".join(
-                random.choices(string.ascii_uppercase + string.digits, k=10)
-            ),
-            "new": NextRole.id,
-            "previous": PreviousRole.id if PreviousRole else None,
-            "guild_id": interaction.guild.id,
-            "jump_url": None,
-            "timestamp": datetime.datetime.now(),
-            "annonymous": False,
-            "Modmail System": "single",
-            "single": {"SkipTo": rank},
-        }
+        PromoRules.Document(interaction.guild.id, interaction.user.id, user.id, reason, NextRole, PreviousRole, "single", skip=rank)
     )
 
     interaction.client.dispatch("promotion", Object.inserted_id, context.Config)
@@ -287,89 +238,32 @@ async def MultiHireachy(
                 embed=NoPermissionChannel(context),
                 view=Support(),
             )
-        DepartmentHierarchies = [
-            dept
-            for sublist in context.Config.get("Promo", {})
-            .get("System", {})
-            .get("multi", {})
-            .get("Departments", [])
-            for dept in sublist
-        ]
-        department_data = next(
-            (dept for dept in DepartmentHierarchies if dept.get("name") == department),
-            None,
-        )
-        if not department_data:
+        SortedRoles = PromoRules.Ladder(context.Config, interaction.guild, department)
+        if SortedRoles is None:
             await context.msg.edit(
                 content=f"{Emojis.no} **{interaction.user.display_name}**, the department `{department}` does not exist.",
             )
             return
 
-        NextRole = None
-        PreviousRole = None
-
-        RoleIDs = department_data.get("ranks", [])
-        SortedRoles = [
-            interaction.guild.get_role(int(roleId))
-            for roleId in RoleIDs
-            if interaction.guild.get_role(int(roleId))
-        ]
-        SortedRoles.sort(key=lambda r: r.position)
-
-        HierarchyRoles = [role for role in SortedRoles if role in user.roles]
-        PreviousRole = (
-            max(HierarchyRoles, key=lambda r: r.position) if HierarchyRoles else None
-        )
-        UserRolesInHierarchy = [role for role in SortedRoles if role in user.roles]
         SkipRole = interaction.guild.get_role(int(rank)) if rank else None
-        if SkipRole and SkipRole in SortedRoles:
-            if interaction.user.top_role.position <= SkipRole.position:
-                await context.msg.edit(
-                    content=f"{Emojis.no} **{interaction.user.display_name}**, you are not authorized to promote **{user.display_name}** to `{SkipRole.name}`.",
-                )
-                return
-
-        NextRole = SkipRole
-        if not NextRole:
-            if not UserRolesInHierarchy:
-                NextRole = SortedRoles[0] if SortedRoles else None
-            else:
-                NextRole = None
-                for i, role in enumerate(SortedRoles):
-                    if role in user.roles:
-                        if i + 1 < len(SortedRoles):
-                            NextRole = SortedRoles[i + 1]
-                        break
-
-        if NextRole and interaction.user.top_role.position <= NextRole.position:
+        PreviousRole, NextRole, Problem = PromoRules.Next(SortedRoles, interaction.user, user, SkipRole)
+        if Problem in ("skip_not_allowed", "not_allowed"):
             await context.msg.edit(
                 content=f"{Emojis.no} **{interaction.user.display_name}**, you are not authorized to promote **{user.display_name}** to `{NextRole.name}`.",
             )
             return
 
-        if not NextRole:
+        if Problem == "top":
             await context.msg.edit(
                 content=f"{Emojis.no} **{interaction.user.display_name}**, **@{user.display_name}** is already at the top of the hierarchy and cannot be promoted further.",
             )
             return
 
         Object = await interaction.client.db["promotions"].insert_one(
-            {
-                "management": interaction.user.id,
-                "staff": user.id,
-                "reason": reason,
-                "random_string": "".join(
-                    random.choices(string.ascii_uppercase + string.digits, k=10)
-                ),
-                "guild_id": interaction.guild.id,
-                "jump_url": None,
-                "new": NextRole.id,
-                "previous": PreviousRole.id if PreviousRole else None,
-                "timestamp": datetime.datetime.now(),
-                "annonymous": False,
-                "Modmail System": "Multi Hierarchy",
-                "multi": {"Department": department, "SkipTo": rank},
-            }
+            PromoRules.Document(
+                interaction.guild.id, interaction.user.id, user.id, reason, NextRole, PreviousRole,
+                "multi", department=department, skip=rank,
+            )
         )
 
         interaction.client.dispatch("promotion", Object.inserted_id, context.Config)

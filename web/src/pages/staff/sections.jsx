@@ -3,6 +3,7 @@ import { api, formatNumber } from "../../api.js";
 import { day, left, short } from "./format.js";
 import IssueInfraction, { ActionError } from "./IssueInfraction.jsx";
 import LeaveRequest from "./LeaveRequest.jsx";
+import PromoteMember from "./PromoteMember.jsx";
 
 // Loads one section when its tab opens; shows a calm message instead of breaking.
 export function useSection(path) {
@@ -263,14 +264,17 @@ export function PromotionRow({ r, onOpen, compact }) {
   );
 }
 
-export function Promotions({ onOpen }) {
+export function Promotions({ onOpen, canPromote }) {
   const s = useSection("/staff/promotions");
   return (
+    <>
+    {canPromote && <PromoteMember onDone={() => setTimeout(s.reload, 1500)} />}
     <Loading {...s}>
       {s.data && (s.data.rows.length ? (
         <ul className="sx-glass sx-list sx-timeline">{s.data.rows.map((r) => <PromotionRow key={r.id} r={r} onOpen={onOpen} />)}</ul>
       ) : <p className="sx-empty">Aún no hay ascensos registrados.</p>)}
     </Loading>
+    </>
   );
 }
 

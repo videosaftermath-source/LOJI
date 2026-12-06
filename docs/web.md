@@ -168,8 +168,14 @@ Para **apagar la web**, borra `WEB_SECRET` del `.env` y reinicia. El bot sigue f
   - 5 segundos entre acciones y un máximo de 10 cada 10 minutos;
   - no puedes anular tus propias sanciones;
   - cada acción queda apuntada en la colección `web_audit` (quién, qué, a quién y cuándo).
+- **Ascensos desde la web** (admin): igual que `/promote`, con su mismo permiso. Sigue la escalera del servidor (una sola o por departamento): por defecto el siguiente rango, o saltar a uno concreto. No deja ascender a nadie a un rango igual o superior al tuyo, ni a quien ascendió hace poco (el *Cooldown* de los ascensos). Vista previa obligatoria, login de las últimas 72 horas, el mismo límite de acciones y registro en `web_audit`. El bot da el rango y lo anuncia en el canal de ascensos, marcado "desde la web". Se arregló de paso un fallo de `/promote`: con dos rangos de la escalera, contaba desde el más bajo.
+- **VIP** (`/vip` en la web, para todos): las tres formas de apoyar al servidor.
+  - **VIP de pago** (Ícono, Estrella y Leyenda): los textos, precios, banners y colores de `/config` → VIP, con el botón a Ko-fi. Si los cambias en el bot, la web cambia sola.
+  - **Booster**: las ventajas de la economía (`/config` → Economía → Boosters), los iconos y los colores degradados.
+  - **Tag y vanity**: las ventajas de la tarjeta "TAG & VANITY" y las de la economía (`/config` → Vanity y tag).
+  - Te marca cuál tienes. El aviso del casino dice ahora que los VIP de pago reciben monedas, y que las monedas nunca se pueden cambiar por dinero.
 - **Regla de rango** (también en Discord): nadie puede sancionarse, suspenderse o bajarse de rango a sí mismo, ni hacerlo con alguien de rango igual o superior. El dueño del servidor queda fuera de la regla.
 
 ## Lo que viene
 
-1. **Panel de staff, resto de la fase 3**: suspender y ascender desde la web, con las mismas protecciones que las sanciones.
+1. **Suspensiones desde la web**: aparcado por ahora (se siguen haciendo en Discord).
