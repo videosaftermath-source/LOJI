@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useMe } from "../../App.jsx";
 import { api, formatNumber } from "../../api.js";
 import Money from "../../components/Money.jsx";
-import { BARRIO_COLORS, barrioAt, bounds, draw, iso, plotAt, toMap } from "./iso.js";
+import { BARRIO_COLORS, barrioAt, bounds, draw, iso, loadSprites, plotAt, toMap } from "./iso.js";
 import "../staff/staff.css";
 import "./city.css";
 
@@ -52,7 +52,18 @@ export default function City() {
   const state = useRef({});
   const inited = useRef(false);
 
-  const load = useCallback(() => api("/city").then((d) => { setCity(d); setBalance?.(d.me.balance); }).catch((e) => setError(e.message)), [setBalance]);
+  const spritesP = useRef(null);
+  const [night, setNight] = useState(() => { const h = new Date().getHours(); return h >= 19 || h < 7; });
+  const load = useCallback(async () => {
+    try {
+      spritesP.current ||= loadSprites();
+      const [d, sprites] = await Promise.all([api("/city"), spritesP.current]);
+      setCity({ ...d, sprites });
+      setBalance?.(d.me.balance);
+    } catch (e) {
+      setError(e.message || "No se pudo cargar la ciudad");
+    }
+  }, [setBalance]);
   useEffect(() => { load(); }, [load]);
 
   const byId = useMemo(() => Object.fromEntries((city?.plots || []).map((p) => [p.id, p])), [city]);
@@ -78,7 +89,7 @@ export default function City() {
   }, [flyTo, overview, plotsOf]);
 
   // Keep what the draw loop needs in a ref, so it doesn't restart on every state change.
-  state.current = { city, focus, selected: byId[selected], hover, landmark };
+  state.current = { city, focus, selected: byId[selected], hover, landmark, night };
 
   // Size and first camera
   useEffect(() => {
@@ -119,14 +130,16 @@ export default function City() {
       }
       const S = state.current, c = cam.current, dpr = canvas.current.width / size.current.w;
       g.setTransform(1, 0, 0, 1, 0, 0);
-      g.fillStyle = "#0d090a";
+      g.fillStyle = S.night ? "#0a0a14" : "#0d090a";
       g.fillRect(0, 0, canvas.current.width, canvas.current.height);
       g.setTransform(c.s * dpr, 0, 0, c.s * dpr, (size.current.w / 2 - c.x * c.s) * dpr, (size.current.h / 2 - c.y * c.s) * dpr);
+      g.imageSmoothingEnabled = c.s * dpr * S.city.sprites.atlas.scale < 0.95; // crisp pixels once zoomed in
       draw(g, S.city, {
         focus: S.focus,
         hoverBarrio: S.hover?.kind === "barrio" ? S.hover.id : null,
         hoverPlot: S.hover?.kind === "plot" ? S.city.plots.find((p) => p.id === S.hover.id) : null,
         selected: S.selected,
+        night: S.night,
         time: now,
       });
       // Barrio names over the whole city
@@ -139,7 +152,16 @@ export default function City() {
         for (const [b, info] of Object.entries(S.city.layout.barrios)) {
           const ps = S.city.plots.filter((p) => p.barrio === b);
           const [x0, y0, x1, y1] = bounds(ps);
-          const sx = ((x0 + x1) / 2 - c.x) * c.s + size.current.w / 2, sy = ((y0 + y1) / 2 - c.y) * c.s + size.current.h / 2;
+          // A ring-shaped barrio (the Hutongs around the palace) has its middle on someone else's ground:
+          // put the name on its plot nearest that middle instead.
+          let mx = (x0 + x1) / 2, my = (y0 + y1) / 2, best = Infinity, near = null;
+          for (const p of ps) {
+            const [a, bb] = iso(p.x + p.size / 2, p.y + p.size / 2);
+            const d = (a - mx) ** 2 + (bb - my) ** 2;
+            if (d < best) { best = d; near = [a, bb]; }
+          }
+          if (near && best > 60 * 60) [mx, my] = near;
+          const sx = (mx - c.x) * c.s + size.current.w / 2, sy = (my - c.y) * c.s + size.current.h / 2;
           const w = g.measureText(info.name).width + (small ? 12 : 20), hh = small ? 18 : 24;
           g.fillStyle = S.hover?.id === b ? "rgba(60,38,10,0.95)" : "rgba(12,8,9,0.85)";
           g.strokeStyle = S.hover?.id === b ? "#f2c14e" : "rgba(255,236,222,0.25)";
@@ -163,7 +185,7 @@ export default function City() {
   const pick = (e) => {
     const [wx, wy, sx, sy] = world(e);
     if (plotMode()) {
-      const p = plotAt(city.plots, wx, wy);
+      const p = plotAt(city, wx, wy);
       if (p) return { kind: "plot", id: p.id, x: sx, y: sy };
     }
     const [u, v] = toMap(wx, wy);
@@ -285,6 +307,7 @@ export default function City() {
           <div className="ct-tools">
             {focus && <button className="ct-back" onClick={() => enter(null)}>← Toda la ciudad</button>}
             <div className="ct-zoom">
+              <button onClick={() => setNight((n) => !n)} aria-label={night ? "Ver de día" : "Ver de noche"} title={night ? "Ver de día" : "Ver de noche"}>{night ? "☀" : "☾"}</button>
               <button onClick={() => zoom(1.3)} aria-label="Acercar">+</button>
               <button onClick={() => zoom(1 / 1.3)} aria-label="Alejar">−</button>
             </div>

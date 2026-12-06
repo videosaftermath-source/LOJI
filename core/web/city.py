@@ -3,6 +3,7 @@
 from core.city import plan as P
 from core.city import rules as R
 from core.city.service import Name, Who
+from core.city.sprites import Landmarks, SpriteFor
 
 
 def Avatar(member) -> str | None:
@@ -41,7 +42,8 @@ class WebCity:
                     M = G.get_member(Uid)
                     People[Uid] = {"id": str(Uid), "name": M.display_name if M else "Alguien", "avatar": Avatar(M) if M else None}
                 Owner = People[Uid]
-            Plots.append({**Plot, "price": R.Price(S, Plot["barrio"]), "owner": Owner, "mine": bool(Doc and Doc["user_id"] == viewer.id)})
+            Plots.append({**Plot, "price": R.Price(S, Plot["barrio"]), "owner": Owner, "mine": bool(Doc and Doc["user_id"] == viewer.id),
+                          "sprite": SpriteFor(Plot, bool(Doc))})
         Me = Who(viewer, Sections)
         Mine = [D for D in Owners.values() if D["user_id"] == viewer.id]
         Kinds = {P.BARRIOS[D["barrio"]]["kind"] for D in Mine}
@@ -49,7 +51,7 @@ class WebCity:
         Balance = await self.city.eco.Balance(G.id, viewer.id)
         return {
             "enabled": bool(S["enabled"]),
-            "layout": P.Layout(),
+            "layout": {**P.Layout(), "sprites": Landmarks()},
             "plots": Plots,
             "barrios": {B: {"price": R.Price(S, B), "rent": R.Rent(S, B), "locked": R.WHY.get(R.Qualifies(B, Me, S) or "")}
                         for B in P.BARRIOS},

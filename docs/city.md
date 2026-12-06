@@ -39,7 +39,9 @@ configuración de comunidad (colección `community_config`).
 - `/ciudad ver`: la imagen de la ciudad y cuántas parcelas quedan.
 - `/ciudad casa [miembro]`: dónde vive alguien.
 - `/ciudad canal #canal` (administración): el canal donde LOJI mantiene la imagen. Solo la vuelve a dibujar si algo
-  cambió.
+  cambió, o cuando pasa del día a la noche.
+- De 19:00 a 7:00 (hora del servidor, `activity.utc_offset` de la economía) la imagen sale de noche, con las luces
+  encendidas. En la web cada uno ve la hora de su reloj y puede cambiarla con el botón ☀/☾.
 
 ## Para quien programe
 
@@ -48,7 +50,11 @@ configuración de comunidad (colección `community_config`).
 - `core/city/rules.py`: reglas puras (quién puede comprar, renta, gracia).
 - `core/city/service.py`: compra, venta y el barrido de cada hora (renta y gracia). El dinero pasa siempre por
   `core/economy`.
-- `core/city/render.py`: la imagen para Discord. `web/src/pages/city/iso.js` dibuja lo mismo en la web.
+- `core/city/voxel.py` y `core/city/kit.py`: los edificios, hechos con vóxeles (diseños propios). `core/city/sprites.py`
+  los dibuja de día y de noche y los junta en `web/public/city/day.png`, `night.png` y `atlas.json`. Si cambias el kit,
+  vuelve a generarlos con `python -m core.city.sprites` (unos segundos) y súbelos con el resto del código.
+- Qué edificio sale en cada parcela depende solo de su id (`sprites.SpriteFor`), así que la web y Discord coinciden.
+- `core/city/render.py`: la imagen para Discord con esos sprites. `web/src/pages/city/iso.js` dibuja lo mismo en la web.
 - `cogs/Modules/city.py`, `core/web/city.py` y las rutas `/api/city`, `/api/city/buy`, `/api/city/leave`.
 - Las parcelas con dueño están en la colección `city_plots`.
 

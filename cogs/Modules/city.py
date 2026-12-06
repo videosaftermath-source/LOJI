@@ -51,6 +51,16 @@ class City(commands.Cog):
     async def Settings(self, guild_id: int) -> dict:
         return R.Merge((await Store().Get(guild_id))["city"])
 
+    async def Night(self, guild_id: int) -> bool:
+        """Whether it's night in the server's time zone (the economy's activity.utc_offset)."""
+        from core.economy.config import EcoConfig
+
+        try:
+            Offset = int((await EcoConfig().Get(guild_id))["activity"]["utc_offset"])
+        except Exception:
+            Offset = -5
+        return Render.IsNight(Offset)
+
     # ---------------- the picture in its channel ----------------
     @tasks.loop(minutes=5)
     async def Picture(self):
@@ -70,7 +80,8 @@ class City(commands.Cog):
         if not S["enabled"] or not isinstance(Channel, discord.TextChannel):
             return
         Owned = sorted(D["plot"] for D in await Service().Owned(guild.id))
-        Sig = hashlib.sha1(",".join(Owned).encode()).hexdigest()
+        Night = await self.Night(guild.id)
+        Sig = hashlib.sha1((",".join(Owned) + ("|night" if Night else "|day")).encode()).hexdigest()
         Message = None
         if S.get("message_id"):
             try:
@@ -79,7 +90,7 @@ class City(commands.Cog):
                 Message = None
         if Message and not force and self.drawn.get(guild.id) == Sig:
             return
-        Png = await asyncio.to_thread(Render.Draw, set(Owned))
+        Png = await asyncio.to_thread(Render.Draw, set(Owned), night=Night)
         File = discord.File(io.BytesIO(Png), filename="ciudad.png")
         Embed = discord.Embed(color=LOJI_RED, description=(
             f"**{len(Owned)}** de **{len(P.Plots())}** parcelas tienen dueño. "
@@ -148,7 +159,7 @@ class City(commands.Cog):
     async def Ver(self, interaction: discord.Interaction):
         await interaction.response.defer()
         Owned = {D["plot"] for D in await Service().Owned(interaction.guild.id)}
-        Png = await asyncio.to_thread(Render.Draw, Owned)
+        Png = await asyncio.to_thread(Render.Draw, Owned, night=await self.Night(interaction.guild.id))
         Embed = discord.Embed(color=LOJI_RED, description=(
             f"**{len(P.Plots()) - len(Owned)}** parcelas libres." + (f" Cómpralas en **[la web]({Site()})**." if Site() else "")))
         Embed.set_image(url="attachment://ciudad.png")

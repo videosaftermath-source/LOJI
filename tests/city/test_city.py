@@ -228,8 +228,28 @@ def test_discord_trouble_never_frees_a_plot():
 
 
 def test_picture_is_a_png():
-    Png = Render.Draw({"xicheng-1", "gulou-2", "hutongs-5", "sanlitun-1"})
-    assert Png[:8] == b"\x89PNG\r\n\x1a\n" and len(Png) > 50_000
+    for Night in (False, True):
+        Png = Render.Draw({"xicheng-1", "gulou-2", "hutongs-5", "sanlitun-1"}, night=Night)
+        assert Png[:8] == b"\x89PNG\r\n\x1a\n" and len(Png) > 50_000
+
+
+def test_night_follows_the_server_clock():
+    Noon = datetime(2026, 1, 1, 17, tzinfo=timezone.utc)  # 12:00 at UTC-5
+    assert not Render.IsNight(-5, Noon)
+    assert Render.IsNight(-5, Noon + timedelta(hours=8))  # 20:00
+    assert Render.IsNight(-5, Noon - timedelta(hours=7))  # 5:00
+    assert not Render.IsNight(-5, Noon - timedelta(hours=5))  # 7:00
+
+
+def test_every_plot_has_a_sprite_in_the_atlas():
+    from core.city import sprites as S
+
+    Names = S.Atlas()["sprites"]
+    for Plot in P.Plots():
+        for Owned in (False, True):
+            assert S.SpriteFor(Plot, Owned) in Names
+            assert S.SpriteFor(Plot, Owned) == S.SpriteFor(dict(Plot), Owned)  # same answer every time
+    assert all(L["sprite"] in Names for L in S.Landmarks())
 
 
 # ---------------- website ----------------
