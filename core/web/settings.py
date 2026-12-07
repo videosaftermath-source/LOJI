@@ -18,7 +18,9 @@ class WebSettings:
 
     @property
     def redirect_uri(self) -> str:
-        return f"{self.public_url}/api/auth/callback"
+        # A page of the website, not an /api address: browsers distrust a new domain's address that takes a login code
+        # and bounces you elsewhere. The page hands the code to /api/auth/finish.
+        return f"{self.public_url}/entrar"
 
 
 def Load() -> WebSettings | None:

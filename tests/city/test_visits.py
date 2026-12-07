@@ -85,3 +85,10 @@ def test_record_player_playlist():
 
 def test_more_hairstyles():
     assert len(AV.HAIR) >= 16 and {"corto", "largo", "afro", "rapado", "trenza", "chongos"} <= set(AV.HAIR)
+
+
+def test_the_palace_counts_as_a_house_and_the_emperor_can_still_buy():
+    from core.city import home as HM
+
+    assert HM.Special({"emperor": 1, "council": [None, 1]}, 1) == ["palacio", "consejo-2"]
+    assert HM.Special({"emperor": 2}, 1) == []

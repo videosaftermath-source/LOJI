@@ -398,6 +398,7 @@ function Barrios({ city, focus, enter, home, goHome }) {
           <h2>Barrios</h2>
           <p className="ct-muted">{focus ? `Estás en ${city.layout.barrios[focus].name}. Elige una parcela en el mapa.` : "Elige un barrio para entrar y ver sus parcelas."}</p>
         </div>
+        {(city.me.special || []).map((h) => <Link key={h.id} className="ct-home" to={`/ciudad/casa/${h.id}`}>🏯 {h.name}</Link>)}
         {home && <button className="ct-home" onClick={goHome}>🏠 Ir a mi casa · {city.me.plots[0].name}</button>}
       </header>
       <ul className="ct-barrios">

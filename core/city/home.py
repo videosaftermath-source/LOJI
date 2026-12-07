@@ -44,6 +44,17 @@ def UpgradePrice(settings: dict, barrio: str, level: int) -> int | None:
     return max(0, round(R.Price(S, barrio) * float(Mult[level - 1])))
 
 
+def Special(settings: dict, user_id: int) -> list[str]:
+    """The houses that come with a title: the palace for the Emperor, a Council house for each seat. They don't count
+    towards the plots someone may buy, so the Emperor can still have a house and a flat of their own."""
+    S = R.Merge(settings)
+    Out = ["palacio"] if S.get("emperor") and int(S["emperor"]) == user_id else []
+    for i, Seat in enumerate(list(S.get("council") or [])[:COUNCIL_SEATS]):
+        if Seat and int(Seat) == user_id:
+            Out.append(f"consejo-{i + 1}")
+    return Out
+
+
 def Cells(item: str, x: int, y: int, rot) -> set:
     """What a piece takes: floor tiles (x, y), or wall slots ("x" | "y", n)."""
     w, d = F.CATALOG[item][3]

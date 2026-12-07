@@ -84,6 +84,7 @@ class WebCity:
                       "unpaid_weeks": S["unpaid_weeks"], "refund_percent": S["refund_percent"]},
             "me": {"id": str(viewer.id), "balance": Balance, "has_home": Kinds.count("home") >= R.Limit("home", Me),
                    "has_booster": "booster" in Kinds, "has_flat": "apartment" in Kinds,
+                   "special": [{"id": H, "name": HM.SPECIAL[H]} for H in HM.Special(S, viewer.id)],
                    "plots": [{"id": D["plot"], "name": Name(P.Plot(D["plot"])), "refund": R.Refund(S, D.get("price", 0)),
                               "rent_due": R.Aware(D["rent_due"]).isoformat() if D.get("rent_due") else None,
                               "unpaid": int(D.get("unpaid") or 0), "messages": Week.get(D["plot"], 0),
@@ -107,7 +108,10 @@ class WebCity:
         return Out
 
     async def House(self, guild_id: int, user_id: int) -> dict | None:
-        """The member's house, for their profile."""
+        """The member's house, for their profile: the palace or a Council house first, then their plot."""
+        _, S = await self.Settings(guild_id)
+        for H in HM.Special(S, user_id):
+            return {"id": H, "name": HM.SPECIAL[H], "barrio": None, "barrio_name": "Ciudad del Sótano", "special": True}
         for D in await self.city.Mine(guild_id, user_id):
             Plot = P.Plot(D["plot"])
             if Plot and P.BARRIOS[Plot["barrio"]]["kind"] == "home":

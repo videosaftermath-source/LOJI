@@ -250,3 +250,14 @@ def test_login_button_gets_discords_address():
     assert R.status_code == 200 and State and f"state={State}" in R.json()["url"]
     R = client.get(f"/api/auth/callback?code=good&state={State}", follow_redirects=False)
     assert R.status_code == 302 and R.headers["location"] == "/" and client.cookies.get(COOKIE)
+
+
+def test_the_login_page_hands_the_code_over():
+    client, _, _ = Setup()
+    assert WebSettings(SECRET, "cid", "csecret", "https://loji.test", G).redirect_uri == "https://loji.test/entrar"
+    client.post("/api/auth/start", json={})
+    State = client.cookies.get(STATE)
+    assert client.post("/api/auth/finish", json={"code": "good", "state": "otro"}).json() == {"error": "login"}
+    R = client.post("/api/auth/finish", json={"code": "good", "state": State})
+    assert R.status_code == 200 and client.cookies.get(COOKIE)
+    assert client.get("/api/me").status_code == 200
