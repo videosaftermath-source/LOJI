@@ -36,20 +36,30 @@ def marble(x, y):
     return mul(base, 0.96) if (x * 7 + y * 3) % 11 == 0 else base
 
 
+def oak(x, y):
+    return planks(x, y, (196, 160, 116), (172, 136, 96))
+
+
+def slate(x, y):
+    base = (58, 60, 70) if ((x // TILE) + (y // TILE)) % 2 else (66, 68, 80)
+    return mul(base, 1.18) if (x + 2 * y) % 17 == 0 else base
+
+
 def neon_floor(x, y):
     if x % (2 * TILE) == 0 or y % (2 * TILE) == 0:
         return (60, 200, 230) if (x + y) % 4 < 2 else (40, 140, 180)
     return (44, 38, 70) if ((x // TILE) + (y // TILE)) % 2 else (52, 44, 82)
 
 
-def view(w, h, night, seed):
-    """What you see through a window: sky and a skyline of our own (pixel colors by [column][row from the bottom])."""
+def view(w, h, night, seed, high=False):
+    """What you see through a window: sky and a skyline of our own (pixel colors by [column][row from the bottom]).
+    high: from up a tower, the city lies low."""
     rnd = random.Random(seed)
     top, low = ((14, 18, 52), (44, 40, 96)) if night else ((96, 170, 230), (190, 224, 240))
     cols = [[mix(top, low, k / max(1, h - 1) * -1 + 1) for k in range(h)] for _ in range(w)]
     x = 0
     while x < w:
-        bw, bh = rnd.randint(2, 5), rnd.randint(h // 4, h * 3 // 4)
+        bw, bh = rnd.randint(2, 5), (rnd.randint(2, max(3, h // 3)) if high else rnd.randint(h // 4, h * 3 // 4))
         shade = (30, 30, 52) if night else rnd.choice([(150, 160, 180), (130, 140, 166), (170, 176, 190)])
         for i in range(x, min(w, x + bw)):
             for k in range(bh):
@@ -64,13 +74,14 @@ def view(w, h, night, seed):
     return cols
 
 
-def window(m, wall, a, z0, w, h, night, frame=(240, 236, 228), lattice=None):
-    V = view(w, h, night, a * 7 + w)
+def window(m, wall, a, z0, w, h, night, frame=(240, 236, 228), lattice=None, mullion=None, high=False):
+    """mullion: a thin frame bar every that many voxels (the glass walls of the áticos)."""
+    V = view(w, h, night, a * 7 + w, high)
     for i in range(-1, w + 1):
         for k in range(-1, h + 1):
             edge = i in (-1, w) or k in (-1, h)
-            bar = lattice and (i % 4 == 0 or k % 4 == 0)
-            c = frame if edge else (lattice if bar else V[i][k])
+            bar = (lattice and (i % 4 == 0 or k % 4 == 0)) or (mullion and i > 0 and i % mullion == 0)
+            c = frame if edge else ((lattice or frame) if bar else V[i][k])
             p = (a + i, 0, z0 + k) if wall == "y" else (0, a + i, z0 + k)
             m.put(*p, c, glow=False if (edge or bar) else (True if night else "keep"))
     for i in range(-2, w + 2):  # sill
@@ -97,6 +108,12 @@ ROOMS = {
                 "lattice": LACQ},
     "consejo": {"name": "Residencia del Consejo", "w": 10, "d": 9, "floor": planks, "wall": (150, 36, 40), "trim": GOLD,
                 "windows": [("y", 34, 7, 20, 14), ("x", 44, 7, 16, 14)], "frame": LACQ, "lattice": LACQ},
+    # The apartments of the Torres Jingshan: a modern flat and, at the top of each tower, the ático with glass walls.
+    "piso": {"name": "Apartamento", "w": 8, "d": 7, "floor": oak, "wall": (226, 224, 218), "trim": (64, 68, 78),
+             "windows": [("y", 26, 5, 30, 18), ("x", 30, 8, 14, 13)], "frame": (64, 68, 78), "high": True},
+    "atico": {"name": "Ático", "w": 13, "d": 11, "floor": slate, "wall": (40, 42, 52), "trim": (20, 22, 28),
+              "windows": [("y", 4, 3, 70, 21), ("x", 4, 3, 60, 21)], "frame": (24, 26, 34), "mullion": 10,
+              "high": True, "glow": LIT},
 }
 LEVELS = ["nivel1", "nivel2", "nivel3"]
 
@@ -113,7 +130,10 @@ def Room(kind: str, night=False) -> Model:
     m.box(0, 0, 1, W, 2, 3, R["trim"])
     m.box(0, 0, 1, 2, D, 3, R["trim"])
     for wall, a, z, w, h in R["windows"]:
-        window(m, wall, a, z, w, h, night, R.get("frame", (240, 236, 228)), R.get("lattice"))
+        window(m, wall, a, z, w, h, night, R.get("frame", (240, 236, 228)), R.get("lattice"), R.get("mullion"), R.get("high", False))
+    if R.get("glow"):  # a warm line of light along the ceiling
+        strip(m, "y", 2, W, WALL_H - 1, R["glow"])
+        strip(m, "x", 2, D, WALL_H - 1, R["glow"])
     if R.get("neon"):
         strip(m, "y", 2, W, WALL_H - 1, MAGENTA)
         strip(m, "x", 2, D, WALL_H - 1, CYAN)

@@ -117,7 +117,7 @@ class City(commands.Cog):
         Png = await asyncio.to_thread(Render.Draw, set(Owned), night=Night)
         File = discord.File(io.BytesIO(Png), filename="ciudad.png")
         Embed = discord.Embed(color=LOJI_RED, description=(
-            f"**{len(Owned)}** de **{len(P.Plots())}** parcelas tienen dueño. "
+            f"**{sum(map(P.OnMap, Owned))}** de **{len(P.Plots())}** parcelas tienen dueño. "
             "Compra la tuya con tus monedas" + (f" en **[la web]({Site()})**." if Site() else " en la web del servidor.")))
         Embed.set_image(url="attachment://ciudad.png")
         Embed.set_footer(text="Se actualiza cada 5 minutos")
@@ -181,7 +181,7 @@ class City(commands.Cog):
         Owned = {D["plot"] for D in await Service().Owned(interaction.guild.id)}
         Png = await asyncio.to_thread(Render.Draw, Owned, night=await self.Night(interaction.guild.id))
         Embed = discord.Embed(color=LOJI_RED, description=(
-            f"**{len(P.Plots()) - len(Owned)}** parcelas libres." + (f" Cómpralas en **[la web]({Site()})**." if Site() else "")))
+            f"**{len(P.Plots()) - sum(map(P.OnMap, Owned))}** parcelas libres." + (f" Cómpralas en **[la web]({Site()})**." if Site() else "")))
         Embed.set_image(url="attachment://ciudad.png")
         await interaction.followup.send(embed=Embed, file=discord.File(io.BytesIO(Png), filename="ciudad.png"))
 
@@ -193,7 +193,7 @@ class City(commands.Cog):
         if not Docs:
             Text = "Todavía no tienes casa." if Who_ == interaction.user else f"{Who_.mention} todavía no tiene casa."
             return await interaction.response.send_message(Text, ephemeral=True)
-        Lines = [f"🏠 **{Name(P.Plot(D['plot']))}** · {P.BARRIOS[D['barrio']]['about']}" for D in Docs if P.Plot(D["plot"])]
+        Lines = [f"{'🏠' if P.OnMap(D['plot']) else '🏢'} **{Name(P.Plot(D['plot']))}** · {P.BARRIOS[D['barrio']]['about']}" for D in Docs if P.Plot(D["plot"])]
         Embed = discord.Embed(color=LOJI_RED, title=f"La casa de {Who_.display_name}", description="\n".join(Lines))
         Embed.set_thumbnail(url=Who_.display_avatar.url)
         await interaction.response.send_message(embed=Embed)

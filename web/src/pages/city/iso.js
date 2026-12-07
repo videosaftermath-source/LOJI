@@ -11,6 +11,7 @@ export function toMap(wx, wy) {
 export const BARRIO_COLORS = {
   hutongs: "#d8ae6a", gulou: "#c86cff", sanlitun: "#ff5fa2",
   xicheng: "#6fae6a", dongcheng: "#5aa39a", fengtai: "#87b85a", guomao: "#4f9a7a",
+  torres: "#8fb4d8", aticos: "#f2c14e", // the apartments
 };
 const GROUND = {
   hutongs: [64, 52, 44], gulou: [52, 36, 66], sanlitun: [70, 38, 54],

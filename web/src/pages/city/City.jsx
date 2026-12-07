@@ -13,7 +13,7 @@ const LANDMARK_INFO = {
   council: ["Consejo Supremo", "Cinco residencias junto a los lagos, reservadas para el Consejo."],
   plaza: ["Plaza del Sótano", "La zona social: avatares, juegos y eventos. Muy pronto."],
   park: ["Parque Jingshan", "Un respiro verde al norte del palacio."],
-  tower: ["Torres Jingshan", "Edificios con 9 pisos y un penthouse de alquiler semanal. Muy pronto."],
+  tower: ["Torres Jingshan", "Apartamentos y un ático en lo más alto de cada torre."],
 };
 
 function inRect(u, v, [x, y, w, h]) {
@@ -39,6 +39,8 @@ export default function City() {
   const [focus, setFocus] = useState(null); // barrio id, or null for the whole city
   const [selected, setSelected] = useState(null); // plot id
   const [landmark, setLandmark] = useState(null);
+  const [tower, setTower] = useState(null); // tower number
+  const [unit, setUnit] = useState(null); // apartment id
   const [hover, setHover] = useState(null); // {kind, id, x, y}
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -106,6 +108,8 @@ export default function City() {
       cam.current = overview();
       inited.current = true;
       const asked = city.plots.find((p) => p.id === params.get("parcela"));
+      const flat = city.units.find((u) => u.id === params.get("parcela"));
+      if (flat) { setTower(flat.tower); setUnit(flat.id); }
       if (asked) {
         enter(asked.barrio);
         setSelected(asked.id);
@@ -189,9 +193,9 @@ export default function City() {
       if (p) return { kind: "plot", id: p.id, x: sx, y: sy };
     }
     const [u, v] = toMap(wx, wy);
-    for (const t of city.layout.towers) {
+    for (const [i, t] of city.layout.towers.entries()) {
       const [tx, ty] = iso(t.x + 1.5, t.y + 1.5);
-      if (Math.abs(wx - tx) < 16 && wy < ty + 8 && wy > ty - 100) return { kind: "landmark", id: "tower", x: sx, y: sy };
+      if (Math.abs(wx - tx) < 16 && wy < ty + 8 && wy > ty - 100) return { kind: "tower", id: i + 1, x: sx, y: sy };
     }
     for (const k of ["palace", "council", "plaza", "park"]) if (inRect(u, v, city.layout.landmarks[k].rect)) return { kind: "landmark", id: k, x: sx, y: sy };
     const b = barrioAt(city.layout, u, v);
@@ -225,11 +229,13 @@ export default function City() {
     if (!h) return;
     if (h.kind === "barrio" && !plotMode()) return enter(h.id);
     if (h.kind === "barrio") { if (h.id !== focus) enter(h.id); return; }
-    if (h.kind === "landmark") { setSelected(null); setLandmark(h.id); return; }
+    if (h.kind === "landmark") { setSelected(null); setTower(null); setLandmark(h.id); return; }
+    if (h.kind === "tower") { setSelected(null); setLandmark(null); setUnit(null); setTower(h.id); return; }
     if (h.kind === "plot") {
       const p = byId[h.id];
       if (focus && p.barrio !== focus) return enter(p.barrio);
       setLandmark(null);
+      setTower(null);
       setSelected(h.id);
     }
   };
@@ -258,7 +264,7 @@ export default function City() {
     setNotice(null);
     try {
       const r = await api(`/city/${kind}`, { method: "POST", body: { plot } });
-      setNotice(kind === "buy" ? { ok: true, text: `¡${r.name} es tuya! Bienvenido al barrio.` } : { ok: true, text: `Dejaste la parcela. Te devolvimos ${formatNumber(r.refund)}.` });
+      setNotice(kind === "buy" ? { ok: true, text: plot.startsWith("torre") ? `¡${r.name} es tuyo! Bienvenido a la torre.` : `¡${r.name} es tuya! Bienvenido al barrio.` } : { ok: true, text: `Dejaste la parcela. Te devolvimos ${formatNumber(r.refund)}.` });
       setBalance?.(r.balance);
       setConfirm(null);
       await load();
@@ -275,7 +281,8 @@ export default function City() {
 
   const free = city.plots.filter((p) => !p.owner).length;
   const P = byId[selected];
-  const home = city.me.plots[0] && byId[city.me.plots[0].id];
+  const home = byId[city.me.plots.find((x) => byId[x.id])?.id];
+  const U = unit && city.units.find((u) => u.id === unit);
   const cursor = hover ? "pointer" : "grab";
 
   return (
@@ -312,12 +319,16 @@ export default function City() {
               <button onClick={() => zoom(1 / 1.3)} aria-label="Alejar">−</button>
             </div>
           </div>
-          {!focus && !P && !landmark && <p className="ct-hint">Pasa el cursor por un barrio y haz clic para entrar · rueda para hacer zoom · arrastra para moverte</p>}
-          {(P || landmark || notice) && (
+          {!focus && !P && !landmark && !tower && <p className="ct-hint">Pasa el cursor por un barrio y haz clic para entrar · rueda para hacer zoom · arrastra para moverte</p>}
+          {(P || landmark || tower || notice) && (
             <div className="ct-float">
               {notice && <p className={`ct-notice ${notice.ok ? "ok" : "bad"}`}>{notice.text}</p>}
               {P ? (
                 <PlotCard p={P} city={city} confirm={confirm} setConfirm={setConfirm} busy={busy} act={act} close={() => setSelected(null)} />
+              ) : U ? (
+                <PlotCard p={U} city={city} confirm={confirm} setConfirm={setConfirm} busy={busy} act={act} close={() => { setUnit(null); setConfirm(null); }} />
+              ) : tower ? (
+                <TowerCard n={tower} city={city} pick={(id) => { setConfirm(null); setUnit(id); }} close={() => setTower(null)} />
               ) : landmark ? (
                 <section className="ct-card">
                   <h2>{LANDMARK_INFO[landmark][0]}</h2>
@@ -341,7 +352,7 @@ export default function City() {
           <section className="ct-card ct-rules">
             <h3>Cómo funciona</h3>
             <ul>
-              <li>Una casa por persona. Los boosters pueden tener además una parcela en la Torre del Tambor.</li>
+              <li>Una casa por persona (dos para boosters) y un apartamento en las Torres Jingshan. Los boosters pueden tener además una parcela en la Torre del Tambor.</li>
               <li>La renta es semanal y <b>gratis con {city.rules.active_messages} mensajes</b> esa semana. Si no llegas, se cobra el {city.rules.rent_percent}% del precio.</li>
               <li>{city.rules.unpaid_weeks} semanas sin poder pagar y la parcela vuelve a estar en venta.</li>
               <li>Si pierdes el rol que pide tu barrio, tienes {city.rules.grace_hours} horas para recuperarlo.</li>
@@ -361,6 +372,9 @@ function Tip({ hover, city, byId, focus }) {
     const b = city.layout.barrios[hover.id];
     const ps = city.plots.filter((p) => p.barrio === hover.id);
     body = <><b>{b.name}</b><span>{ps.filter((p) => !p.owner).length} libres · {focus === hover.id ? b.about : "clic para entrar"}</span></>;
+  } else if (hover.kind === "tower") {
+    const us = city.units.filter((u) => u.tower === hover.id);
+    body = <><b>Torre {hover.id}</b><span>{us.filter((u) => !u.owner).length} de {us.length} libres · clic para ver</span></>;
   } else if (hover.kind === "landmark") {
     body = <><b>{LANDMARK_INFO[hover.id][0]}</b><span>clic para ver</span></>;
   } else {
@@ -404,14 +418,16 @@ function Barrios({ city, focus, enter, home, goHome }) {
 }
 
 function PlotCard({ p, city, confirm, setConfirm, busy, act, close }) {
-  const b = city.layout.barrios[p.barrio], info = city.barrios[p.barrio];
+  const flat = Boolean(p.tower);
+  const b = flat ? { name: `Torre ${p.tower}`, kind: "apartment" } : city.layout.barrios[p.barrio], info = city.barrios[p.barrio];
   const mine = city.me.plots.find((x) => x.id === p.id);
-  const homeTaken = b.kind === "home" ? city.me.has_home : city.me.has_booster;
+  const homeTaken = { home: city.me.has_home, booster: city.me.has_booster, apartment: city.me.has_flat }[b.kind];
   let problem = null;
   if (!p.owner) {
     if (!city.enabled) problem = "La ciudad está cerrada por ahora.";
     else if (info.locked) problem = info.locked;
-    else if (homeTaken) problem = b.kind === "home" ? "Ya tienes casa. Déjala antes de comprar otra." : "Ya tienes tu parcela de booster.";
+    else if (homeTaken && flat) problem = "Ya tienes apartamento. Déjalo antes de comprar otro.";
+    else if (homeTaken) problem = b.kind !== "home" ? "Ya tienes tu parcela de booster." : city.me.plots.filter((x) => city.layout.barrios[x.id.split("-")[0]]?.kind === "home").length > 1 ? "Ya tienes tus 2 casas." : "Ya tienes casa. Déjala antes de comprar otra.";
     else if (city.me.balance < p.price) problem = `Te faltan ${formatNumber(p.price - city.me.balance)}.`;
   }
   return (
@@ -420,15 +436,15 @@ function PlotCard({ p, city, confirm, setConfirm, busy, act, close }) {
         <span className="ct-chip">{b.name}</span>
         <button className="ct-x" onClick={close} aria-label="Cerrar">×</button>
       </header>
-      <h2>{b.name} <em>#{p.n}</em></h2>
+      <h2>{flat ? p.name : <>{b.name} <em>#{p.n}</em></>}</h2>
       {p.owner ? (
         <div className="ct-owner">
           {p.owner.avatar && <img src={p.owner.avatar} alt="" />}
-          <span><small>{mine ? "Tu casa" : "Aquí vive"}</small><b>{p.owner.name}</b></span>
+          <span><small>{mine ? (flat ? "Tu apartamento" : "Tu casa") : "Aquí vive"}</small><b>{p.owner.name}</b></span>
         </div>
       ) : null}
       {p.owner ? (
-        <Link className={mine ? "ct-buy hm-enter" : "ct-ghost hm-enter"} to={`/ciudad/casa/${p.id}`}>{mine ? "Entrar en mi casa" : "Visitar la casa"}</Link>
+        <Link className={mine ? "ct-buy hm-enter" : "ct-ghost hm-enter"} to={`/ciudad/casa/${p.id}`}>{mine ? (flat ? "Entrar en mi apartamento" : "Entrar en mi casa") : (flat ? "Visitar" : "Visitar la casa")}</Link>
       ) : (
         <dl className="ct-facts">
           <div><dt>Precio</dt><dd><Money value={p.price} currency={city.currency} /></dd></div>
@@ -445,12 +461,12 @@ function PlotCard({ p, city, confirm, setConfirm, busy, act, close }) {
           </p>
           {confirm === "leave" ? (
             <div className="ct-confirm">
-              <p>¿Seguro? Te devolvemos <Money value={mine.refund} currency={city.currency} /> y la parcela queda en venta.</p>
-              <button className="ct-danger" disabled={busy} onClick={() => act("leave", p.id)}>Sí, dejar la parcela</button>
+              <p>¿Seguro? Te devolvemos <Money value={mine.refund} currency={city.currency} /> y {flat ? "el apartamento" : "la parcela"} queda en venta.</p>
+              <button className="ct-danger" disabled={busy} onClick={() => act("leave", p.id)}>{flat ? "Sí, dejarlo" : "Sí, dejar la parcela"}</button>
               <button className="ct-ghost" onClick={() => setConfirm(null)}>Cancelar</button>
             </div>
           ) : (
-            <button className="ct-ghost" onClick={() => setConfirm("leave")}>Dejar parcela</button>
+            <button className="ct-ghost" onClick={() => setConfirm("leave")}>{flat ? "Dejar apartamento" : "Dejar parcela"}</button>
           )}
         </>
       )}
@@ -465,6 +481,34 @@ function PlotCard({ p, city, confirm, setConfirm, busy, act, close }) {
       ) : (
         <button className="ct-buy" onClick={() => setConfirm("buy")}>Comprar por {formatNumber(p.price)}</button>
       ))}
+    </section>
+  );
+}
+
+function TowerCard({ n, city, pick, close }) {
+  const us = city.units.filter((u) => u.tower === n).sort((a, b) => b.n - a.n);
+  return (
+    <section className="ct-card ct-plot ct-tower" style={{ "--bc": BARRIO_COLORS.torres }}>
+      <header>
+        <span className="ct-chip">Torres Jingshan</span>
+        <button className="ct-x" onClick={close} aria-label="Cerrar">×</button>
+      </header>
+      <h2>Torre {n}</h2>
+      <p className="ct-muted">Un apartamento por persona. Elige uno para verlo.</p>
+      <ul className="ct-units">
+        {us.map((u) => (
+          <li key={u.id}>
+            <button className={`ct-unit${u.barrio === "aticos" ? " top" : ""}${u.mine ? " mine" : ""}`} onClick={() => pick(u.id)}>
+              <span className="ct-unit-n">{u.barrio === "aticos" ? "Ático" : `Apto ${u.n}`}</span>
+              {u.owner ? (
+                <span className="ct-unit-who">{u.owner.avatar && <img src={u.owner.avatar} alt="" />}{u.mine ? "Tú" : u.owner.name}</span>
+              ) : (
+                <span className="ct-unit-free">Libre · <Money value={u.price} currency={city.currency} /></span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

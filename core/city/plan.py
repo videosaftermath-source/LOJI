@@ -33,7 +33,12 @@ BARRIOS = {
     "dongcheng": {"name": "Dongcheng", "kind": "home", "about": "Residencial del este"},
     "fengtai": {"name": "Fengtai", "kind": "home", "about": "Residencial del suroeste"},
     "guomao": {"name": "Guomao", "kind": "home", "about": "Residencial del sureste"},
+    # Not on the ground: the apartments inside the 7 Torres Jingshan ("apartment": one per member, besides the house).
+    "torres": {"name": "Torres Jingshan", "kind": "apartment", "about": "Apartamentos en las torres"},
+    "aticos": {"name": "Áticos", "kind": "apartment", "about": "El piso más alto de cada torre"},
 }
+MAP_BARRIOS = {K: V for K, V in BARRIOS.items() if V["kind"] != "apartment"}
+APARTMENTS = 10  # per tower, plus its ático
 LANDMARKS = {
     "palace": {"name": "Ciudad Prohibida del Sótano", "rect": PALACE},
     "emperor": {"name": "Residencia del Emperador", "rect": (43.6, 30.6, 12.8, 9.0)},
@@ -109,8 +114,24 @@ def Plots() -> tuple[dict, ...]:
 
 
 @lru_cache(maxsize=1)
+def Units() -> tuple[dict, ...]:
+    """The apartments: APARTMENTS per tower ("torre2-7") and its ático ("torre2-atico")."""
+    Out = []
+    for t, (x, y) in enumerate(TOWERS, 1):
+        for k in range(1, APARTMENTS + 1):
+            Out.append({"id": f"torre{t}-{k}", "barrio": "torres", "n": k, "tower": t, "x": x, "y": y, "size": 0})
+        Out.append({"id": f"torre{t}-atico", "barrio": "aticos", "n": APARTMENTS + 1, "tower": t, "x": x, "y": y, "size": 0})
+    return tuple(Out)
+
+
+@lru_cache(maxsize=1)
 def ById() -> dict[str, dict]:
-    return {P["id"]: P for P in Plots()}
+    return {P["id"]: P for P in (*Plots(), *Units())}
+
+
+def OnMap(plot_id: str) -> bool:
+    """A plot on the ground (not an apartment)."""
+    return (Plot(plot_id) or {}).get("barrio") in MAP_BARRIOS
 
 
 def Plot(plot_id: str) -> dict | None:
@@ -118,7 +139,7 @@ def Plot(plot_id: str) -> dict | None:
 
 
 def Counts() -> dict[str, int]:
-    Out = {B: 0 for B in BARRIOS}
+    Out = {B: 0 for B in MAP_BARRIOS}
     for P in Plots():
         Out[P["barrio"]] += 1
     return Out
@@ -135,5 +156,6 @@ def Layout() -> dict:
         "towers": [{"x": x, "y": y, "name": f"{TOWER_NAME} {i + 1}"} for i, (x, y) in enumerate(TOWERS)],
         "council": [{"x": x, "y": y} for x, y in COUNCIL],
         "landmarks": {K: {"name": V["name"], "rect": V["rect"]} for K, V in LANDMARKS.items()},
-        "barrios": {K: {"name": V["name"], "kind": V["kind"], "about": V["about"]} for K, V in BARRIOS.items()},
+        "barrios": {K: {"name": V["name"], "kind": V["kind"], "about": V["about"]} for K, V in MAP_BARRIOS.items()},
+        "apartments": APARTMENTS,
     }

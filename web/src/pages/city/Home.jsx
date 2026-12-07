@@ -209,7 +209,7 @@ export default function Home() {
           <Link to={data.barrio ? `/ciudad?parcela=${data.home}` : "/ciudad"} className="ct-back-link">← Ciudad</Link>
           <h1 className="sx-title">{data.name}</h1>
           <p className="ct-muted">
-            {Room.name}{data.barrio && !["gulou", "sanlitun"].includes(data.barrio) ? ` · nivel ${data.level}` : ""}
+            {Room.name}{data.barrio && !["gulou", "sanlitun", "torres", "aticos"].includes(data.barrio) ? ` · nivel ${data.level}` : ""}
             {data.owner ? <> · vive aquí <b>{data.owner.name}</b></> : " · sin dueño todavía"}
           </p>
         </div>
