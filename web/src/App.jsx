@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { NavLink, Route, Routes, useSearchParams, Link, useLocation } from "react-router-dom";
+import { NavLink, Route, Routes, useSearchParams, Link, useLocation, useNavigate, Navigate } from "react-router-dom";
 import { api, login, LOGIN_URL } from "./api.js";
+import { musicFor } from "./music.js";
 import { Icon } from "./components/Icons.jsx";
 import { SymbolDefs } from "./components/Symbols.jsx";
 import Disclosure from "./components/Disclosure.jsx";
@@ -62,7 +63,11 @@ export default function App() {
   const [me, setMe] = useState(undefined); // undefined = loading, null = logged out
   const [error, setError] = useState(null);
   const [params] = useSearchParams();
-  const inCasino = useLocation().pathname.startsWith("/casino");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const inCasino = location.pathname.startsWith("/casino");
+  // Background music for each section (src/music.js)
+  useEffect(() => { if (me !== undefined) musicFor(location.pathname, me === null); }, [location.pathname, me === null, me === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
   useSmoothScroll();
 
   const load = useCallback(async () => {
@@ -79,14 +84,14 @@ export default function App() {
     // Back from Discord (/entrar?code=...): hand the code to the bot, take it off the address bar and come in.
     const q = new URLSearchParams(window.location.search);
     if (window.location.pathname === "/entrar" && (q.get("code") || q.get("error"))) {
-      window.history.replaceState(null, "", "/");
+      navigate("/ciudad", { replace: true }); // logged in, you start in the city (through the router, or it would still think it's on /entrar)
       api("/auth/finish", { method: "POST", body: { code: q.get("code"), state: q.get("state"), error: q.get("error") } })
         .then(() => load())
         .catch((e) => { setMe(null); setError(ERRORS[e.message] || ERRORS.login); });
       return;
     }
     load();
-  }, [load]);
+  }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Avatars that fail to load (deleted or expired) become a plain circle instead of a broken image.
   useEffect(() => {
@@ -149,6 +154,7 @@ export default function App() {
           ) : (
             <Routes>
               <Route path="/" element={<Profile />} />
+              <Route path="/entrar" element={<Navigate to="/ciudad" replace />} />
               <Route path="/perfil/:id" element={<Profile />} />
               <Route path="/ranking" element={<Leaderboard />} />
               <Route path="/casino" element={<Lobby />} />

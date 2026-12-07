@@ -180,3 +180,27 @@ Para **apagar la web**, borra `WEB_SECRET` del `.env` y reinicia. El bot sigue f
 ## Lo que viene
 
 1. **Suspensiones desde la web**: aparcado por ahora (se siguen haciendo en Discord).
+
+## Música de fondo
+
+Cada sección tiene su canción, en bucle y a volumen bajo:
+
+| Sección | Canción |
+|---|---|
+| Entrada (sin sesión) | Paz eterna |
+| Perfil | La canción de cuna del campesino |
+| Ciudad | Al azar: Zen, Festival de la luna o Linternas en el cielo |
+| Casas | Juramento del jardín de los melocotones |
+| Avatar | Flores de loto |
+| Casino | Al azar: Tres reyes o Dinastía |
+| Gacha | Buda sonriente |
+| Ranking | Mandato del Cielo |
+| VIP | Ceremonia del té |
+| Staff | Las formas de razonar |
+
+- La música empieza con el primer toque o clic, porque los navegadores no dejan sonar una página sola.
+- El botón de sonido de arriba la apaga, junto con los sonidos del casino.
+- Mientras suena el tocadiscos de una casa, la música de fondo se calla.
+- Las canciones están en `web/music/*.m4a` y se guardan en Workers KV (binding `MUSIC`), porque no caben dentro del Worker.
+- Si cambias una canción, súbela con `npm run music:upload` (dentro de `web/`).
+- Qué canción va en cada sección se decide en `web/src/music.js`.
