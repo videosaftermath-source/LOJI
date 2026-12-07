@@ -82,7 +82,7 @@ def PrizeText(guild: discord.Guild, prize: dict) -> str:
     if int(prize.get("coins") or 0):
         Parts.append(f"{Coins(prize['coins'])} monedas")
     if float(prize.get("x") or 1) > 1:
-        Parts.append(f"x{float(prize['x']):g} de puntos esta semana")
+        Parts.append(f"x{float(prize['x']):g} en monedas esta semana")
     return " · ".join(Parts)
 
 
@@ -108,6 +108,7 @@ class WeeklyTop(commands.Cog):
             try:
                 Config = await Store().Get(Guild.id)
                 S = Config["weekly"]
+                W.Remember(Guild.id, S)
                 if not S["enabled"]:
                     continue
                 Offset = Config["levels"].get("utc_offset") or 0
@@ -169,6 +170,7 @@ class WeeklyTop(commands.Cog):
             New = W.NextClose(max(W.Now(), Close), S, Offset)
             await Store().Set(guild.id, "weekly", {"next_close": New, "last_week": Week, "winners": [M.id for M, _ in Top],
                                                    "bonus": Bonus, "bonus_until": New})
+            W.Remember(guild.id, {**S, "bonus": Bonus, "bonus_until": New})
             # Only this week and the one that just ended are kept.
             await Db()[W.WEEK].delete_many({"guild_id": guild.id, "week": {"$nin": [Week, W.WeekId(New)]}})
             Channel = guild.get_channel(S.get("channel") or 0)

@@ -34,6 +34,18 @@ def test_weekly_dates_and_prizes():
         W.ParseTime("25:00")
     Bonus = {**S, "bonus": {"5": 1.2}, "bonus_until": T + timedelta(days=1)}
     assert W.Bonus(Bonus, 5, T) == 1.2 and W.Bonus(Bonus, 6, T) == 1.0 and W.Bonus(Bonus, 5, T + timedelta(days=2)) == 1.0
+    # The podium prize multiplies coins (economy), not points
+    from types import SimpleNamespace as NS
+
+    from core.economy import boost
+    W.Remember(77, {**Bonus, "enabled": True, "bonus_until": W.Now() + timedelta(days=1)})
+    try:
+        Cfg = {"booster": {"enabled": False, "multiplier": 1.3}}
+        Who = NS(id=5, guild=NS(id=77), roles=[], premium_since=None)
+        assert W.CoinBonus(77, 5) == 1.2 and W.CoinBonus(77, 6) == 1.0 and boost.EarningsMultiplier(Who, Cfg) == 1.2
+    finally:
+        W.Remember(77, None)
+    assert W.CoinBonus(77, 5) == 1.0
     assert W.Prize(S, 1)["coins"] == 5000 and W.Prize(S, 8) == {"roles": [], "coins": 0, "x": 1.0}
     assert W.Prize({"prizes": [{"role": 7, "coins": 1}]}, 1)["roles"] == [7]  # prizes saved before (one role) still work
     assert W.PrizeRoles({"roles": [1, 2, 2, 3, 4]}) == [1, 2, 3] and W.AllPrizeRoles({"prizes": [{"roles": [1, 2]}, {"role": 5}]}) == {1, 2, 5}

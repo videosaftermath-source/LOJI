@@ -6,7 +6,7 @@ Los dos se configuran en `/config` → 🎉 Crecimiento y Entretenimiento.
 - **Qué cuenta:** solo los puntos ganados **chateando** esa semana (incluidos los multiplicadores). Los que da el staff con `/niveles puntos` no cuentan.
 - **Cierre:** el día y la hora que elijas (por defecto, **domingo 23:59** en la hora del servidor). Al cerrar, LOJI:
   1. quita los roles de premio a los ganadores de la semana anterior;
-  2. da los premios del **top N** (3 por defecto): el **rol de ganadores** para todos, **hasta 3 roles por puesto** (opcionales), **monedas** y un **multiplicador de puntos** para la semana siguiente;
+  2. da los premios del **top N** (3 por defecto): el **rol de ganadores** para todos, **hasta 3 roles por puesto** (opcionales), **monedas** y un **multiplicador de monedas** (economía) para la semana siguiente: se aplica a lo que da la economía (trabajo, diario, chat, voz, mascotas) junto a los de booster/VIP y tag; los puntos no cambian;
   3. publica el **podio en imagen** (los 3 primeros con avatar, apodo y puntos, sobre uno de los 12 fondos) con la lista de premios, mencionando a los ganadores;
   4. empieza una semana nueva.
 - Quien se fue del servidor no cuenta para el podio.

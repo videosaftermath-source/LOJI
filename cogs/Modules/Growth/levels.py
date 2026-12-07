@@ -112,8 +112,7 @@ class Levels(commands.Cog):
         if amount is None:
             Weekly = await WeeklySettings(member.guild.id)
             Time, _ = L.TimeBonus(s, L.Now())
-            Prize = W.Bonus(Weekly, member.id, L.Now())  # last week's podium: a multiplier this week
-            amount = L.Grant(s, L.Multiplier(Roles, s["multipliers"], IsSupporter(member.guild.id, member.id), s["supporter_bonus"]) * Time * Prize)
+            amount = L.Grant(s, L.Multiplier(Roles, s["multipliers"], IsSupporter(member.guild.id, member.id), s["supporter_bonus"]) * Time)
         if Weekly is not None and Weekly.get("enabled"):  # only points earned chatting count for the weekly top
             Week = W.CurrentWeek(L.Now(), Weekly, s.get("utc_offset") or 0)
             await Db()[W.WEEK].update_one({"guild_id": member.guild.id, "week": Week, "user_id": member.id}, {"$inc": {"xp": amount}}, upsert=True)

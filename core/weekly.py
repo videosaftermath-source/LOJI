@@ -1,7 +1,7 @@
 """
 The weekly top: points earned chatting during the week (apart from the total). When the week closes (a day and
-hour of the server's choice), the top N get prizes: a shared "Top semanal" role, a role per position, coins and a
-points multiplier for the following week. LOJI posts the podium as an image and starts a new week.
+hour of the server's choice), the top N get prizes: a shared "Top semanal" role, up to 3 roles per position, coins and a
+coin (economy) multiplier for the following week. LOJI posts the podium as an image and starts a new week.
 
 Pure logic here (no Discord), so it can be tested.
 """
@@ -17,7 +17,7 @@ SETTINGS = {
     "channel": None,  # where the podium is posted
     "role": None,  # the "Top semanal" role for every winner (kept for the week)
     "positions": 3,
-    "prizes": [  # one per position: an extra role, coins, and a points multiplier for the next week
+    "prizes": [  # one per position: up to 3 roles, coins, and a coin multiplier for the next week
         {"roles": [], "coins": 5000, "x": 1.2},
         {"roles": [], "coins": 3000, "x": 1.1},
         {"roles": [], "coins": 1500, "x": 1.0},
@@ -85,6 +85,24 @@ def Bonus(s: dict, user_id: int, now: datetime) -> float:
     if not Until or now >= Until:
         return 1.0
     return float((s.get("bonus") or {}).get(str(user_id), 1.0))
+
+
+# In memory: each server's podium bonus, read by the economy on every payout (it can't wait for the database).
+_bonus: dict[int, dict] = {}
+
+
+def Remember(guild_id: int, s: dict | None):
+    """Keeps the podium bonus of a server (called by the weekly loop every minute and at each close)."""
+    if s and s.get("enabled") and s.get("bonus"):
+        _bonus[guild_id] = {"bonus": dict(s["bonus"]), "bonus_until": s.get("bonus_until")}
+    else:
+        _bonus.pop(guild_id, None)
+
+
+def CoinBonus(guild_id: int, user_id: int, now: datetime | None = None) -> float:
+    """Last week's podium: a multiplier on the coins earned this week."""
+    S = _bonus.get(guild_id)
+    return Bonus(S, user_id, now or Now()) if S else 1.0
 
 
 MAX_PRIZE_ROLES = 3

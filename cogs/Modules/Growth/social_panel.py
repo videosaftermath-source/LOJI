@@ -101,7 +101,7 @@ async def WeeklyEmbed(guild: discord.Guild) -> discord.Embed:
         P = W.Prize(S, Place)
         Roles = " ".join(R_.mention for R_ in (guild.get_role(I) for I in P["roles"]) if R_)
         Parts = [X for X in (Roles, f"{Coins(P['coins'])} monedas" if int(P.get("coins") or 0) else "",
-                             f"x{float(P['x']):g} la semana siguiente" if float(P.get("x") or 1) > 1 else "") if X]
+                             f"x{float(P['x']):g} en monedas la semana siguiente" if float(P.get("x") or 1) > 1 else "") if X]
         Lines.append(f"`#{Place}` " + (" · ".join(Parts) or "*solo el rol de ganadores*"))
     embed.add_field(name=f"Premios (top {S['positions']})", value="\n".join(Lines)[:1024], inline=False)
     Ids = [I for I, _ in R.BANNER_LIST]
@@ -209,7 +209,7 @@ class PrizeModal(ui.Modal):
         self.role = ui.RoleSelect(min_values=0, max_values=W.MAX_PRIZE_ROLES, required=False, default_values=Defaults)
         self.add_item(ui.Label(text="Roles para este puesto (hasta 3, vacío = ninguno)", component=self.role))
         self.coins = ui.TextInput(label="Monedas", default=str(int(Current.get("coins") or 0)), max_length=9)
-        self.x = ui.TextInput(label="Multiplicador la semana siguiente (1 = nada)", default=f"{float(Current.get('x') or 1):g}", max_length=4)
+        self.x = ui.TextInput(label="x de monedas la semana siguiente (1 = nada)", default=f"{float(Current.get('x') or 1):g}", max_length=4)
         self.add_item(self.coins)
         self.add_item(self.x)
 

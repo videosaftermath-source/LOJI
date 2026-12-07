@@ -19,9 +19,13 @@ def BoosterMultiplier(member, config: dict) -> float:
 
 def EarningsMultiplier(member, config: dict) -> float:
     """The best of the booster bonus and the VIP tier's (x1.5 / x2 / x3; they don't stack), times the supporter
-    bonus (vanity or tag)."""
-    Supporter, _ = Bonus(member.guild.id, member.id) if getattr(member, "guild", None) else (1.0, 0.0)
-    return round(max(BoosterMultiplier(member, config), vip.Multiplier(member)) * Supporter, 4)
+    bonus (vanity or tag), times the weekly top's prize (last week's podium)."""
+    from core.weekly import CoinBonus
+
+    Guild = getattr(member, "guild", None)
+    Supporter, _ = Bonus(Guild.id, member.id) if Guild else (1.0, 0.0)
+    Podium = CoinBonus(Guild.id, member.id) if Guild else 1.0
+    return round(max(BoosterMultiplier(member, config), vip.Multiplier(member)) * Supporter * Podium, 4)
 
 
 def Boosted(amount: int, member, config: dict) -> int:
