@@ -1,5 +1,5 @@
 // Casino sounds, synthesized with Web Audio (no files to download, no licenses).
-// Off until the player turns them on; the choice is remembered.
+// On unless the player turns them off (with the background music); the choice is remembered.
 
 const KEY = "loji-sound";
 let ctx = null;
@@ -7,7 +7,7 @@ let master = null;
 const listeners = new Set();
 
 export function soundOn() {
-  return localStorage.getItem(KEY) === "on";
+  return localStorage.getItem(KEY) !== "off"; // on unless turned off
 }
 
 export function setSound(on) {

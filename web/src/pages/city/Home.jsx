@@ -5,6 +5,7 @@ import { api, formatNumber } from "../../api.js";
 import Money from "../../components/Money.jsx";
 import { drawRoom, fits, freeSpots, loadRoomSprites, pieceAt, spotAt, thumb } from "./room.js";
 import { loadAvatarSprites, paint } from "./avatar.js";
+import { holdMusic } from "../../music.js";
 import "../staff/staff.css";
 import "./city.css";
 import { useNight } from "./daylight.js";
@@ -410,6 +411,7 @@ function Face({ av, look, fallback }) {
 
 function Jukebox({ data, busy, visit }) {
   const [playing, setPlaying] = useState(null); // index in the list
+  useEffect(() => { holdMusic(playing != null); return () => holdMusic(false); }, [playing]); // the background music waits
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const list = data.playlist || [];

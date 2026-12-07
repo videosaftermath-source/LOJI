@@ -7,9 +7,11 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/music/*"]
   },
   // Conexión con el bot a través del Cloudflare Tunnel (Workers VPC). Pon aquí el ID del "VPC Service".
+  // La música de fondo (web/music), subida con `npm run music:upload`.
+  "kv_namespaces": [{ "binding": "MUSIC", "id": "7460cf49ac2946f28537cae35509f3b7" }],
   "vpc_services": [
     { "binding": "LOJI_API", "service_id": "01a243f7-bba7-7791-89e4-94b3f2ab9da8", "remote": true }
   ]
