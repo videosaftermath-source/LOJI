@@ -18,6 +18,7 @@ ITEMS = R.ITEMS
 COUNCIL_SEATS = 5
 SPECIAL = {"palacio": "Palacio Imperial", **{f"consejo-{i}": f"Residencia del Consejo {i}" for i in range(1, COUNCIL_SEATS + 1)}}
 NEON = ("gulou", "sanlitun")  # boosters and paid VIP: the neon loft, without levels
+FLATS = {"torres": "piso", "aticos": "atico"}  # the apartments, without levels
 
 
 def Kind(home: str, level: int = 1) -> str:
@@ -29,6 +30,8 @@ def Kind(home: str, level: int = 1) -> str:
     Plot = P.Plot(home)
     if Plot and Plot["barrio"] in NEON:
         return "neon"
+    if Plot and Plot["barrio"] in FLATS:
+        return FLATS[Plot["barrio"]]
     return F.LEVELS[max(1, min(3, int(level or 1))) - 1]
 
 
@@ -36,7 +39,7 @@ def UpgradePrice(settings: dict, barrio: str, level: int) -> int | None:
     """What going from `level` to the next one costs, or None at the top (or for homes without levels)."""
     S = R.Merge(settings)
     Mult = list(S["upgrade"])
-    if barrio in NEON or level >= 1 + len(Mult):
+    if barrio in NEON or barrio in FLATS or level >= 1 + len(Mult):
         return None
     return max(0, round(R.Price(S, barrio) * float(Mult[level - 1])))
 

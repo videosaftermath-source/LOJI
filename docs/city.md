@@ -17,12 +17,16 @@ anillo. El 4º anillo queda libre para crecer más adelante sin mover a nadie.
 
 **316 parcelas** en total. Aparte, sin vender: la Ciudad Prohibida (residencia del Emperador y el Museo del servidor),
 las 5 residencias del Consejo Supremo junto a los lagos, la Plaza del Sótano (la futura zona social), el Parque
-Jingshan y las 7 Torres Jingshan (pisos de alquiler, más adelante).
+Jingshan y las 7 Torres Jingshan, que tienen apartamentos (abajo).
+
+**Torres Jingshan**: cada torre tiene 10 apartamentos (1.000) y un ático en lo más alto (8.000), 77 en total. Se
+compran haciendo clic en una torre del mapa. Pagan la misma renta (gratis con 200 mensajes; si no, el 50%).
 
 ## Reglas
 
-- **Una casa por persona** (en cualquier barrio salvo la Torre del Tambor). Los boosters pueden tener además **una**
-  parcela en la Torre del Tambor.
+- **Una casa por persona** (en cualquier barrio salvo la Torre del Tambor); los boosters pueden tener **dos**, y además
+  **una** parcela en la Torre del Tambor.
+- **Un apartamento por persona** en las Torres Jingshan (un apartamento normal o un ático), además de la casa.
 - **Renta semanal, gratis con 200 mensajes**: si en la semana de renta escribes 200 mensajes (los que la economía
   paga, así que el spam no cuenta), no pagas nada. Si no llegas, LOJI cobra el 50 % del precio.
   Si no tienes con qué pagar **dos semanas seguidas**, la parcela vuelve a estar en venta.
@@ -44,6 +48,8 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 | Nivel 2 (cuesta 1× el precio de la parcela) | Casa | 9×8 |
 | Nivel 3 (cuesta 2× el precio de la parcela) | Mansión | 12×10 |
 | Torre del Tambor y Sanlitun (sin niveles) | Loft neón | 15×13 |
+| Apartamento de las Torres (sin niveles) | Apartamento | 8×7 |
+| Ático de las Torres (sin niveles) | Ático, con paredes de cristal | 13×11 |
 | Palacio Imperial (`/ciudad emperador`) | Palacio | 16×13 |
 | Consejo Supremo, 5 casas (`/ciudad consejo`) | Residencia del Consejo | 10×9 |
 
@@ -91,7 +97,7 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 
 ## Lo que viene
 
-1. Pisos y penthouses de las Torres Jingshan (alquiler semanal).
+1. Personajes y avatares.
 2. Subastas y compraventa de parcelas.
 3. La Plaza: zona social con avatares.
 4. Funciones del Consejo Supremo, el Emperador y el Museo.

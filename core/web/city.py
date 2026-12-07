@@ -38,20 +38,29 @@ class WebCity:
         Owners = {D["plot"]: D for D in await self.city.Owned(G.id)}
         People = {}
         Plots = []
+
+        def OwnerOf(Doc):
+            if not Doc:
+                return None
+            Uid = Doc["user_id"]
+            if Uid not in People:
+                M = G.get_member(Uid)
+                People[Uid] = {"id": str(Uid), "name": M.display_name if M else "Alguien", "avatar": Avatar(M) if M else None}
+            return People[Uid]
+
         for Plot in P.Plots():
             Doc = Owners.get(Plot["id"])
-            Owner = None
-            if Doc:
-                Uid = Doc["user_id"]
-                if Uid not in People:
-                    M = G.get_member(Uid)
-                    People[Uid] = {"id": str(Uid), "name": M.display_name if M else "Alguien", "avatar": Avatar(M) if M else None}
-                Owner = People[Uid]
+            Owner = OwnerOf(Doc)
             Plots.append({**Plot, "price": R.Price(S, Plot["barrio"]), "owner": Owner, "mine": bool(Doc and Doc["user_id"] == viewer.id),
                           "sprite": SpriteFor(Plot, bool(Doc))})
+        Units = []
+        for Unit in P.Units():
+            Doc = Owners.get(Unit["id"])
+            Units.append({**Unit, "name": Name(Unit), "price": R.Price(S, Unit["barrio"]), "owner": OwnerOf(Doc),
+                          "mine": bool(Doc and Doc["user_id"] == viewer.id)})
         Me = Who(viewer, Sections)
         Mine = [D for D in Owners.values() if D["user_id"] == viewer.id]
-        Kinds = {P.BARRIOS[D["barrio"]]["kind"] for D in Mine}
+        Kinds = [P.BARRIOS[D["barrio"]]["kind"] for D in Mine]
         Config = await self.eco_config()
         Balance = await self.city.eco.Balance(G.id, viewer.id)
         Week = {}  # plot -> messages so far in its rent week
@@ -62,11 +71,13 @@ class WebCity:
             "enabled": bool(S["enabled"]),
             "layout": {**P.Layout(), "sprites": Landmarks()},
             "plots": Plots,
+            "units": Units,
             "barrios": {B: {"price": R.Price(S, B), "rent": R.Rent(S, B), "locked": R.WHY.get(R.Qualifies(B, Me, S) or "")}
                         for B in P.BARRIOS},
             "rules": {"active_messages": S["active_messages"], "rent_percent": S["rent_percent"], "grace_hours": S["grace_hours"],
                       "unpaid_weeks": S["unpaid_weeks"], "refund_percent": S["refund_percent"]},
-            "me": {"id": str(viewer.id), "balance": Balance, "has_home": "home" in Kinds, "has_booster": "booster" in Kinds,
+            "me": {"id": str(viewer.id), "balance": Balance, "has_home": Kinds.count("home") >= R.Limit("home", Me),
+                   "has_booster": "booster" in Kinds, "has_flat": "apartment" in Kinds,
                    "plots": [{"id": D["plot"], "name": Name(P.Plot(D["plot"])), "refund": R.Refund(S, D.get("price", 0)),
                               "rent_due": R.Aware(D["rent_due"]).isoformat() if D.get("rent_due") else None,
                               "unpaid": int(D.get("unpaid") or 0), "messages": Week.get(D["plot"], 0),

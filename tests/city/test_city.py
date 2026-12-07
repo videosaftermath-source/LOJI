@@ -84,10 +84,12 @@ def test_who_can_live_where():
     assert R.Qualifies("sanlitun", Leyenda, {}) is None and R.Qualifies("gulou", Leyenda, {}) is None  # Leyenda counts as booster
 
 
-def test_one_house_plus_one_booster_plot():
+def test_one_house_two_for_boosters_plus_one_booster_plot():
     Booster = Who(Member(1, booster=True), Sections())
     Home = [{"barrio": "xicheng"}]
-    assert R.CanBuy("guomao-1", Home, Booster, {})[1].startswith("Ya tienes casa")
+    assert R.CanBuy("guomao-1", Home, Who(Member(2), Sections()), {})[1].startswith("Ya tienes casa")
+    assert R.CanBuy("guomao-1", Home, Booster, {})[1] is None  # a booster's second house
+    assert R.CanBuy("guomao-2", Home + [{"barrio": "guomao"}], Booster, {})[1] == "Ya tienes tus 2 casas."
     assert R.CanBuy("gulou-1", Home, Booster, {})[1] is None
     assert R.CanBuy("gulou-2", Home + [{"barrio": "gulou"}], Booster, {})[1] == "Ya tienes una parcela de booster."
     with pytest.raises(R.CityError):
@@ -308,7 +310,7 @@ def test_website_map_buy_and_leave():
     assert R_.json() == {"plot": "fengtai-4", "name": "Fengtai #4", "price": 3000, "balance": 17_000}
     D = client.get("/api/city").json()
     Mine = next(X for X in D["plots"] if X["id"] == "fengtai-4")
-    assert Mine["mine"] and Mine["owner"]["name"] == "user1" and D["me"]["has_home"]
+    assert Mine["mine"] and Mine["owner"]["name"] == "user1" and not D["me"]["has_home"]  # a booster: room for a 2nd house
     assert client.post("/api/city/buy", json={"plot": "hutongs-1"}).status_code == 403
     assert client.post("/api/city/buy", json={"plot": "gulou-1"}).status_code == 200  # the booster extra
     assert client.post("/api/city/leave", json={"plot": "fengtai-4"}).json()["refund"] == 1500

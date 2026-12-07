@@ -125,12 +125,12 @@ def Draw(owned: set[str], title: str = "Beijing del Sótano", night: bool = Fals
     d.text((48 * SS, 98 * SS), f"{Taken} de {Total} parcelas con dueño", font=Font(20, False), fill=(242, 193, 78))
     Tiny = Font(14, False)
     Counts = P.Counts()
-    Mine = {B: 0 for B in P.BARRIOS}
+    Mine = {B: 0 for B in P.MAP_BARRIOS}
     for Plot in P.Plots():
         if Plot["id"] in owned:
             Mine[Plot["barrio"]] += 1
     X0, Y0 = (W - 470) * SS, 44 * SS
-    for i, B in enumerate(P.BARRIOS):
+    for i, B in enumerate(P.MAP_BARRIOS):
         cx, cy = X0 + (i % 2) * 235 * SS, Y0 + (i // 2) * 26 * SS
         d.rounded_rectangle([cx, cy + 3 * SS, cx + 12 * SS, cy + 15 * SS], radius=3 * SS, fill=Shade(GROUND[B], 2.2))
         d.text((cx + 20 * SS, cy), f"{P.BARRIOS[B]['name']}  {Mine[B]}/{Counts[B]}", font=Tiny, fill=(217, 201, 192))
