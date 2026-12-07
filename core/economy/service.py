@@ -59,6 +59,9 @@ class EconomyService:
         await self.users.create_index([("guild_id", 1), ("last_active", -1)])
         await self.ledger.create_index([("guild_id", 1), ("user_id", 1), ("ts", -1)])
         await self.ledger.create_index([("guild_id", 1), ("ts", -1)])
+        from core.economy import jade  # its own wallet, see jade.py
+
+        await jade.For(self).Setup()
         if self.client is not None:
             try:
                 Hello = await self.client.admin.command("hello")

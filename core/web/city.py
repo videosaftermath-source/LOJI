@@ -8,6 +8,7 @@ from core.city import furniture as F
 from core.city import home as HM
 from core.city import wardrobe as WD
 from core.city import visits as VS
+from core.economy import jade as J
 
 
 def Avatar(member) -> str | None:
@@ -69,6 +70,7 @@ class WebCity:
         Kinds = [P.BARRIOS[D["barrio"]]["kind"] for D in Mine]
         Config = await self.eco_config()
         Balance = await self.city.eco.Balance(G.id, viewer.id)
+        Jade = await J.For(self.city.eco).Balance(G.id, viewer.id)
         Week = {}  # plot -> messages so far in its rent week
         for D in Mine:
             if D.get("rent_due"):
@@ -82,10 +84,10 @@ class WebCity:
                         for B in P.BARRIOS},
             "rules": {"active_messages": S["active_messages"], "rent_percent": S["rent_percent"], "grace_hours": S["grace_hours"],
                       "unpaid_weeks": S["unpaid_weeks"], "refund_percent": S["refund_percent"]},
-            "me": {"id": str(viewer.id), "balance": Balance, "has_home": Kinds.count("home") >= R.Limit("home", Me),
+            "me": {"id": str(viewer.id), "balance": Balance, "jade": Jade, "has_home": Kinds.count("home") >= R.Limit("home", Me),
                    "has_booster": "booster" in Kinds, "has_flat": "apartment" in Kinds,
                    "special": [{"id": H, "name": HM.SPECIAL[H]} for H in HM.Special(S, viewer.id)],
-                   "plots": [{"id": D["plot"], "name": Name(P.Plot(D["plot"])), "refund": R.Refund(S, D.get("price", 0)),
+                   "plots": [{"id": D["plot"], "name": Name(P.Plot(D["plot"])), "refund": R.Refund(S, D.get("price", 0)), "pay": D.get("paid_with") or "monedas",
                               "rent_due": R.Aware(D["rent_due"]).isoformat() if D.get("rent_due") else None,
                               "unpaid": int(D.get("unpaid") or 0), "messages": Week.get(D["plot"], 0),
                               "lost_at": R.Aware(D["lost_at"]).isoformat() if D.get("lost_at") else None}
@@ -95,10 +97,10 @@ class WebCity:
 
     async def Buy(self, member, body: dict) -> dict:
         Sections, S = await self.Settings(member.guild.id)
-        Out = await self.city.Buy(member, str(body.get("plot") or ""), Who(member, Sections), S)
+        Out = await self.city.Buy(member, str(body.get("plot") or ""), Who(member, Sections), S, J.Currency(body))
         if self.changed:
             self.changed(member.guild)
-        return {"plot": Out["plot"]["id"], "name": Name(Out["plot"]), "price": Out["price"], "balance": Out["balance"]}
+        return {"plot": Out["plot"]["id"], "name": Name(Out["plot"]), "price": Out["price"], "balance": Out["balance"], "jade": Out["jade"]}
 
     async def Leave(self, member, body: dict) -> dict:
         _, S = await self.Settings(member.guild.id)
@@ -160,7 +162,7 @@ class WebCity:
             for C in Out["catalog"]:
                 C["price"] = int((S.get("furniture") or {}).get(C["id"], C["price"]))
             Out["storage"] = await self.Homes().Storage(G, viewer.id)
-            Out["balance"] = await self.city.eco.Balance(G, viewer.id)
+            Out.update(await J.Wallets(self.city.eco, G, viewer.id))
             Out["friends"] = [str(F) for F in await self.visits.Friends(G, viewer.id)] if self.visits else []
         return Out
 
@@ -211,10 +213,10 @@ class WebCity:
         _, S = await self.Settings(G)
         H = self.Homes()
         if action == "upgrade":
-            return await H.Upgrade(G, U, home, S)
+            return await H.Upgrade(G, U, home, S, J.Currency(body))
         if action == "buy":
             await H.Editable(G, U, home, S)
-            return await H.Buy(G, U, str(body.get("item") or ""), S)
+            return await H.Buy(G, U, str(body.get("item") or ""), S, J.Currency(body))
         if action == "place":
             return await H.Place(G, U, str(body.get("id") or ""), home, body.get("x"), body.get("y"), body.get("rot"), S)
         if action == "store":
@@ -236,7 +238,7 @@ class WebCity:
         Booster = await self.Booster(viewer)
         Doc = await self.Wardrobe().Get(G, viewer.id, Booster)
         return {**WD.Public(Doc), "booster": Booster, "catalog": WD.Catalog(), "options": WD.Options(),
-                "balance": await self.city.eco.Balance(G, viewer.id), "currency": (await self.eco_config())["currency"]}
+                **(await J.Wallets(self.city.eco, G, viewer.id)), "currency": (await self.eco_config())["currency"]}
 
     async def AvatarAction(self, member, action: str, body: dict) -> dict:
         G, U = member.guild.id, member.id
@@ -244,7 +246,7 @@ class WebCity:
         if action == "look":
             return await self.Wardrobe().SetLook(G, U, body, Booster)
         if action == "buy":
-            return await self.Wardrobe().Buy(G, U, str(body.get("item") or ""), Booster)
+            return await self.Wardrobe().Buy(G, U, str(body.get("item") or ""), Booster, J.Currency(body))
         raise R.CityError("No encontrado", 404)
 
     async def SetPicture(self, member, item_id: str, data: bytes, content_type: str) -> dict:

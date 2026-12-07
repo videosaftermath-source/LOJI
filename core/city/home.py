@@ -12,6 +12,7 @@ from core.city import furniture as F
 from core.city import plan as P
 from core.city import rules as R
 from core.city.service import Name
+from core.economy import jade as J
 from core.economy.service import InsufficientFunds
 
 ITEMS = R.ITEMS
@@ -189,7 +190,7 @@ class Homes:
         return Doc or {}
 
     # ---------------- money ----------------
-    async def Upgrade(self, guild_id: int, user_id: int, home: str, settings: dict) -> dict:
+    async def Upgrade(self, guild_id: int, user_id: int, home: str, settings: dict, pay: str = "monedas") -> dict:
         async with self.eco.Lock(guild_id, user_id):
             Doc = await self.Editable(guild_id, user_id, home, settings)
             if not Doc:
@@ -203,15 +204,14 @@ class Homes:
             if not Moved.modified_count:
                 raise R.CityError("Tu casa cambió mientras tanto. Vuelve a intentarlo.", 409)
             try:
-                Account = await self.eco.Remove(guild_id, user_id, Price, f"Ciudad: mejora de {Name(P.Plot(home))} a nivel {Level + 1}",
-                                                ref=home) if Price else None
+                Wallets = await J.Charge(self.eco, pay, guild_id, user_id, Price,
+                                         f"Ciudad: mejora de {Name(P.Plot(home))} a nivel {Level + 1}", ref=home)
             except InsufficientFunds as e:
                 await self.plots.update_one({"_id": Doc["_id"], "user_id": user_id}, {"$set": {"level": Doc.get("level")}})
-                raise R.CityError(f"No te alcanza: cuesta {Price:,} y tienes {e.balance:,}.".replace(",", "."), 402)
-        Balance = int(Account["balance"]) if Account else await self.eco.Balance(guild_id, user_id)
-        return {"level": Level + 1, "kind": Kind(home, Level + 1), "price": Price, "balance": Balance}
+                raise R.CityError(J.Short(Price, e, pay), 402)
+        return {"level": Level + 1, "kind": Kind(home, Level + 1), "price": Price, **Wallets}
 
-    async def Buy(self, guild_id: int, user_id: int, item: str, settings: dict) -> dict:
+    async def Buy(self, guild_id: int, user_id: int, item: str, settings: dict, pay: str = "monedas") -> dict:
         if item not in F.CATALOG:
             raise R.CityError("Ese mueble no existe.", 404)
         S = R.Merge(settings)
@@ -220,13 +220,13 @@ class Homes:
             if await self.items.count_documents({"guild_id": guild_id, "user_id": user_id}) >= int(S["max_items"]):
                 raise R.CityError(f"Tienes el máximo de {S['max_items']} muebles.", 400)
             try:
-                Account = await self.eco.Remove(guild_id, user_id, Price, f"Ciudad: mueble {Name_}", ref=item)
+                Wallets = await J.Charge(self.eco, pay, guild_id, user_id, Price, f"Ciudad: mueble {Name_}", ref=item)
             except InsufficientFunds as e:
-                raise R.CityError(f"No te alcanza: cuesta {Price:,} y tienes {e.balance:,}.".replace(",", "."), 402)
+                raise R.CityError(J.Short(Price, e, pay), 402)
             Doc = {"_id": uuid.uuid4().hex[:12], "guild_id": guild_id, "user_id": user_id, "item": item, "home": None,
-                   "x": None, "y": None, "rot": None, "price": Price, "bought_at": R.Now()}
+                   "x": None, "y": None, "rot": None, "price": Price, "paid_with": pay, "bought_at": R.Now()}
             await self.items.insert_one(Doc)
-        return {"item": Public(Doc), "balance": int(Account["balance"])}
+        return {"item": Public(Doc), **Wallets}
 
     # ---------------- moving things ----------------
     async def Mine(self, guild_id: int, user_id: int, item_id: str) -> dict:

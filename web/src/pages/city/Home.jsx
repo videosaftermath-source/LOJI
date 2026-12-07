@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useMe } from "../../App.jsx";
 import { api, formatNumber } from "../../api.js";
 import Money from "../../components/Money.jsx";
+import { PayWith, Price, have, usePay } from "./pay.jsx";
 import { drawRoom, fits, freeSpots, loadRoomSprites, pieceAt, spotAt, thumb } from "./room.js";
 import { loadAvatarSprites, paint } from "./avatar.js";
 import { holdMusic } from "../../music.js";
@@ -24,6 +25,7 @@ export default function Home() {
   const [selected, setSelected] = useState(null);
   const [hover, setHover] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [pay, setPay] = usePay();
   const [notice, setNotice] = useState(null);
   const [zoomed, setZoomed] = useState(null); // the Cuadro opened big
   const [pictures, setPictures] = useState({});
@@ -217,7 +219,7 @@ export default function Home() {
   };
 
   const buy = async (c) => {
-    const r = await act("buy", { item: c.id });
+    const r = await act("buy", { item: c.id, pay });
     if (r) { startPlacing(r.item); wrap.current?.scrollIntoView({ behavior: "smooth", block: "center" }); setNotice({ ok: true, text: `¡${c.name} comprado! Haz clic en la casa para ponerlo. R gira, Esc lo deja guardado.` }); }
   };
 
@@ -257,9 +259,10 @@ export default function Home() {
         </div>
         {data.mine && (
           <div className="hm-actions">
+            {data.upgrade && <PayWith pay={pay} setPay={setPay} wallet={data} currency={data.currency} />}
             {data.upgrade && (
-              <button className="ct-buy" disabled={busy || data.balance < data.upgrade.price} onClick={() => act("upgrade", {}).then((r) => r && setNotice({ ok: true, text: `¡Tu casa ahora es ${data.upgrade.name}!` }))}>
-                Mejorar a {data.upgrade.name} · <Money value={data.upgrade.price} currency={data.currency} />
+              <button className="ct-buy" disabled={busy || have(data, pay) < data.upgrade.price} onClick={() => act("upgrade", { pay }).then((r) => r && setNotice({ ok: true, text: `¡Tu casa ahora es ${data.upgrade.name}!` }))}>
+                Mejorar a {data.upgrade.name} · <Price value={data.upgrade.price} pay={pay} currency={data.currency} />
               </button>
             )}
             <button className={edit ? "ct-ghost on" : "ct-ghost"} onClick={() => { setEdit(!edit); setPlacing(null); setGhost(null); setSelected(null); }}>
@@ -311,7 +314,7 @@ export default function Home() {
           <div className="hm-tabs">
             <button className={tab === "shop" ? "on" : ""} onClick={() => setTab("shop")}>Tienda</button>
             <button className={tab === "storage" ? "on" : ""} onClick={() => setTab("storage")}>Guardado · {data.storage.length}</button>
-            <span className="ct-muted">Tu saldo: <Money value={data.balance} currency={data.currency} /></span>
+            <PayWith pay={pay} setPay={setPay} wallet={data} currency={data.currency} />
           </div>
           {tab === "shop" ? (
             GROUPS(data.catalog).map(([group, list]) => (
@@ -320,10 +323,10 @@ export default function Home() {
                 <ul className="hm-grid">
                   {list.map((c) => (
                     <li key={c.id}>
-                      <button disabled={busy || data.balance < c.price} onClick={() => buy(c)} title={data.balance < c.price ? `Te faltan ${formatNumber(c.price - data.balance)}` : `Comprar ${c.name}`}>
+                      <button disabled={busy || have(data, pay) < c.price} onClick={() => buy(c)} title={have(data, pay) < c.price ? `Te faltan ${formatNumber(c.price - have(data, pay))}${pay === "jade" ? " de Jade" : ""}` : `Comprar ${c.name}`}>
                         <Thumb sp={sp} item={c.id} kind={c.kind} />
                         <b>{c.name}</b>
-                        <span><Money value={c.price} currency={data.currency} /></span>
+                        <span><Price value={c.price} pay={pay} currency={data.currency} /></span>
                       </button>
                     </li>
                   ))}

@@ -9,6 +9,7 @@ from pymongo.errors import DuplicateKeyError
 
 from core.city import plan as P
 from core.city import rules as R
+from core.economy import jade as J
 from core.economy.service import InsufficientFunds
 
 logger = logging.getLogger(__name__)
@@ -55,7 +56,7 @@ class City:
     async def Mine(self, guild_id: int, user_id: int) -> list[dict]:
         return await self.plots.find({"guild_id": guild_id, "user_id": user_id}).to_list(length=None)
 
-    async def Buy(self, member, plot_id: str, who: dict, settings: dict) -> dict:
+    async def Buy(self, member, plot_id: str, who: dict, settings: dict, pay: str = "monedas") -> dict:
         S = R.Merge(settings)
         if not S["enabled"]:
             raise R.CityError("La ciudad está cerrada por ahora.", 403)
@@ -67,24 +68,20 @@ class City:
             Price = R.Price(S, Plot["barrio"])
             Now = R.Now()
             Doc = {"_id": R.Key(G, Plot["id"]), "guild_id": G, "user_id": U, "plot": Plot["id"], "barrio": Plot["barrio"],
-                   "price": Price, "bought_at": Now, "rent_due": Now + R.WEEK, "unpaid": 0, "lost_at": None}
+                   "price": Price, "paid_with": pay, "bought_at": Now, "rent_due": Now + R.WEEK, "unpaid": 0, "lost_at": None}
             try:
                 await self.plots.insert_one(Doc)
             except DuplicateKeyError:
                 raise R.CityError("Alguien compró esa parcela antes que tú.", 409)
             try:
-                if Price:
-                    Account = await self.eco.Remove(G, U, Price, f"Ciudad: compra de {Name(Plot)}", ref=Plot["id"])
-                    Balance = int(Account["balance"])
-                else:
-                    Balance = await self.eco.Balance(G, U)
+                Wallets = await J.Charge(self.eco, pay, G, U, Price, f"Ciudad: compra de {Name(Plot)}", ref=Plot["id"])
             except InsufficientFunds as e:
                 await self.plots.delete_one({"_id": Doc["_id"], "user_id": U})
-                raise R.CityError(f"No te alcanza: cuesta {Price:,} y tienes {e.balance:,}.".replace(",", "."), 402)
+                raise R.CityError(J.Short(Price, e, pay), 402)
             except Exception:
                 await self.plots.delete_one({"_id": Doc["_id"], "user_id": U})
                 raise
-        return {"plot": Plot, "price": Price, "balance": Balance}
+        return {"plot": Plot, "price": Price, "pay": pay, **Wallets}
 
     async def Leave(self, member, plot_id: str, settings: dict) -> dict:
         G, U = member.guild.id, member.id
@@ -95,12 +92,9 @@ class City:
             await self.Evict(G, Doc["plot"])
             Back = R.Refund(settings, Doc.get("price", 0))
             Plot = P.Plot(Doc["plot"]) or {"barrio": Doc["barrio"], "n": "?"}
-            if Back:
-                Account = await self.eco.Add(G, U, Back, f"Ciudad: dejaste {Name(Plot)}", ref=Doc["plot"])
-                Balance = int(Account["balance"])
-            else:
-                Balance = await self.eco.Balance(G, U)
-        return {"refund": Back, "balance": Balance}
+            Pay = Doc.get("paid_with") or "monedas"  # given back in what it was paid with
+            Wallets = await J.Give(self.eco, Pay, G, U, Back, f"Ciudad: dejaste {Name(Plot)}", ref=Doc["plot"])
+        return {"refund": Back, "pay": Pay, **Wallets}
 
     async def Evict(self, guild_id: int, plot_id: str):
         """The furniture in a plot goes back to its owners' storage."""

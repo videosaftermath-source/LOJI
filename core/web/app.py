@@ -199,6 +199,7 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Member = await Someone(user_id)
         Data = await P.Build(db, backend.guild(), Member, await backend.config(), await backend.levels(), backend.badges)
         Data.pop("access", None)
+        Data.pop("jade", None)  # what someone bought with real money is theirs to know
         return await WithHouse(Data, Member)
 
     @app.get("/api/members/{user_id}/banner")

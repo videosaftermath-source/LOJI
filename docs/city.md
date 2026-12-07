@@ -90,6 +90,29 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
   Cualquiera que esté dentro la ve y puede darle a escuchar; cada uno la oye en su pantalla y nunca suena sola.
 
 
+## Jade 💎
+
+El Jade es la moneda que se compra con dinero real. Solo sirve en la ciudad, y vale lo mismo que una moneda (1 Jade = 1 moneda).
+
+- **Pagar con Jade:** en el mapa, en la tienda de muebles, en las mejoras de casa y en la tienda de ropa hay un selector **Pagar con: monedas / Jade**. La web recuerda lo que elegiste.
+- **Si dejas una parcela comprada con Jade,** la mitad se devuelve en Jade. Si la pagaste con monedas, se devuelve en monedas.
+- **El Jade nunca se mezcla con las monedas:**
+  - no se puede pasar a otra persona;
+  - no se puede cambiar por monedas;
+  - no se puede usar en el casino ni en el gacha.
+
+  Así el dinero real nunca llega a las apuestas.
+- **Es privado:** cada persona ve su Jade en su perfil web; nadie más lo ve.
+- **No se borra:** `/eco-admin reiniciar` no lo toca, porque se pagó.
+- **Para los admins:**
+  - `/eco-admin jade-dar` da Jade; pon en el motivo el número del pago.
+  - `/eco-admin jade-quitar` lo quita, por ejemplo si devolvieron un pago.
+  - `/eco-admin jade-ver` muestra cuánto tiene alguien y sus últimos movimientos.
+
+  Todo queda registrado.
+
+Por ahora el Jade se da a mano con `/eco-admin jade-dar`. Los paquetes de pago se conectarán más adelante.
+
 ## En Discord
 
 - `/casa [miembro] [cual]`: una foto de tu casa (o la de alguien) tal y como está ahora, con quien esté dentro.
