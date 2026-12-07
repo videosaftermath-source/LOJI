@@ -72,6 +72,8 @@ def Render(m: Model, night=False, pad=3):
         if g == "keep":
             f = 0.8 if night else 1.0
             top, left, right = mul(c, 1.05 * f), mul(c, 0.9 * f), mul(c, 0.75 * f)
+        elif g == "neon":  # lit day and night (signs, neon strips)
+            top, left, right = c, mul(c, 0.92), mul(c, 0.84)
         elif g:
             top = left = right = c if night else None
             if not night:
