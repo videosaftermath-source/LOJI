@@ -35,10 +35,10 @@ BARRIOS = {
     "guomao": {"name": "Guomao", "kind": "home", "about": "Residencial del sureste"},
     # Not on the ground: the apartments inside the 7 Torres Jingshan ("apartment": one per member, besides the house).
     "torres": {"name": "Torres Jingshan", "kind": "apartment", "about": "Apartamentos en las torres"},
-    "aticos": {"name": "Áticos", "kind": "apartment", "about": "El piso más alto de cada torre"},
+    "penthouses": {"name": "Penthouses", "kind": "apartment", "about": "El piso más alto de cada torre"},
 }
 MAP_BARRIOS = {K: V for K, V in BARRIOS.items() if V["kind"] != "apartment"}
-APARTMENTS = 10  # per tower, plus its ático
+APARTMENTS = 10  # per tower, plus its penthouse
 LANDMARKS = {
     "palace": {"name": "Ciudad Prohibida del Sótano", "rect": PALACE},
     "emperor": {"name": "Residencia del Emperador", "rect": (43.6, 30.6, 12.8, 9.0)},
@@ -115,12 +115,12 @@ def Plots() -> tuple[dict, ...]:
 
 @lru_cache(maxsize=1)
 def Units() -> tuple[dict, ...]:
-    """The apartments: APARTMENTS per tower ("torre2-7") and its ático ("torre2-atico")."""
+    """The apartments: APARTMENTS per tower ("torre2-7") and its penthouse ("torre2-penthouse")."""
     Out = []
     for t, (x, y) in enumerate(TOWERS, 1):
         for k in range(1, APARTMENTS + 1):
             Out.append({"id": f"torre{t}-{k}", "barrio": "torres", "n": k, "tower": t, "x": x, "y": y, "size": 0})
-        Out.append({"id": f"torre{t}-atico", "barrio": "aticos", "n": APARTMENTS + 1, "tower": t, "x": x, "y": y, "size": 0})
+        Out.append({"id": f"torre{t}-penthouse", "barrio": "penthouses", "n": APARTMENTS + 1, "tower": t, "x": x, "y": y, "size": 0})
     return tuple(Out)
 
 

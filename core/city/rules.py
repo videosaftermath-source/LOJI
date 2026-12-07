@@ -2,7 +2,7 @@
 City rules, pure so they can be tested and shared by Discord and the website.
 
 - One house per member (Hutongs, Sanlitun or a residential barrio). Boosters may have two, plus one plot in Torre del Tambor.
-- And one apartment for everyone, in the Torres Jingshan (an ordinary one or a tower's ático).
+- And one apartment for everyone, in the Torres Jingshan (an ordinary one or a tower's penthouse).
 - Hutongs need the "Asentado" level role (or any level role above it). Sanlitun needs a paid VIP tier.
   Torre del Tambor needs boosting (Estrella and Leyenda count as boosters, like the rest of the booster perks).
 - Rent is weekly and free if the owner was active that week (chatted at least once and got paid for it).
@@ -27,7 +27,7 @@ SETTINGS = {
     "hutong_role": 1396677893672800257,  # "Asentado": the level that unlocks the hutongs
     # About 3 weeks of the median active balance (1.077) for a normal house; more for the closed barrios.
     "prices": {"hutongs": 8000, "gulou": 2000, "sanlitun": 5000, "xicheng": 3000, "dongcheng": 3000, "fengtai": 3000,
-               "guomao": 3000, "torres": 1000, "aticos": 8000},
+               "guomao": 3000, "torres": 1000, "penthouses": 8000},
     "rent_percent": 50,  # weekly rent for inactive owners, as a share of the price
     "active_messages": 200,  # messages in the rent week (the ones the economy pays for) that make the rent free
     "grace_hours": 24,  # after losing the role a plot needs

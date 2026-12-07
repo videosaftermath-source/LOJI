@@ -85,7 +85,7 @@ def Pill(d, center, text, font, gold=False):
     d.text((x, y), text, font=font, fill=(255, 224, 138) if gold else (246, 238, 233), anchor="mm")
 
 
-def Draw(owned: set[str], title: str = "Beijing del Sótano", night: bool = False) -> bytes:
+def Draw(owned: set[str], title: str = "Ciudad del Sótano", night: bool = False) -> bytes:
     """owned: ids of the plots that have an owner. Returns a PNG."""
     Img = Image.new("RGBA", (W * SS, H * SS), (9, 8, 14, 255) if night else BG + (255,))
     d = ImageDraw.Draw(Img)
