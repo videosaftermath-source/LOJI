@@ -24,10 +24,28 @@ class City:
         self.db = db
         self.eco = economy
         self.plots = db[R.PLOTS]
+        self.messages = db[R.MESSAGES]
 
     async def Setup(self):
         await self.plots.create_index([("guild_id", 1), ("user_id", 1)])
         await self.plots.create_index([("guild_id", 1), ("rent_due", 1)])
+        await self.messages.create_index([("guild_id", 1), ("user_id", 1), ("day", 1)])
+        await self.messages.create_index("day", expireAfterSeconds=21 * 86400)
+
+    async def Record(self, guild_id: int, counts: dict[int, int], now=None):
+        """Adds messages to today's count of each member: {user_id: messages}."""
+        Day = (now or R.Now()).replace(hour=0, minute=0, second=0, microsecond=0)
+        for User, N in counts.items():
+            await self.messages.update_one(
+                {"_id": f"{guild_id}:{User}:{Day.date().isoformat()}"},
+                {"$inc": {"n": int(N)}, "$setOnInsert": {"guild_id": guild_id, "user_id": User, "day": Day}}, upsert=True)
+
+    async def Messages(self, guild_id: int, user_id: int, since, until) -> int:
+        """Messages counted on the days from `since` up to `until` (UTC days)."""
+        From = R.Aware(since).replace(hour=0, minute=0, second=0, microsecond=0)
+        Days = await self.messages.find(
+            {"guild_id": guild_id, "user_id": user_id, "day": {"$gte": From, "$lt": R.Aware(until)}}).to_list(length=None)
+        return sum(int(D.get("n") or 0) for D in Days)
 
     async def Owned(self, guild_id: int) -> list[dict]:
         return await self.plots.find({"guild_id": guild_id}).to_list(length=None)
@@ -85,12 +103,13 @@ class City:
         await self.plots.delete_one({"_id": doc["_id"], "user_id": doc["user_id"]})
         logger.info(f"[City] {doc['plot']} of {doc['user_id']} is free again ({why})")
 
-    async def Sweep(self, guild_id: int, settings: dict, member, who, last_active) -> list[tuple[dict, str]]:
+    async def Sweep(self, guild_id: int, settings: dict, member, who, messages=None) -> list[tuple[dict, str]]:
         """Grace for lost roles, then rent. member(user_id) -> member, None (gone) or False (Discord couldn't say: skip);
         who(member) -> dict for rules.Qualifies;
-        last_active(user_id) -> datetime or None. Returns the plots that were lost, with why."""
+        messages(user_id, since, until) -> int (defaults to the counts kept by Record). Returns the plots that were lost, with why."""
         S = R.Merge(settings)
         Now = R.Now()
+        messages = messages or (lambda U, A, B: self.Messages(guild_id, U, A, B))
         Lost: list[tuple[dict, str]] = []
         for Doc in await self.Owned(guild_id):
             M = await member(Doc["user_id"])
@@ -110,7 +129,7 @@ class City:
             if not Due or Due > Now or M is None:
                 continue
             Next = {"rent_due": Due + R.WEEK}
-            if R.Active(await last_active(Doc["user_id"]), S, Now):
+            if R.Active(await messages(Doc["user_id"], Due - R.WEEK, Due), S):
                 await self.plots.update_one({"_id": Doc["_id"]}, {"$set": {**Next, "unpaid": 0}})
                 continue
             Rent = R.Rent(S, Doc["barrio"])

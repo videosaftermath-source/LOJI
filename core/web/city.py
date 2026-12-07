@@ -49,18 +49,22 @@ class WebCity:
         Kinds = {P.BARRIOS[D["barrio"]]["kind"] for D in Mine}
         Config = await self.eco_config()
         Balance = await self.city.eco.Balance(G.id, viewer.id)
+        Week = {}  # plot -> messages so far in its rent week
+        for D in Mine:
+            if D.get("rent_due"):
+                Week[D["plot"]] = await self.city.Messages(G.id, viewer.id, R.Aware(D["rent_due"]) - R.WEEK, R.Now())
         return {
             "enabled": bool(S["enabled"]),
             "layout": {**P.Layout(), "sprites": Landmarks()},
             "plots": Plots,
             "barrios": {B: {"price": R.Price(S, B), "rent": R.Rent(S, B), "locked": R.WHY.get(R.Qualifies(B, Me, S) or "")}
                         for B in P.BARRIOS},
-            "rules": {"active_days": S["active_days"], "rent_percent": S["rent_percent"], "grace_hours": S["grace_hours"],
+            "rules": {"active_messages": S["active_messages"], "rent_percent": S["rent_percent"], "grace_hours": S["grace_hours"],
                       "unpaid_weeks": S["unpaid_weeks"], "refund_percent": S["refund_percent"]},
             "me": {"id": str(viewer.id), "balance": Balance, "has_home": "home" in Kinds, "has_booster": "booster" in Kinds,
                    "plots": [{"id": D["plot"], "name": Name(P.Plot(D["plot"])), "refund": R.Refund(S, D.get("price", 0)),
                               "rent_due": R.Aware(D["rent_due"]).isoformat() if D.get("rent_due") else None,
-                              "unpaid": int(D.get("unpaid") or 0),
+                              "unpaid": int(D.get("unpaid") or 0), "messages": Week.get(D["plot"], 0),
                               "lost_at": R.Aware(D["lost_at"]).isoformat() if D.get("lost_at") else None}
                              for D in Mine if P.Plot(D["plot"])]},
             "currency": Config["currency"],
