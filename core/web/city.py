@@ -4,6 +4,8 @@ from core.city import plan as P
 from core.city import rules as R
 from core.city.service import Name, Who
 from core.city.sprites import Landmarks, SpriteFor
+from core.city import furniture as F
+from core.city import home as HM
 
 
 def Avatar(member) -> str | None:
@@ -14,10 +16,13 @@ def Avatar(member) -> str | None:
 
 
 class WebCity:
-    def __init__(self, city, guild, sections, eco_config, changed=None):
+    def __init__(self, city, guild, sections, eco_config, changed=None, homes=None, pictures=None):
         """city: core.city.service.City; guild: () -> the guild; sections: async (guild_id) -> community config;
-        eco_config: async () -> economy config; changed: (guild) -> None, to redraw the Discord picture soon."""
+        eco_config: async () -> economy config; changed: (guild) -> None, to redraw the Discord picture soon;
+        homes: core.city.home.Homes; pictures: keeps the Cuadros' images in Discord (Pictures in cogs/Modules/web.py)."""
         self.city = city
+        self.homes = homes
+        self.pictures = pictures
         self.guild = guild
         self.sections = sections
         self.eco_config = eco_config
@@ -49,18 +54,22 @@ class WebCity:
         Kinds = {P.BARRIOS[D["barrio"]]["kind"] for D in Mine}
         Config = await self.eco_config()
         Balance = await self.city.eco.Balance(G.id, viewer.id)
+        Week = {}  # plot -> messages so far in its rent week
+        for D in Mine:
+            if D.get("rent_due"):
+                Week[D["plot"]] = await self.city.Messages(G.id, viewer.id, R.Aware(D["rent_due"]) - R.WEEK, R.Now())
         return {
             "enabled": bool(S["enabled"]),
             "layout": {**P.Layout(), "sprites": Landmarks()},
             "plots": Plots,
             "barrios": {B: {"price": R.Price(S, B), "rent": R.Rent(S, B), "locked": R.WHY.get(R.Qualifies(B, Me, S) or "")}
                         for B in P.BARRIOS},
-            "rules": {"active_days": S["active_days"], "rent_percent": S["rent_percent"], "grace_days": S["grace_days"],
+            "rules": {"active_messages": S["active_messages"], "rent_percent": S["rent_percent"], "grace_hours": S["grace_hours"],
                       "unpaid_weeks": S["unpaid_weeks"], "refund_percent": S["refund_percent"]},
             "me": {"id": str(viewer.id), "balance": Balance, "has_home": "home" in Kinds, "has_booster": "booster" in Kinds,
                    "plots": [{"id": D["plot"], "name": Name(P.Plot(D["plot"])), "refund": R.Refund(S, D.get("price", 0)),
                               "rent_due": R.Aware(D["rent_due"]).isoformat() if D.get("rent_due") else None,
-                              "unpaid": int(D.get("unpaid") or 0),
+                              "unpaid": int(D.get("unpaid") or 0), "messages": Week.get(D["plot"], 0),
                               "lost_at": R.Aware(D["lost_at"]).isoformat() if D.get("lost_at") else None}
                              for D in Mine if P.Plot(D["plot"])]},
             "currency": Config["currency"],
@@ -87,3 +96,72 @@ class WebCity:
             if Plot and P.BARRIOS[Plot["barrio"]]["kind"] == "home":
                 return {"id": Plot["id"], "name": Name(Plot), "barrio": Plot["barrio"], "barrio_name": P.BARRIOS[Plot["barrio"]]["name"]}
         return None
+
+    # ---------------- inside the houses ----------------
+    def Homes(self):
+        if not self.homes:
+            raise R.CityError("Las casas por dentro no están disponibles.", 503)
+        return self.homes
+
+    async def Person(self, user_id):
+        M = self.guild().get_member(int(user_id)) if user_id and self.guild() else None
+        return {"id": str(user_id), "name": M.display_name if M else "Alguien", "avatar": Avatar(M) if M else None} if user_id else None
+
+    async def Home(self, viewer, home: str) -> dict:
+        G = viewer.guild.id
+        _, S = await self.Settings(G)
+        H = await self.Homes().Open(G, home, S)
+        Room = F.ROOMS[H["kind"]]
+        Mine = H["owner"] == viewer.id
+        Out = {**H, "owner": await self.Person(H["owner"]), "mine": Mine,
+               "room": {"name": Room["name"], "w": Room["w"], "d": Room["d"],
+                        "windows": {k: sorted(v) for k, v in F.WindowTiles(H["kind"]).items()}},
+               "upgrade": None, "currency": (await self.eco_config())["currency"],
+               "pieces": {C["id"]: {"name": C["name"], "kind": C["kind"], "w": C["w"], "d": C["d"]} for C in HM.Catalog()}}
+        if H["barrio"]:
+            Price = HM.UpgradePrice(S, H["barrio"], H["level"])
+            if Price is not None:
+                Out["upgrade"] = {"level": H["level"] + 1, "price": Price, "name": F.ROOMS[F.LEVELS[H["level"]]]["name"]}
+        if Mine:
+            Out["catalog"] = HM.Catalog()
+            for C in Out["catalog"]:
+                C["price"] = int((S.get("furniture") or {}).get(C["id"], C["price"]))
+            Out["storage"] = await self.Homes().Storage(G, viewer.id)
+            Out["balance"] = await self.city.eco.Balance(G, viewer.id)
+        return Out
+
+    async def HomeAction(self, member, home: str, action: str, body: dict) -> dict:
+        G, U = member.guild.id, member.id
+        _, S = await self.Settings(G)
+        H = self.Homes()
+        if action == "upgrade":
+            return await H.Upgrade(G, U, home, S)
+        if action == "buy":
+            await H.Editable(G, U, home, S)
+            return await H.Buy(G, U, str(body.get("item") or ""), S)
+        if action == "place":
+            return await H.Place(G, U, str(body.get("id") or ""), home, body.get("x"), body.get("y"), body.get("rot"), S)
+        if action == "store":
+            return await H.Store(G, U, str(body.get("id") or ""))
+        raise R.CityError("No encontrado", 404)
+
+    async def SetPicture(self, member, item_id: str, data: bytes, content_type: str) -> dict:
+        G = member.guild.id
+        _, S = await self.Settings(G)
+        Doc = await self.Homes().Mine(G, member.id, item_id)
+        if Doc["item"] != "cuadro":
+            raise R.CityError("Solo los cuadros llevan imagen.", 400)
+        if not self.pictures:
+            raise R.CityError("Los cuadros no están disponibles.", 503)
+        Channel, Message = await self.pictures.Upload(G, member, data, content_type, S)
+        Old = await self.Homes().SetPicture(G, member.id, item_id, Channel, Message)
+        if Old:
+            await self.pictures.Delete(Old["channel"], Old["message"])
+        return {"ok": True}
+
+    async def PictureUrl(self, member, item_id: str) -> str:
+        Image = await self.Homes().Picture(member.guild.id, item_id)
+        Url = await self.pictures.Url(Image["channel"], Image["message"]) if Image and self.pictures else None
+        if not Url:
+            raise R.CityError("Este cuadro no tiene imagen.", 404)
+        return Url

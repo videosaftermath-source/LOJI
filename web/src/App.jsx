@@ -25,6 +25,7 @@ import Gacha from "./pages/Gacha.jsx";
 import Staff from "./pages/staff/Staff.jsx";
 import Vip from "./pages/vip/Vip.jsx";
 import City from "./pages/city/City.jsx";
+import CityHome from "./pages/city/Home.jsx";
 
 const MeContext = createContext(null);
 export const useMe = () => useContext(MeContext);
@@ -152,6 +153,7 @@ export default function App() {
               <Route path="/gacha" element={<Gacha />} />
               <Route path="/vip" element={<Vip />} />
               <Route path="/ciudad" element={<City />} />
+              <Route path="/ciudad/casa/:home" element={<CityHome />} />
               <Route path="/staff" element={me.access.staff ? <Staff /> : <Soon title="Solo staff" text="Esta sección es para el staff del servidor." />} />
               <Route path="*" element={<Soon title="No encontrado" text="Esta página no existe." />} />
             </Routes>

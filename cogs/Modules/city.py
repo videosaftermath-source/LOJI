@@ -38,15 +38,39 @@ class City(commands.Cog):
     def __init__(self, client: commands.Bot):
         self.client = client
         self.drawn: dict[int, str] = {}  # guild -> what the last picture showed
+        self.counts: dict[int, dict[int, int]] = {}  # guild -> user -> messages not saved yet
 
     async def cog_load(self):
         await Service().Setup()
         self.Picture.start()
         self.Rent.start()
+        self.Flush.start()
 
     async def cog_unload(self):
         self.Picture.cancel()
         self.Rent.cancel()
+        self.Flush.cancel()
+        await self.Save()
+
+    # ---------------- messages for the rent ----------------
+    @commands.Cog.listener()
+    async def on_economy_progress(self, guild_id: int, user_id: int, kind: str, amount: int):
+        """The economy only reports the messages it paid for, so spam doesn't count towards the free rent."""
+        if kind == "messages":
+            Guild = self.counts.setdefault(guild_id, {})
+            Guild[user_id] = Guild.get(user_id, 0) + int(amount)
+
+    async def Save(self):
+        Counts, self.counts = self.counts, {}
+        for Guild, Users in Counts.items():
+            try:
+                await Service().Record(Guild, Users)
+            except Exception:
+                logger.exception(f"[City] Could not save the message counts of {Guild}")
+
+    @tasks.loop(minutes=1)
+    async def Flush(self):
+        await self.Save()
 
     async def Settings(self, guild_id: int) -> dict:
         return R.Merge((await Store().Get(guild_id))["city"])
@@ -122,7 +146,7 @@ class City(commands.Cog):
         if not S["enabled"]:
             return
         Sections = await Store().Get(guild.id)
-        Users = Service().eco.users
+        await self.Save()
 
         async def Member(user_id: int):
             M = guild.get_member(user_id)
@@ -135,11 +159,7 @@ class City(commands.Cog):
             except discord.HTTPException:
                 return False  # Discord is having trouble: don't count it as gone
 
-        async def LastActive(user_id: int):
-            Doc = await Users.find_one({"guild_id": guild.id, "user_id": user_id}, {"last_active": 1})
-            return (Doc or {}).get("last_active")
-
-        Lost = await Service().Sweep(guild.id, S, Member, lambda M: Who(M, Sections), LastActive)
+        Lost = await Service().Sweep(guild.id, S, Member, lambda M: Who(M, Sections))
         for Doc, Why in Lost:
             M = guild.get_member(Doc["user_id"])
             Plot = P.Plot(Doc["plot"])
@@ -193,6 +213,42 @@ class City(commands.Cog):
             await self.Draw(interaction.guild, force=True)
         except discord.HTTPException:
             await interaction.followup.send(f"No pude publicar en {canal.mention}: revisa mis permisos ahí.", ephemeral=True)
+
+    @ciudad.command(name="cuadros", description="Elegir el canal privado donde LOJI guarda las imágenes de los Cuadros")
+    @app_commands.describe(canal="Un canal que solo vea el staff (borrar un mensaje ahí quita esa imagen)")
+    @app_commands.default_permissions(manage_guild=True)
+    async def Cuadros(self, interaction: discord.Interaction, canal: discord.TextChannel):
+        if not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Solo administración puede hacer esto.", ephemeral=True)
+        await Store().Set(interaction.guild.id, "city", {"gallery_channel": canal.id})
+        await interaction.response.send_message(
+            f"Listo, las imágenes de los Cuadros se guardarán en {canal.mention}. Para quitar una, borra su mensaje ahí.",
+            ephemeral=True)
+
+    @ciudad.command(name="emperador", description="Elegir quién vive en el Palacio Imperial")
+    @app_commands.describe(miembro="El Emperador (vacío para dejar el palacio sin dueño)")
+    @app_commands.default_permissions(manage_guild=True)
+    async def Emperador(self, interaction: discord.Interaction, miembro: discord.Member | None = None):
+        if not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Solo administración puede hacer esto.", ephemeral=True)
+        await Store().Set(interaction.guild.id, "city", {"emperor": miembro.id if miembro else None})
+        await interaction.response.send_message(
+            f"{miembro.mention} vive ahora en el Palacio Imperial." if miembro else "El palacio queda sin dueño.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+    @ciudad.command(name="consejo", description="Elegir quién vive en una casa del Consejo Supremo")
+    @app_commands.describe(asiento="Del 1 al 5", miembro="Quién (vacío para dejar la casa libre)")
+    @app_commands.default_permissions(manage_guild=True)
+    async def Consejo(self, interaction: discord.Interaction, asiento: app_commands.Range[int, 1, 5], miembro: discord.Member | None = None):
+        if not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Solo administración puede hacer esto.", ephemeral=True)
+        Seats = list(R.Merge((await Store().Get(interaction.guild.id))["city"])["council"]) + [None] * 5
+        Seats = Seats[:5]
+        Seats[asiento - 1] = miembro.id if miembro else None
+        await Store().Set(interaction.guild.id, "city", {"council": Seats})
+        await interaction.response.send_message(
+            f"{miembro.mention} vive ahora en la casa {asiento} del Consejo." if miembro else f"La casa {asiento} del Consejo queda libre.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
 
 async def setup(client: commands.Bot) -> None:

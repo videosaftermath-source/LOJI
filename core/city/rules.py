@@ -14,7 +14,9 @@ from datetime import datetime, timedelta, timezone
 
 from core.city import plan as P
 
-PLOTS = "city_plots"  # one document per owned plot: "<guild>:<plot id>"
+PLOTS = "city_plots"
+ITEMS = "city_items"  # furniture (core/city/home.py)
+MESSAGES = "city_messages"  # messages per member per day, for the rent  # one document per owned plot: "<guild>:<plot id>"
 WEEK = timedelta(days=7)
 
 SETTINGS = {
@@ -22,13 +24,20 @@ SETTINGS = {
     "channel": None,  # where LOJI keeps the city image (updated every few minutes)
     "message_id": None,
     "hutong_role": 1396677893672800257,  # "Asentado": the level that unlocks the hutongs
-    "prices": {"hutongs": 6000, "gulou": 1500, "sanlitun": 3000, "xicheng": 2500, "dongcheng": 2500, "fengtai": 2500,
-               "guomao": 2500},
-    "rent_percent": 10,  # weekly rent for inactive owners, as a share of the price
-    "active_days": 7,  # chatting in the last N days makes the rent free
-    "grace_days": 2,  # after losing the role a plot needs
+    # About 3 weeks of the median active balance (1.077) for a normal house; more for the closed barrios.
+    "prices": {"hutongs": 8000, "gulou": 2000, "sanlitun": 5000, "xicheng": 3000, "dongcheng": 3000, "fengtai": 3000,
+               "guomao": 3000},
+    "rent_percent": 50,  # weekly rent for inactive owners, as a share of the price
+    "active_messages": 200,  # messages in the rent week (the ones the economy pays for) that make the rent free
+    "grace_hours": 24,  # after losing the role a plot needs
     "unpaid_weeks": 2,  # unpaid weeks in a row before the plot is lost
     "refund_percent": 50,  # given back when someone leaves their plot
+    "upgrade": [1, 2],  # house level 2 and 3 cost this many times the plot's price (rent doesn't change)
+    "furniture": {},  # price changes for the furniture: {"cama": 1500}
+    "max_items": 150,  # furniture one person can own
+    "emperor": None,  # who lives in the palace
+    "council": [None, None, None, None, None],  # who lives in each of the Council's houses
+    "gallery_channel": None,  # private channel where LOJI keeps the pictures of the Cuadros
 }
 
 
@@ -118,9 +127,9 @@ def CanBuy(plot_id: str, owned: list[dict], who: dict, settings: dict) -> tuple[
     return Plot, None
 
 
-def Active(last_active, settings: dict, now: datetime) -> bool:
-    Last = Aware(last_active)
-    return bool(Last and now - Last <= timedelta(days=int(Merge(settings)["active_days"])))
+def Active(messages: int, settings: dict) -> bool:
+    """Enough messages in the rent week to live there for free."""
+    return int(messages or 0) >= int(Merge(settings)["active_messages"])
 
 
 def AfterUnpaid(doc: dict, settings: dict) -> tuple[int, bool]:
@@ -136,4 +145,4 @@ def GraceStep(doc: dict, qualifies: bool, settings: dict, now: datetime) -> str:
     Lost = Aware(doc.get("lost_at"))
     if not Lost:
         return "start"
-    return "lose" if now - Lost >= timedelta(days=int(Merge(settings)["grace_days"])) else "wait"
+    return "lose" if now - Lost >= timedelta(hours=int(Merge(settings)["grace_hours"])) else "wait"

@@ -1,0 +1,323 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useMe } from "../../App.jsx";
+import { api, formatNumber } from "../../api.js";
+import Money from "../../components/Money.jsx";
+import { drawRoom, fits, loadRoomSprites, pieceAt, spotAt, thumb } from "./room.js";
+import "../staff/staff.css";
+import "./city.css";
+
+const isNight = () => { const h = new Date().getHours(); return h >= 19 || h < 7; };
+
+export default function Home() {
+  const { home } = useParams();
+  const { setBalance } = useMe();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [sp, setSp] = useState(null);
+  const [night, setNight] = useState(isNight);
+  const [edit, setEdit] = useState(false);
+  const [tab, setTab] = useState("shop");
+  const [placing, setPlacing] = useState(null); // {id, item, rot} being placed
+  const [ghost, setGhost] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [hover, setHover] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [zoomed, setZoomed] = useState(null); // the Cuadro opened big
+  const [pictures, setPictures] = useState({});
+  const canvas = useRef(null), wrap = useRef(null), cam = useRef({ s: 2, x: 0, y: 0 }), state = useRef({});
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api(`/city/home/${encodeURIComponent(home)}`));
+      setError(null);
+    } catch (e) {
+      setError(e.message);
+    }
+  }, [home]);
+  useEffect(() => { load(); loadRoomSprites().then(setSp).catch(() => setError("No se pudieron cargar los dibujos.")); }, [load]);
+
+  const cat = useMemo(() => {
+    const out = {};
+    for (const [id, c] of Object.entries(data?.pieces || {})) out[id] = { id, ...c };
+    for (const c of data?.catalog || []) out[c.id] = c;
+    return out;
+  }, [data]);
+
+  // Pictures of the Cuadros
+  useEffect(() => {
+    for (const p of data?.items || []) {
+      if (p.item !== "cuadro" || !p.picture || pictures[p.id]) continue;
+      const img = new Image();
+      img.src = `/api/city/picture/${p.id}?v=${p.version || 0}`;
+      setPictures((m) => ({ ...m, [p.id]: img }));
+    }
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  state.current = { data, sp, night, ghost, selected, hover, pictures, cat };
+
+  // Fit the room in the stage
+  const fit = useCallback(() => {
+    const S = state.current;
+    const el = wrap.current;
+    if (!S.sp || !S.data || !el) return;
+    const R = S.sp.atlas.sprites[`room:${S.data.kind}`];
+    const s = Math.max(1, Math.min((el.clientWidth - 40) / R[2], (el.clientHeight - 40) / R[3]));
+    cam.current = { s: s >= 2 ? Math.floor(s) : s, x: R[2] / 2 - R[4], y: R[3] / 2 - R[5] };
+  }, []);
+  useEffect(() => { fit(); }, [fit, sp, data?.kind]);
+  useEffect(() => { const f = () => fit(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, [fit]);
+
+  // Draw loop
+  useEffect(() => {
+    let raf;
+    const frame = () => {
+      const c = canvas.current, S = state.current;
+      if (c && S.sp && S.data) {
+        const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+        if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+        const g = c.getContext("2d");
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, c.width, c.height);
+        const k = cam.current.s * dpr;
+        g.setTransform(k, 0, 0, k, c.width / 2 - cam.current.x * k, c.height / 2 - cam.current.y * k);
+        g.imageSmoothingEnabled = false;
+        drawRoom(g, S.sp, S.data, S.cat, S);
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const toWorld = (e) => {
+    const r = canvas.current.getBoundingClientRect();
+    return [(e.clientX - r.left - r.width / 2) / cam.current.s + cam.current.x, (e.clientY - r.top - r.height / 2) / cam.current.s + cam.current.y];
+  };
+
+  const onMove = (e) => {
+    if (!sp || !data) return;
+    const [wx, wy] = toWorld(e);
+    if (placing) {
+      const c = cat[placing.item];
+      const spot = spotAt(data.room, c, wx, wy, placing.rot);
+      const g = { ...placing, ...spot };
+      setGhost({ ...g, ok: fits(data.room, cat, g, data.items) });
+      return;
+    }
+    const p = pieceAt(sp, cat, data.items, wx, wy);
+    setHover(p?.id || null);
+  };
+
+  const act = async (action, body) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const r = await api(`/city/home/${encodeURIComponent(home)}/${action}`, { method: "POST", body });
+      if (r.balance != null) setBalance(r.balance);
+      await load();
+      return r;
+    } catch (e) {
+      setNotice({ ok: false, text: e.message });
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onClick = async (e) => {
+    if (!data) return;
+    if (placing) {
+      // Touch screens have no hover: the first tap shows where it goes, a tap on the same spot puts it there.
+      const [wx, wy] = toWorld(e);
+      const spot = spotAt(data.room, cat[placing.item], wx, wy, placing.rot);
+      if (!ghost || ghost.x !== spot.x || ghost.y !== spot.y || ghost.rot !== spot.rot) {
+        const g = { ...placing, ...spot };
+        setGhost({ ...g, ok: fits(data.room, cat, g, data.items) });
+        return;
+      }
+      if (!ghost.ok) return;
+      const r = await act("place", { id: placing.id, x: ghost.x, y: ghost.y, rot: ghost.rot });
+      if (r) { setPlacing(null); setGhost(null); setSelected(placing.id); }
+      return;
+    }
+    const [wx, wy] = toWorld(e);
+    const p = pieceAt(sp, cat, data.items, wx, wy);
+    if (!edit) {
+      if (p?.item === "cuadro" && p.picture) setZoomed(p.id);
+      return;
+    }
+    setSelected(p?.id || null);
+  };
+
+  const rotate = useCallback(() => {
+    setPlacing((pl) => (pl && cat[pl.item]?.kind !== "wall" ? { ...pl, rot: (pl.rot + 1) % 4 } : pl));
+    setGhost((g) => {
+      if (!g || cat[g.item]?.kind === "wall") return g;
+      const n = { ...g, rot: (g.rot + 1) % 4 }, D = state.current.data;
+      return { ...n, ok: fits(D.room, cat, n, D.items) };
+    });
+  }, [cat]);
+  useEffect(() => {
+    const key = (e) => {
+      if (e.key === "r" || e.key === "R") rotate();
+      if (e.key === "Escape") { setPlacing(null); setGhost(null); setSelected(null); }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [rotate]);
+
+  const startPlacing = (piece) => {
+    setSelected(null);
+    setPlacing({ id: piece.id, item: piece.item, rot: cat[piece.item]?.kind === "wall" ? "y" : (Number.isInteger(piece.rot) ? piece.rot : 0) });
+    setNotice({ ok: true, text: cat[piece.item]?.kind === "wall" ? "Elige una pared y haz clic para colgarlo." : "Haz clic donde quieras ponerlo. R para girar, Esc para cancelar." });
+  };
+
+  const buy = async (c) => {
+    const r = await act("buy", { item: c.id });
+    if (r) { startPlacing(r.item); wrap.current?.scrollIntoView({ behavior: "smooth", block: "center" }); setNotice({ ok: true, text: `¡${c.name} comprado! Haz clic en la casa para ponerlo. R gira, Esc lo deja guardado.` }); }
+  };
+
+  const sel = data?.items.find((p) => p.id === selected);
+
+  const upload = async (piece, file) => {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) return setNotice({ ok: false, text: "La imagen pesa más de 8 MB." });
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/city/picture/${piece.id}`, { method: "POST", credentials: "same-origin", headers: { "content-type": file.type }, body: file });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "No se pudo subir la imagen.");
+      setPictures((m) => { const n = { ...m }; delete n[piece.id]; return n; });
+      setData((d) => ({ ...d, items: d.items.map((p) => (p.id === piece.id ? { ...p, picture: true, version: Date.now() } : p)) }));
+      setNotice({ ok: true, text: "¡Listo! Tu cuadro ya tiene imagen." });
+    } catch (e) {
+      setNotice({ ok: false, text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (error) return <div className="ct"><p className="alert">{error}</p><Link to="/ciudad" className="ct-back-link">← Volver a la ciudad</Link></div>;
+  if (!data || !sp) return <div className="loading" aria-busy="true"><span className="spinner" /></div>;
+
+  const Room = data.room;
+  return (
+    <div className="ct hm">
+      <header className="ct-head">
+        <div>
+          <Link to={data.barrio ? `/ciudad?parcela=${data.home}` : "/ciudad"} className="ct-back-link">← Ciudad</Link>
+          <h1 className="sx-title">{data.name}</h1>
+          <p className="ct-muted">
+            {Room.name}{data.barrio && !["gulou", "sanlitun"].includes(data.barrio) ? ` · nivel ${data.level}` : ""}
+            {data.owner ? <> · vive aquí <b>{data.owner.name}</b></> : " · sin dueño todavía"}
+          </p>
+        </div>
+        {data.mine && (
+          <div className="hm-actions">
+            {data.upgrade && (
+              <button className="ct-buy" disabled={busy || data.balance < data.upgrade.price} onClick={() => act("upgrade", {}).then((r) => r && setNotice({ ok: true, text: `¡Tu casa ahora es ${data.upgrade.name}!` }))}>
+                Mejorar a {data.upgrade.name} · <Money value={data.upgrade.price} currency={data.currency} />
+              </button>
+            )}
+            <button className={edit ? "ct-ghost on" : "ct-ghost"} onClick={() => { setEdit(!edit); setPlacing(null); setGhost(null); setSelected(null); }}>
+              {edit ? "Terminar de decorar" : "Decorar"}
+            </button>
+          </div>
+        )}
+      </header>
+
+      <div className={`ct-stage hm-stage${night ? " night" : ""}`} ref={wrap}>
+        <canvas data-lenis-prevent ref={canvas} onMouseMove={onMove} onMouseLeave={() => { setHover(null); }} onClick={onClick}
+          style={{ cursor: placing ? (ghost?.ok ? "copy" : "not-allowed") : hover && (edit || data.items.find((p) => p.id === hover)?.picture) ? "pointer" : "default" }} />
+        <div className="ct-tools">
+          <span />
+          <div className="ct-zoom">
+            {placing && cat[placing.item]?.kind !== "wall" && <button onClick={rotate} title="Girar (R)" aria-label="Girar">⟳</button>}
+            <button className={night ? "on" : ""} onClick={() => setNight(!night)} title={night ? "Ver de día" : "Ver de noche"} aria-label="Día o noche">{night ? "☾" : "☀"}</button>
+          </div>
+        </div>
+        {notice && <p className={`ct-hint hm-notice${notice.ok ? "" : " bad"}`}>{notice.text}</p>}
+        {!notice && data.items.length === 0 && <p className="ct-hint">{data.mine ? "Tu casa está vacía. Pulsa «Decorar» para comprar tus primeros muebles." : "Aquí todavía no hay muebles."}</p>}
+        {edit && sel && !placing && (
+          <div className="ct-float">
+            <section className="ct-card hm-sel">
+              <header><b>{cat[sel.item]?.name || sel.item}</b><button className="ct-x" onClick={() => setSelected(null)} aria-label="Cerrar">×</button></header>
+              <div className="hm-row">
+                {cat[sel.item]?.kind !== "wall" && <button className="ct-ghost" disabled={busy} onClick={() => act("place", { id: sel.id, x: sel.x, y: sel.y, rot: (sel.rot + 1) % 4 })}>Girar</button>}
+                <button className="ct-ghost" disabled={busy} onClick={() => startPlacing(sel)}>Mover</button>
+                <button className="ct-ghost" disabled={busy} onClick={() => act("store", { id: sel.id }).then(() => setSelected(null))}>Guardar</button>
+                {sel.item === "cuadro" && (
+                  <label className="ct-buy hm-upload">
+                    {sel.picture ? "Cambiar imagen" : "Subir imagen"}
+                    <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onChange={(e) => upload(sel, e.target.files[0])} />
+                  </label>
+                )}
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
+
+      {edit && data.mine && (
+        <section className="ct-card hm-shop">
+          <div className="hm-tabs">
+            <button className={tab === "shop" ? "on" : ""} onClick={() => setTab("shop")}>Tienda</button>
+            <button className={tab === "storage" ? "on" : ""} onClick={() => setTab("storage")}>Guardado · {data.storage.length}</button>
+            <span className="ct-muted">Tu saldo: <Money value={data.balance} currency={data.currency} /></span>
+          </div>
+          {tab === "shop" ? (
+            GROUPS(data.catalog).map(([group, list]) => (
+              <div key={group} className="hm-group">
+                <h3>{group}</h3>
+                <ul className="hm-grid">
+                  {list.map((c) => (
+                    <li key={c.id}>
+                      <button disabled={busy || data.balance < c.price} onClick={() => buy(c)} title={data.balance < c.price ? `Te faltan ${formatNumber(c.price - data.balance)}` : `Comprar ${c.name}`}>
+                        <Thumb sp={sp} item={c.id} kind={c.kind} />
+                        <b>{c.name}</b>
+                        <span><Money value={c.price} currency={data.currency} /></span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          ) : data.storage.length ? (
+            <ul className="hm-grid">
+              {data.storage.map((p) => (
+                <li key={p.id}>
+                  <button onClick={() => { startPlacing(p); wrap.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>
+                    <Thumb sp={sp} item={p.item} kind={cat[p.item]?.kind} />
+                    <b>{cat[p.item]?.name || p.item}</b>
+                    <span>Colocar</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="ct-muted">No tienes nada guardado. Lo que compres o quites de la casa aparece aquí.</p>
+          )}
+        </section>
+      )}
+
+      {zoomed && pictures[zoomed] && (
+        <div className="hm-lightbox" onClick={() => setZoomed(null)} role="dialog" aria-label="Cuadro">
+          <img src={pictures[zoomed].src} alt="Cuadro" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GROUPS(catalog) {
+  const out = new Map();
+  for (const c of catalog) { if (!out.has(c.group)) out.set(c.group, []); out.get(c.group).push(c); }
+  return [...out.entries()];
+}
+
+function Thumb({ sp, item, kind }) {
+  const ref = useRef(null);
+  useEffect(() => { thumb(ref.current, sp, item, kind); }, [sp, item, kind]);
+  return <canvas ref={ref} width={96} height={72} className="hm-thumb" />;
+}

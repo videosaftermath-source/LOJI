@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMe } from "../../App.jsx";
 import { api, formatNumber } from "../../api.js";
 import Money from "../../components/Money.jsx";
@@ -294,7 +294,7 @@ export default function City() {
 
       <div className="ct-main">
         <div className="ct-stage" ref={wrap}>
-          <canvas
+          <canvas data-lenis-prevent
             ref={canvas}
             style={{ cursor: drag.current?.moved ? "grabbing" : cursor }}
             onPointerMove={onMove}
@@ -322,6 +322,12 @@ export default function City() {
                 <section className="ct-card">
                   <h2>{LANDMARK_INFO[landmark][0]}</h2>
                   <p className="ct-muted">{LANDMARK_INFO[landmark][1]}</p>
+                  {landmark === "palace" && <Link className="ct-buy hm-enter" to="/ciudad/casa/palacio">Entrar al Palacio</Link>}
+                  {landmark === "council" && (
+                    <div className="hm-row">
+                      {[1, 2, 3, 4, 5].map((n) => <Link key={n} className="ct-ghost hm-enter" to={`/ciudad/casa/consejo-${n}`}>Casa {n}</Link>)}
+                    </div>
+                  )}
                   <button className="ct-ghost" onClick={() => setLandmark(null)}>Cerrar</button>
                 </section>
               ) : null}
@@ -336,9 +342,9 @@ export default function City() {
             <h3>Cómo funciona</h3>
             <ul>
               <li>Una casa por persona. Los boosters pueden tener además una parcela en la Torre del Tambor.</li>
-              <li>La renta es semanal y <b>gratis si hablas en el servidor</b> esa semana. Si no, se cobra el {city.rules.rent_percent}% del precio.</li>
+              <li>La renta es semanal y <b>gratis con {city.rules.active_messages} mensajes</b> esa semana. Si no llegas, se cobra el {city.rules.rent_percent}% del precio.</li>
               <li>{city.rules.unpaid_weeks} semanas sin poder pagar y la parcela vuelve a estar en venta.</li>
-              <li>Si pierdes el rol que pide tu barrio, tienes {city.rules.grace_days} días para recuperarlo.</li>
+              <li>Si pierdes el rol que pide tu barrio, tienes {city.rules.grace_hours} horas para recuperarlo.</li>
               <li>Si dejas tu parcela te devolvemos el {city.rules.refund_percent}% de lo que pagaste.</li>
             </ul>
           </section>
@@ -420,16 +426,20 @@ function PlotCard({ p, city, confirm, setConfirm, busy, act, close }) {
           {p.owner.avatar && <img src={p.owner.avatar} alt="" />}
           <span><small>{mine ? "Tu casa" : "Aquí vive"}</small><b>{p.owner.name}</b></span>
         </div>
+      ) : null}
+      {p.owner ? (
+        <Link className={mine ? "ct-buy hm-enter" : "ct-ghost hm-enter"} to={`/ciudad/casa/${p.id}`}>{mine ? "Entrar en mi casa" : "Visitar la casa"}</Link>
       ) : (
         <dl className="ct-facts">
           <div><dt>Precio</dt><dd><Money value={p.price} currency={city.currency} /></dd></div>
-          <div><dt>Renta si no hablas</dt><dd><Money value={info.rent} currency={city.currency} /> / semana</dd></div>
+          <div><dt>Renta con menos de {city.rules.active_messages} mensajes</dt><dd><Money value={info.rent} currency={city.currency} /> / semana</dd></div>
         </dl>
       )}
       {mine && (
         <>
           <p className="ct-muted">
-            Próxima renta: {Due(mine.rent_due)}. Gratis si hablas en el servidor antes.
+            Próxima renta: {Due(mine.rent_due)}. Llevas <b>{formatNumber(Math.min(mine.messages, city.rules.active_messages))} de {city.rules.active_messages}</b> mensajes
+            {mine.messages >= city.rules.active_messages ? ": esta semana no pagas." : " para no pagarla."}
             {mine.unpaid > 0 && <b className="ct-warn"> Tienes {mine.unpaid} semana sin pagar.</b>}
             {mine.lost_at && <b className="ct-warn"> Perdiste el rol de este barrio: recupéralo pronto o perderás la parcela.</b>}
           </p>
