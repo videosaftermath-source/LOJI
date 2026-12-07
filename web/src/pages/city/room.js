@@ -1,5 +1,7 @@
 // A room inside a house, drawn with the sprites of core/city/furniture.py (web/public/city/home).
 // World units are sprite pixels: voxel (x, y, z) sits at (2(x - y), x + y - 2z) from the room's corner.
+import { drawAvatar } from "./avatar.js";
+
 export const TILE = 8;
 const WALL_H = 26;
 
@@ -101,8 +103,18 @@ function picture(g, img, p) {
   g.restore();
 }
 
+// Where someone stands: the free floor tile nearest the middle of the room (rugs don't count as taken).
+export function freeSpot(room, cat, items) {
+  const taken = new Set();
+  for (const p of items) if (cat[p.item] && !["rug", "wall"].includes(cat[p.item].kind) && p.x != null) cells(cat[p.item], p).forEach((k) => taken.add(k));
+  const tiles = [];
+  for (let x = 0; x < room.w; x++) for (let y = 0; y < room.d; y++) tiles.push([x, y]);
+  tiles.sort((a, b) => Math.hypot(a[0] - room.w / 2, a[1] - room.d / 2 - 0.5) - Math.hypot(b[0] - room.w / 2, b[1] - room.d / 2 - 0.5));
+  return tiles.find(([x, y]) => !taken.has(`${x}:${y}`)) || [0, 0];
+}
+
 export function drawRoom(g, sp, home, cat, view) {
-  const { night, ghost, selected, hover, pictures } = view;
+  const { night, ghost, selected, hover, pictures, people = [], av } = view;
   const sheet = night ? sp.night : sp.day;
   const R = sp.atlas.sprites[`room:${home.kind}`];
   if (!R) return;
@@ -114,7 +126,18 @@ export function drawRoom(g, sp, home, cat, view) {
     if (r) list.push({ p: ghost, r, ghost: true });
     list.sort((a, b) => a.r.depth - b.r.depth);
   }
-  for (const { p, r, ghost: isGhost } of list) {
+  if (av) for (const who of people) {  // avatars stand among the furniture, by depth
+    const [fx, fy] = vox((who.x + 0.5) * TILE, (who.y + 0.5) * TILE);
+    list.push({ person: who, r: { depth: who.x + who.y + 1.5 }, fx, fy });
+  }
+  list.sort((a, b) => a.r.depth - b.r.depth);
+  for (const { p, r, ghost: isGhost, person, fx, fy } of list) {
+    if (person) {
+      if (night) g.filter = "brightness(0.82) saturate(0.9)";
+      drawAvatar(g, av, person.look, fx, fy + 1);
+      g.filter = "none";
+      continue;
+    }
     if (isGhost) g.globalAlpha = 0.65;
     blit(g, sheet, r);
     if (p.item === "cuadro" && pictures[p.id]) picture(g, pictures[p.id], p);

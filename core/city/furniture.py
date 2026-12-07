@@ -75,7 +75,7 @@ def view(w, h, night, seed, high=False):
 
 
 def window(m, wall, a, z0, w, h, night, frame=(240, 236, 228), lattice=None, mullion=None, high=False):
-    """mullion: a thin frame bar every that many voxels (the glass walls of the áticos)."""
+    """mullion: a thin frame bar every that many voxels (the glass walls of the penthouses)."""
     V = view(w, h, night, a * 7 + w, high)
     for i in range(-1, w + 1):
         for k in range(-1, h + 1):
@@ -108,10 +108,10 @@ ROOMS = {
                 "lattice": LACQ},
     "consejo": {"name": "Residencia del Consejo", "w": 10, "d": 9, "floor": planks, "wall": (150, 36, 40), "trim": GOLD,
                 "windows": [("y", 34, 7, 20, 14), ("x", 44, 7, 16, 14)], "frame": LACQ, "lattice": LACQ},
-    # The apartments of the Torres Jingshan: a modern flat and, at the top of each tower, the ático with glass walls.
+    # The apartments of the Torres Jingshan: a modern flat and, at the top of each tower, the penthouse with glass walls.
     "piso": {"name": "Apartamento", "w": 8, "d": 7, "floor": oak, "wall": (226, 224, 218), "trim": (64, 68, 78),
              "windows": [("y", 26, 5, 30, 18), ("x", 30, 8, 14, 13)], "frame": (64, 68, 78), "high": True},
-    "atico": {"name": "Ático", "w": 13, "d": 11, "floor": slate, "wall": (40, 42, 52), "trim": (20, 22, 28),
+    "penthouse": {"name": "Penthouse", "w": 13, "d": 11, "floor": slate, "wall": (40, 42, 52), "trim": (20, 22, 28),
               "windows": [("y", 4, 3, 70, 21), ("x", 4, 3, 60, 21)], "frame": (24, 26, 34), "mullion": 10,
               "high": True, "glow": LIT},
 }

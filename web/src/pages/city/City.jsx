@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useMe } from "../../App.jsx";
 import { api, formatNumber } from "../../api.js";
 import Money from "../../components/Money.jsx";
+import { useNight } from "./daylight.js";
 import { BARRIO_COLORS, barrioAt, bounds, draw, iso, loadSprites, plotAt, toMap } from "./iso.js";
 import "../staff/staff.css";
 import "./city.css";
@@ -13,7 +14,7 @@ const LANDMARK_INFO = {
   council: ["Consejo Supremo", "Cinco residencias junto a los lagos, reservadas para el Consejo."],
   plaza: ["Plaza del Sótano", "La zona social: avatares, juegos y eventos. Muy pronto."],
   park: ["Parque Jingshan", "Un respiro verde al norte del palacio."],
-  tower: ["Torres Jingshan", "Apartamentos y un ático en lo más alto de cada torre."],
+  tower: ["Torres Jingshan", "Apartamentos y un penthouse en lo más alto de cada torre."],
 };
 
 function inRect(u, v, [x, y, w, h]) {
@@ -55,7 +56,7 @@ export default function City() {
   const inited = useRef(false);
 
   const spritesP = useRef(null);
-  const [night, setNight] = useState(() => { const h = new Date().getHours(); return h >= 19 || h < 7; });
+  const [night, setNight] = useNight();
   const load = useCallback(async () => {
     try {
       spritesP.current ||= loadSprites();
@@ -108,7 +109,7 @@ export default function City() {
       cam.current = overview();
       inited.current = true;
       const asked = city.plots.find((p) => p.id === params.get("parcela"));
-      const flat = city.units.find((u) => u.id === params.get("parcela"));
+      const flat = (city.units || []).find((u) => u.id === params.get("parcela"));
       if (flat) { setTower(flat.tower); setUnit(flat.id); }
       if (asked) {
         enter(asked.barrio);
@@ -282,7 +283,7 @@ export default function City() {
   const free = city.plots.filter((p) => !p.owner).length;
   const P = byId[selected];
   const home = byId[city.me.plots.find((x) => byId[x.id])?.id];
-  const U = unit && city.units.find((u) => u.id === unit);
+  const U = unit && (city.units || []).find((u) => u.id === unit);
   const cursor = hover ? "pointer" : "grab";
 
   return (
@@ -290,11 +291,12 @@ export default function City() {
       <header className="ct-head">
         <div>
           <span className="eyebrow">La ciudad del servidor</span>
-          <h1>Beijing <em>del Sótano</em></h1>
+          <h1>Ciudad <em>del Sótano</em></h1>
         </div>
         <div className="ct-stats">
           <span className="sx-stat"><b>{free}</b> parcelas libres de {city.plots.length}</span>
           <span className="sx-stat">Tu saldo <Money value={city.me.balance} currency={city.currency} /></span>
+          <Link className="ct-ghost hm-enter av-link" to="/ciudad/avatar">Mi avatar</Link>
         </div>
       </header>
       {!city.enabled && <p className="alert">La ciudad está cerrada por ahora: puedes mirar, pero no comprar.</p>}
@@ -373,7 +375,7 @@ function Tip({ hover, city, byId, focus }) {
     const ps = city.plots.filter((p) => p.barrio === hover.id);
     body = <><b>{b.name}</b><span>{ps.filter((p) => !p.owner).length} libres · {focus === hover.id ? b.about : "clic para entrar"}</span></>;
   } else if (hover.kind === "tower") {
-    const us = city.units.filter((u) => u.tower === hover.id);
+    const us = (city.units || []).filter((u) => u.tower === hover.id);
     body = <><b>Torre {hover.id}</b><span>{us.filter((u) => !u.owner).length} de {us.length} libres · clic para ver</span></>;
   } else if (hover.kind === "landmark") {
     body = <><b>{LANDMARK_INFO[hover.id][0]}</b><span>clic para ver</span></>;
@@ -486,7 +488,7 @@ function PlotCard({ p, city, confirm, setConfirm, busy, act, close }) {
 }
 
 function TowerCard({ n, city, pick, close }) {
-  const us = city.units.filter((u) => u.tower === n).sort((a, b) => b.n - a.n);
+  const us = (city.units || []).filter((u) => u.tower === n).sort((a, b) => b.n - a.n);
   return (
     <section className="ct-card ct-plot ct-tower" style={{ "--bc": BARRIO_COLORS.torres }}>
       <header>
@@ -494,12 +496,12 @@ function TowerCard({ n, city, pick, close }) {
         <button className="ct-x" onClick={close} aria-label="Cerrar">×</button>
       </header>
       <h2>Torre {n}</h2>
-      <p className="ct-muted">Un apartamento por persona. Elige uno para verlo.</p>
+      <p className="ct-muted">{us.length ? "Un apartamento por persona. Elige uno para verlo." : "Los apartamentos abren muy pronto."}</p>
       <ul className="ct-units">
         {us.map((u) => (
           <li key={u.id}>
-            <button className={`ct-unit${u.barrio === "aticos" ? " top" : ""}${u.mine ? " mine" : ""}`} onClick={() => pick(u.id)}>
-              <span className="ct-unit-n">{u.barrio === "aticos" ? "Ático" : `Apto ${u.n}`}</span>
+            <button className={`ct-unit${u.barrio === "penthouses" ? " top" : ""}${u.mine ? " mine" : ""}`} onClick={() => pick(u.id)}>
+              <span className="ct-unit-n">{u.barrio === "penthouses" ? "Penthouse" : `Apto ${u.n}`}</span>
               {u.owner ? (
                 <span className="ct-unit-who">{u.owner.avatar && <img src={u.owner.avatar} alt="" />}{u.mine ? "Tú" : u.owner.name}</span>
               ) : (

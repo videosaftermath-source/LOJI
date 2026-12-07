@@ -411,6 +411,19 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Data = await Body(request)
         return await CityCall(lambda: City().HomeAction(Member, home, action, Data))
 
+    @app.get("/api/city/avatar")
+    async def CityAvatar(request: Request):
+        Member = await CurrentMember(request)
+        return await CityCall(lambda: City().Avatar(Member))
+
+    @app.post("/api/city/avatar/{action}")
+    async def CityAvatarAction(request: Request, action: str):
+        Member = await CurrentMember(request)
+        if action not in ("look", "buy"):
+            raise HTTPException(404, "No encontrado")
+        Data = await Body(request)
+        return await CityCall(lambda: City().AvatarAction(Member, action, Data))
+
     PICTURE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
     PICTURE_MAX = 8 * 1024 * 1024
 

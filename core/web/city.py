@@ -6,6 +6,7 @@ from core.city.service import Name, Who
 from core.city.sprites import Landmarks, SpriteFor
 from core.city import furniture as F
 from core.city import home as HM
+from core.city import wardrobe as WD
 
 
 def Avatar(member) -> str | None:
@@ -16,13 +17,14 @@ def Avatar(member) -> str | None:
 
 
 class WebCity:
-    def __init__(self, city, guild, sections, eco_config, changed=None, homes=None, pictures=None):
+    def __init__(self, city, guild, sections, eco_config, changed=None, homes=None, pictures=None, wardrobe=None):
         """city: core.city.service.City; guild: () -> the guild; sections: async (guild_id) -> community config;
         eco_config: async () -> economy config; changed: (guild) -> None, to redraw the Discord picture soon;
         homes: core.city.home.Homes; pictures: keeps the Cuadros' images in Discord (Pictures in cogs/Modules/web.py)."""
         self.city = city
         self.homes = homes
         self.pictures = pictures
+        self.wardrobe = wardrobe  # core.city.wardrobe.Wardrobe: the avatars
         self.guild = guild
         self.sections = sections
         self.eco_config = eco_config
@@ -128,7 +130,8 @@ class WebCity:
                "room": {"name": Room["name"], "w": Room["w"], "d": Room["d"],
                         "windows": {k: sorted(v) for k, v in F.WindowTiles(H["kind"]).items()}},
                "upgrade": None, "currency": (await self.eco_config())["currency"],
-               "pieces": {C["id"]: {"name": C["name"], "kind": C["kind"], "w": C["w"], "d": C["d"]} for C in HM.Catalog()}}
+               "pieces": {C["id"]: {"name": C["name"], "kind": C["kind"], "w": C["w"], "d": C["d"]} for C in HM.Catalog()},
+               "looks": {str(K): V for K, V in (await self.wardrobe.Looks(G, [H["owner"]])).items()} if self.wardrobe and H["owner"] else {}}
         if H["barrio"]:
             Price = HM.UpgradePrice(S, H["barrio"], H["level"])
             if Price is not None:
@@ -154,6 +157,32 @@ class WebCity:
             return await H.Place(G, U, str(body.get("id") or ""), home, body.get("x"), body.get("y"), body.get("rot"), S)
         if action == "store":
             return await H.Store(G, U, str(body.get("id") or ""))
+        raise R.CityError("No encontrado", 404)
+
+    # ---------------- the avatar ----------------
+    def Wardrobe(self):
+        if not self.wardrobe:
+            raise R.CityError("Los avatares no están disponibles.", 503)
+        return self.wardrobe
+
+    async def Booster(self, member) -> bool:
+        Sections, _ = await self.Settings(member.guild.id)
+        return bool(Who(member, Sections)["booster"])
+
+    async def Avatar(self, viewer) -> dict:
+        G = viewer.guild.id
+        Booster = await self.Booster(viewer)
+        Doc = await self.Wardrobe().Get(G, viewer.id, Booster)
+        return {**WD.Public(Doc), "booster": Booster, "catalog": WD.Catalog(), "options": WD.Options(),
+                "balance": await self.city.eco.Balance(G, viewer.id), "currency": (await self.eco_config())["currency"]}
+
+    async def AvatarAction(self, member, action: str, body: dict) -> dict:
+        G, U = member.guild.id, member.id
+        Booster = await self.Booster(member)
+        if action == "look":
+            return await self.Wardrobe().SetLook(G, U, body, Booster)
+        if action == "buy":
+            return await self.Wardrobe().Buy(G, U, str(body.get("item") or ""), Booster)
         raise R.CityError("No encontrado", 404)
 
     async def SetPicture(self, member, item_id: str, data: bytes, content_type: str) -> dict:

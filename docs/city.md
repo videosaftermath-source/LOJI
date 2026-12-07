@@ -1,4 +1,4 @@
-# Beijing del Sótano (la ciudad)
+# Ciudad del Sótano (la ciudad)
 
 Una ciudad compartida donde cada miembro compra su parcela con las monedas del servidor. Se ve y se compra en la web
 (`/ciudad`), y LOJI publica una imagen de la ciudad en un canal de Discord que se actualiza cada 5 minutos.
@@ -19,14 +19,14 @@ anillo. El 4º anillo queda libre para crecer más adelante sin mover a nadie.
 las 5 residencias del Consejo Supremo junto a los lagos, la Plaza del Sótano (la futura zona social), el Parque
 Jingshan y las 7 Torres Jingshan, que tienen apartamentos (abajo).
 
-**Torres Jingshan**: cada torre tiene 10 apartamentos (1.000) y un ático en lo más alto (8.000), 77 en total. Se
+**Torres Jingshan**: cada torre tiene 10 apartamentos (1.000) y un penthouse en lo más alto (8.000), 77 en total. Se
 compran haciendo clic en una torre del mapa. Pagan la misma renta (gratis con 200 mensajes; si no, el 50%).
 
 ## Reglas
 
 - **Una casa por persona** (en cualquier barrio salvo la Torre del Tambor); los boosters pueden tener **dos**, y además
   **una** parcela en la Torre del Tambor.
-- **Un apartamento por persona** en las Torres Jingshan (un apartamento normal o un ático), además de la casa.
+- **Un apartamento por persona** en las Torres Jingshan (un apartamento normal o un penthouse), además de la casa.
 - **Renta semanal, gratis con 200 mensajes**: si en la semana de renta escribes 200 mensajes (los que la economía
   paga, así que el spam no cuenta), no pagas nada. Si no llegas, LOJI cobra el 50 % del precio.
   Si no tienes con qué pagar **dos semanas seguidas**, la parcela vuelve a estar en venta.
@@ -49,7 +49,7 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 | Nivel 3 (cuesta 2× el precio de la parcela) | Mansión | 12×10 |
 | Torre del Tambor y Sanlitun (sin niveles) | Loft neón | 15×13 |
 | Apartamento de las Torres (sin niveles) | Apartamento | 8×7 |
-| Ático de las Torres (sin niveles) | Ático, con paredes de cristal | 13×11 |
+| Penthouse de las Torres (sin niveles) | Penthouse, con paredes de cristal | 13×11 |
 | Palacio Imperial (`/ciudad emperador`) | Palacio | 16×13 |
 | Consejo Supremo, 5 casas (`/ciudad consejo`) | Residencia del Consejo | 10×9 |
 
@@ -64,6 +64,19 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
   jarrones, faroles, biombos y pergaminos colocados, y en su almacén una pieza de cada mueble más, gratis. Puede
   moverlo y redecorarlo todo. Las demás casas empiezan vacías.
 - **Todos pueden visitar** cualquier casa desde el mapa («Visitar la casa»), pero solo quien vive ahí decora.
+
+## Tu avatar
+
+- Cada miembro tiene un avatar (página «Mi avatar», `/ciudad/avatar`). Al entrar por primera vez le toca uno
+  básico al azar, gratis, con su ropa básica.
+- **Gratis**: el cuerpo (dos siluetas; toda la ropa sirve para las dos), el tono de piel, el color de ojos, el
+  peinado y el color de pelo.
+- **La ropa se compra una vez y es tuya**: calzado 500, camisetas, camisas, sudaderas, chaquetas y pantalones de
+  1.000 a 5.000. Se prueba gratis antes de comprar.
+- **Línea de lujo**: conjuntos completos de 10.000 (vestidos y esmóquines de gala).
+- **Línea Vibe**: solo para boosters. Si el boost se acaba, LOJI le pone la ropa básica y la Vibe se queda en el
+  armario hasta que vuelva.
+- Tu avatar se ve dentro de tu casa.
 
 ## En Discord
 
@@ -94,10 +107,16 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 - `cogs/Modules/city.py`, `core/web/city.py` y las rutas `/api/city`, `/api/city/buy`, `/api/city/leave`,
   `/api/city/home/{casa}` (+ `/upgrade`, `/buy`, `/place`, `/store`) y `/api/city/picture/{mueble}`.
 - Las parcelas con dueño están en la colección `city_plots`.
+- `core/city/avatar.py`: los avatares (bases de Rory Mitchell, 2006-2010, de uso libre, en `core/city/assets/avatar`),
+  peinados, ropa y precios. Si cambias algo, vuelve a generar los dibujos con `python -m core.city.avatar`
+  (`web/public/city/avatar`). `core/city/wardrobe.py`: el look y el armario de cada uno (colección `city_avatars`);
+  rutas `/api/city/avatar` y `/api/city/avatar/{look,buy}`.
 
 ## Lo que viene
 
-1. Personajes y avatares.
-2. Subastas y compraventa de parcelas.
-3. La Plaza: zona social con avatares.
-4. Funciones del Consejo Supremo, el Emperador y el Museo.
+1. Avatares: visitar otras casas con tu avatar, casa abierta / solo amigos / cerrada, echar a alguien (1 h sin
+   entrar), tocadiscos con una lista de hasta 10 canciones de YouTube, y posturas (sentado, de lado).
+2. Un comando en Discord que te manda una imagen de tu casa tal y como está ahora.
+3. La zona social (la Plaza) se aplaza hasta tener los avatares.
+4. Subastas y compraventa de parcelas.
+5. Funciones del Consejo Supremo, el Emperador y el Museo.

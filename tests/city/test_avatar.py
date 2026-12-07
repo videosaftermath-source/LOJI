@@ -1,0 +1,103 @@
+"""Avatars: the art, the free changes and the clothes people buy."""
+
+import json
+import os
+import random
+
+from core.city import avatar as AV
+from core.city.wardrobe import Wardrobe
+from core.economy.service import EconomyService
+from tests.city.test_city import G, Balance, Rich, Run, Web
+from tests.economy.fakes import DB
+
+
+def test_every_layer_is_drawn_and_in_the_atlas():
+    Atlas = json.load(open(os.path.join(AV.OUT_DIR, "atlas.json")))
+    assert set(Atlas["sprites"]) == set(AV.Names()) and Atlas["size"] == list(AV.SIZE)
+    Look = AV.Starter(random.Random(3))
+    I = AV.Draw(Look)
+    assert I.size == AV.SIZE and I.getbbox()
+    assert all(N in Atlas["sprites"] for N in AV.Layers(Look))
+    assert AV.Layers({**Look, "outfit": "smoking-noir"})[2] == "item:smoking-noir:" + Look["body"]  # an outfit replaces the rest
+
+
+def test_prices_follow_the_lines():
+    for Id, (Name, Slot, Price, Line, *_) in AV.ITEMS.items():
+        if Line == "inicial":
+            assert Price == 0
+        elif Slot == "shoes":
+            assert Price == 500, Id
+        elif Line == "lujo":
+            assert Slot == "outfit" and Price == 10_000
+        else:
+            assert 1000 <= Price <= 5000, Id
+
+
+def Setup(balance=50_000):
+    db = DB()
+    Eco = EconomyService(db)
+    W = Wardrobe(db, Eco)
+    if balance:
+        Rich(db, 1, balance)
+    return db, W
+
+
+def test_someone_new_gets_a_free_random_look_with_its_clothes():
+    db, W = Setup(0)
+    D = Run(W.Get(G, 1))
+    L = D["look"]
+    assert {L["top"], L["bottom"], L["shoes"]} == set(D["owned"]) and L["outfit"] is None
+    assert Run(W.Get(G, 1))["look"] == L  # made once
+
+
+def test_free_changes_and_buying_clothes():
+    db, W = Setup()
+    Run(W.Get(G, 1))
+    Run(W.SetLook(G, 1, {"skin": "oscura", "hair": "afro", "hair_color": "rosa", "eyes": "verde", "body": "b"}, False))
+    assert Balance(db, 1) == 50_000  # all free
+    try:
+        Run(W.SetLook(G, 1, {"top": "chaqueta-tang"}, False))
+        assert False
+    except Exception as e:
+        assert e.status == 403
+    Run(W.Buy(G, 1, "chaqueta-tang", False))
+    Run(W.Buy(G, 1, "smoking-noir", False))
+    assert Balance(db, 1) == 50_000 - 5000 - 10_000
+    L = Run(W.SetLook(G, 1, {"outfit": "smoking-noir"}, False))["look"]
+    assert L["outfit"] == "smoking-noir"
+    L = Run(W.SetLook(G, 1, {"top": "chaqueta-tang"}, False))["look"]
+    assert L["top"] == "chaqueta-tang" and L["outfit"] is None  # dressing piece by piece takes the outfit off
+    try:
+        Run(W.Buy(G, 1, "chaqueta-tang", False))
+        assert False
+    except Exception as e:
+        assert e.status == 409
+
+
+def test_vibe_is_for_boosters_and_comes_off_when_the_boost_ends():
+    db, W = Setup()
+    Run(W.Get(G, 1))
+    try:
+        Run(W.Buy(G, 1, "chaqueta-vibe", False))
+        assert False
+    except Exception as e:
+        assert e.status == 403
+    Run(W.Buy(G, 1, "chaqueta-vibe", True))
+    Run(W.SetLook(G, 1, {"top": "chaqueta-vibe"}, True))
+    assert Run(W.Get(G, 1, True))["look"]["top"] == "chaqueta-vibe"
+    assert Run(W.Get(G, 1, False))["look"]["top"].startswith("camiseta-basica")
+
+
+def test_website_avatar_and_the_owner_in_the_house():
+    client, db = Web()
+    Rich(db, 1)
+    D = client.get("/api/city/avatar").json()
+    assert D["look"]["body"] in ("a", "b") and D["options"]["hair"]["afro"] == "Afro" and not D["booster"]
+    assert any(C["id"] == "vestido-barroco" and C["price"] == 10_000 for C in D["catalog"])
+    assert client.post("/api/city/avatar/buy", json={"item": "zapatillas-blancas"}).json()["balance"] == 20_000 - 500
+    R_ = client.post("/api/city/avatar/look", json={"shoes": "zapatillas-blancas", "hair_color": "azul"})
+    assert R_.status_code == 200 and R_.json()["look"]["shoes"] == "zapatillas-blancas"
+    assert client.post("/api/city/avatar/look", json={"skin": "verde"}).status_code == 400
+    client.post("/api/city/buy", json={"plot": "guomao-1"})
+    H = client.get("/api/city/home/guomao-1").json()
+    assert H["looks"]["1"]["hair_color"] == "azul"
