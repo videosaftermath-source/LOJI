@@ -17,3 +17,8 @@ web/dist/
 web/.wrangler/
 web/.dev.vars
 web/worker/assets.generated.js
+
+# Local agent skills (installed per session, not part of the bot)
+.agents/
+.claude/skills/
+skills-lock.json
