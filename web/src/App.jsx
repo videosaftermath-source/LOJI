@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { NavLink, Route, Routes, useSearchParams, Link, useLocation } from "react-router-dom";
-import { api, LOGIN_URL } from "./api.js";
+import { api, login, LOGIN_URL } from "./api.js";
 import { Icon } from "./components/Icons.jsx";
 import { SymbolDefs } from "./components/Symbols.jsx";
 import Disclosure from "./components/Disclosure.jsx";
@@ -124,7 +124,7 @@ export default function App() {
               </button>
             </>
           ) : me === null ? (
-            <a className="button" href={LOGIN_URL}>Entrar con Discord</a>
+            <a className="button" href={LOGIN_URL} onClick={login}>Entrar con Discord</a>
           ) : null}
         </div>
       </header>

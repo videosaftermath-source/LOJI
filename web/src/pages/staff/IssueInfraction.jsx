@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, LOGIN_URL } from "../../api.js";
+import { api, login, LOGIN_URL } from "../../api.js";
 import { day } from "./format.js";
 
 const REASON_MAX = 500;
@@ -12,7 +12,7 @@ export function ActionError({ error }) {
   return (
     <div className="sx-error" role="alert">
       {error.message}
-      {error.relogin && <a className="sx-relogin" href={LOGIN_URL}>Volver a iniciar sesión</a>}
+      {error.relogin && <a className="sx-relogin" href={LOGIN_URL} onClick={login}>Volver a iniciar sesión</a>}
     </div>
   );
 }
