@@ -23,9 +23,9 @@ Jingshan y las 7 Torres Jingshan (pisos de alquiler, más adelante).
 
 - **Una casa por persona** (en cualquier barrio salvo la Torre del Tambor). Los boosters pueden tener además **una**
   parcela en la Torre del Tambor.
-- **Renta semanal, gratis si hablas**: cada semana, si escribiste en el servidor (y la economía te pagó por ello), no
-  pagas nada. Si no, LOJI cobra el 15 % del precio. Si no tienes con qué pagar **dos semanas seguidas**, la parcela
-  vuelve a estar en venta.
+- **Renta semanal, gratis con 200 mensajes**: si en la semana de renta escribes 200 mensajes (los que la economía
+  paga, así que el spam no cuenta), no pagas nada. Si no llegas, LOJI cobra el 50 % del precio.
+  Si no tienes con qué pagar **dos semanas seguidas**, la parcela vuelve a estar en venta.
 - **Perder el rol**: si dejas de boostear, pierdes el VIP o el rol que pide tu barrio, tienes **24 horas** para
   recuperarlo. Pasados, la parcela vuelve a estar en venta. Si te vas del servidor, igual.
 - **Dejar la parcela**: te devolvemos el 50 % de lo que pagaste.

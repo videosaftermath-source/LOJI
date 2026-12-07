@@ -38,15 +38,39 @@ class City(commands.Cog):
     def __init__(self, client: commands.Bot):
         self.client = client
         self.drawn: dict[int, str] = {}  # guild -> what the last picture showed
+        self.counts: dict[int, dict[int, int]] = {}  # guild -> user -> messages not saved yet
 
     async def cog_load(self):
         await Service().Setup()
         self.Picture.start()
         self.Rent.start()
+        self.Flush.start()
 
     async def cog_unload(self):
         self.Picture.cancel()
         self.Rent.cancel()
+        self.Flush.cancel()
+        await self.Save()
+
+    # ---------------- messages for the rent ----------------
+    @commands.Cog.listener()
+    async def on_economy_progress(self, guild_id: int, user_id: int, kind: str, amount: int):
+        """The economy only reports the messages it paid for, so spam doesn't count towards the free rent."""
+        if kind == "messages":
+            Guild = self.counts.setdefault(guild_id, {})
+            Guild[user_id] = Guild.get(user_id, 0) + int(amount)
+
+    async def Save(self):
+        Counts, self.counts = self.counts, {}
+        for Guild, Users in Counts.items():
+            try:
+                await Service().Record(Guild, Users)
+            except Exception:
+                logger.exception(f"[City] Could not save the message counts of {Guild}")
+
+    @tasks.loop(minutes=1)
+    async def Flush(self):
+        await self.Save()
 
     async def Settings(self, guild_id: int) -> dict:
         return R.Merge((await Store().Get(guild_id))["city"])
@@ -122,7 +146,7 @@ class City(commands.Cog):
         if not S["enabled"]:
             return
         Sections = await Store().Get(guild.id)
-        Users = Service().eco.users
+        await self.Save()
 
         async def Member(user_id: int):
             M = guild.get_member(user_id)
@@ -135,11 +159,7 @@ class City(commands.Cog):
             except discord.HTTPException:
                 return False  # Discord is having trouble: don't count it as gone
 
-        async def LastActive(user_id: int):
-            Doc = await Users.find_one({"guild_id": guild.id, "user_id": user_id}, {"last_active": 1})
-            return (Doc or {}).get("last_active")
-
-        Lost = await Service().Sweep(guild.id, S, Member, lambda M: Who(M, Sections), LastActive)
+        Lost = await Service().Sweep(guild.id, S, Member, lambda M: Who(M, Sections))
         for Doc, Why in Lost:
             M = guild.get_member(Doc["user_id"])
             Plot = P.Plot(Doc["plot"])

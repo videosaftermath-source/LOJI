@@ -96,9 +96,9 @@ def test_one_house_plus_one_booster_plot():
 
 def test_rent_and_grace_math():
     S = R.Merge({})
-    assert R.Rent(S, "xicheng") == 450 and R.Refund(S, 3000) == 1500
+    assert R.Rent(S, "xicheng") == 1500 and R.Refund(S, 3000) == 1500
     Now = R.Now()
-    assert R.Active(Now - timedelta(days=3), S, Now) and not R.Active(Now - timedelta(days=8), S, Now) and not R.Active(None, S, Now)
+    assert R.Active(200, S) and not R.Active(199, S) and not R.Active(None, S)
     assert R.GraceStep({}, True, S, Now) == "ok" and R.GraceStep({}, False, S, Now) == "start"
     assert R.GraceStep({"lost_at": Now - timedelta(hours=23)}, False, S, Now) == "wait"
     assert R.GraceStep({"lost_at": Now - timedelta(hours=24, minutes=1)}, False, S, Now) == "lose"
@@ -161,14 +161,11 @@ def Due(db, plot, **extra):
     db.db[R.PLOTS].update_one({"_id": f"{G}:{plot}"}, {"$set": {"rent_due": datetime.now(timezone.utc) - timedelta(minutes=1), **extra}})
 
 
-def Sweep(db, C, members, active=None):
+def Sweep(db, C, members):
     async def member(uid):
         return members.get(uid)
 
-    async def last(uid):
-        return (active or {}).get(uid)
-
-    return Run(C.Sweep(G, {}, member, lambda M: Who(M, Sections()), last))
+    return Run(C.Sweep(G, {}, member, lambda M: Who(M, Sections())))
 
 
 def test_rent_is_free_for_active_members_and_charged_otherwise():
@@ -178,8 +175,11 @@ def test_rent_is_free_for_active_members_and_charged_otherwise():
     for U in (1, 2):
         Run(C.Buy(Member(U), f"xicheng-{U}", Who(Member(U), Sections()), {}))
         Due(db, f"xicheng-{U}")
-    Lost = Sweep(db, C, {1: Member(1), 2: Member(2)}, active={1: datetime.now(timezone.utc)})
-    assert Lost == [] and Balance(db, 1) == 17_000 and Balance(db, 2) == 17_000 - 450
+    Run(C.Record(G, {1: 150, 2: 120}, datetime.now(timezone.utc) - timedelta(days=2)))
+    Run(C.Record(G, {1: 50}))
+    Run(C.Record(G, {2: 500}, datetime.now(timezone.utc) - timedelta(days=9)))  # an older week doesn't count
+    Lost = Sweep(db, C, {1: Member(1), 2: Member(2)})
+    assert Lost == [] and Balance(db, 1) == 17_000 and Balance(db, 2) == 17_000 - 1500
     Docs = {D["plot"]: D for D in db.db[R.PLOTS].find()}
     assert all(D["rent_due"] > datetime.now() for D in Docs.values())  # next week
 
@@ -197,17 +197,16 @@ def test_two_unpaid_weeks_lose_the_plot():
     assert db.db[R.PLOTS].count_documents({}) == 0
 
 
-def test_stopping_the_boost_gives_two_days():
+def test_stopping_the_boost_gives_a_day_of_grace():
     db, C = Service()
     Rich(db, 1)
     Run(C.Buy(Member(1, booster=True), "gulou-1", Who(Member(1, booster=True), Sections()), {}))
-    Now = {1: datetime.now(timezone.utc)}
-    assert Sweep(db, C, {1: Member(1)}, Now) == []
+    assert Sweep(db, C, {1: Member(1)}) == []
     assert db.db[R.PLOTS].find_one({})["lost_at"] is not None
-    assert Sweep(db, C, {1: Member(1, booster=True)}, Now) == []  # came back: grace cleared
+    assert Sweep(db, C, {1: Member(1, booster=True)}) == []  # came back: grace cleared
     assert db.db[R.PLOTS].find_one({})["lost_at"] is None
     db.db[R.PLOTS].update_one({}, {"$set": {"lost_at": datetime.now(timezone.utc) - timedelta(days=3)}})
-    Lost = Sweep(db, C, {1: Member(1)}, Now)
+    Lost = Sweep(db, C, {1: Member(1)})
     assert Lost[0][1] == "role" and db.db[R.PLOTS].count_documents({}) == 0
 
 
@@ -299,7 +298,7 @@ def test_website_map_buy_and_leave():
     D = client.get("/api/city").json()
     assert len(D["plots"]) == 316 and D["me"]["balance"] == 20_000 and D["me"]["plots"] == []
     assert D["barrios"]["hutongs"]["locked"].startswith("Los Hutongs") and D["barrios"]["gulou"]["locked"] is None
-    assert D["barrios"]["xicheng"] == {"price": 3000, "rent": 450, "locked": None}
+    assert D["barrios"]["xicheng"] == {"price": 3000, "rent": 1500, "locked": None}
     R_ = client.post("/api/city/buy", json={"plot": "fengtai-4"})
     assert R_.status_code == 200, R_.text
     assert R_.json() == {"plot": "fengtai-4", "name": "Fengtai #4", "price": 3000, "balance": 17_000}
