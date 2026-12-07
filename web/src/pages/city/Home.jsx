@@ -3,7 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { useMe } from "../../App.jsx";
 import { api, formatNumber } from "../../api.js";
 import Money from "../../components/Money.jsx";
-import { drawRoom, fits, loadRoomSprites, pieceAt, spotAt, thumb } from "./room.js";
+import { drawRoom, fits, freeSpot, loadRoomSprites, pieceAt, spotAt, thumb } from "./room.js";
+import { loadAvatarSprites } from "./avatar.js";
 import "../staff/staff.css";
 import "./city.css";
 import { useNight } from "./daylight.js";
@@ -35,7 +36,9 @@ export default function Home() {
       setError(e.message);
     }
   }, [home]);
+  const [av, setAv] = useState(null);
   useEffect(() => { load(); loadRoomSprites().then(setSp).catch(() => setError("No se pudieron cargar los dibujos.")); }, [load]);
+  useEffect(() => { loadAvatarSprites().then(setAv).catch(() => {}); }, []);
 
   const cat = useMemo(() => {
     const out = {};
@@ -54,7 +57,14 @@ export default function Home() {
     }
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  state.current = { data, sp, night, ghost, selected, hover, pictures, cat };
+  // Who is in the house: for now its owner, on a free tile (the furniture moves them along)
+  const people = useMemo(() => {
+    const look = data?.owner && data.looks?.[data.owner.id];
+    if (!look || !data.room) return [];
+    const [x, y] = freeSpot(data.room, cat, data.items);
+    return [{ id: data.owner.id, look, x, y }];
+  }, [data, cat]);
+  state.current = { data, sp, night, ghost, selected, hover, pictures, cat, people, av };
 
   // Fit the room in the stage
   const fit = useCallback(() => {

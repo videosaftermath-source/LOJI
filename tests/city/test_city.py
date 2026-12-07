@@ -289,7 +289,9 @@ def Web(user_id=1, booster=False):
     from core.city.home import Homes
 
     Eco_ = EconomyService(db)
-    city = WebCity(City(db, Eco_), lambda: guild, sections, eco, homes=Homes(db, Eco_))
+    from core.city.wardrobe import Wardrobe
+
+    city = WebCity(City(db, Eco_), lambda: guild, sections, eco, homes=Homes(db, Eco_), wardrobe=Wardrobe(db, Eco_))
     app = CreateApp(WebSettings(SECRET, "cid", "csecret", "https://loji.test", G), db,
                     Backend(lambda: guild, member, cfg, lv, city=city), OAuth(user_id))
     client = TestClient(app, base_url="https://loji.test", headers={SECRET_HEADER: SECRET})

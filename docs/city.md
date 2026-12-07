@@ -65,6 +65,19 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
   moverlo y redecorarlo todo. Las demás casas empiezan vacías.
 - **Todos pueden visitar** cualquier casa desde el mapa («Visitar la casa»), pero solo quien vive ahí decora.
 
+## Tu avatar
+
+- Cada miembro tiene un avatar (página «Mi avatar», `/ciudad/avatar`). Al entrar por primera vez le toca uno
+  básico al azar, gratis, con su ropa básica.
+- **Gratis**: el cuerpo (dos siluetas; toda la ropa sirve para las dos), el tono de piel, el color de ojos, el
+  peinado y el color de pelo.
+- **La ropa se compra una vez y es tuya**: calzado 500, camisetas, camisas, sudaderas, chaquetas y pantalones de
+  1.000 a 5.000. Se prueba gratis antes de comprar.
+- **Línea de lujo**: conjuntos completos de 10.000 (vestidos y esmóquines de gala).
+- **Línea Vibe**: solo para boosters. Si el boost se acaba, LOJI le pone la ropa básica y la Vibe se queda en el
+  armario hasta que vuelva.
+- Tu avatar se ve dentro de tu casa.
+
 ## En Discord
 
 - `/ciudad ver`: la imagen de la ciudad y cuántas parcelas quedan.
@@ -94,10 +107,15 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 - `cogs/Modules/city.py`, `core/web/city.py` y las rutas `/api/city`, `/api/city/buy`, `/api/city/leave`,
   `/api/city/home/{casa}` (+ `/upgrade`, `/buy`, `/place`, `/store`) y `/api/city/picture/{mueble}`.
 - Las parcelas con dueño están en la colección `city_plots`.
+- `core/city/avatar.py`: los avatares (bases de Rory Mitchell, 2006-2010, de uso libre, en `core/city/assets/avatar`),
+  peinados, ropa y precios. Si cambias algo, vuelve a generar los dibujos con `python -m core.city.avatar`
+  (`web/public/city/avatar`). `core/city/wardrobe.py`: el look y el armario de cada uno (colección `city_avatars`);
+  rutas `/api/city/avatar` y `/api/city/avatar/{look,buy}`.
 
 ## Lo que viene
 
-1. Personajes y avatares (lo siguiente: avatar y diseños).
+1. Avatares: visitar otras casas con tu avatar, casa abierta / solo amigos / cerrada, echar a alguien (1 h sin
+   entrar), tocadiscos con una lista de hasta 10 canciones de YouTube, y posturas (sentado, de lado).
 2. Un comando en Discord que te manda una imagen de tu casa tal y como está ahora.
 3. La zona social (la Plaza) se aplaza hasta tener los avatares.
 4. Subastas y compraventa de parcelas.
