@@ -338,7 +338,7 @@ export default function City() {
               <li>Una casa por persona. Los boosters pueden tener además una parcela en la Torre del Tambor.</li>
               <li>La renta es semanal y <b>gratis si hablas en el servidor</b> esa semana. Si no, se cobra el {city.rules.rent_percent}% del precio.</li>
               <li>{city.rules.unpaid_weeks} semanas sin poder pagar y la parcela vuelve a estar en venta.</li>
-              <li>Si pierdes el rol que pide tu barrio, tienes {city.rules.grace_days} días para recuperarlo.</li>
+              <li>Si pierdes el rol que pide tu barrio, tienes {city.rules.grace_hours} horas para recuperarlo.</li>
               <li>Si dejas tu parcela te devolvemos el {city.rules.refund_percent}% de lo que pagaste.</li>
             </ul>
           </section>

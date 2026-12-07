@@ -10,10 +10,10 @@ anillo. El 4º anillo queda libre para crecer más adelante sin mover a nadie.
 
 | Barrio | Parcelas | Quién puede comprar | Precio |
 |---|---|---|---|
-| Hutongs (siheyuan) | 83 | Rol **Asentado** o un nivel superior | 6.000 |
-| Torre del Tambor | 50 | Boosters (Estrella y Leyenda cuentan como boosters) | 1.500 |
-| Sanlitun | 10 | VIP de pago (Ícono, Estrella o Leyenda) | 3.000 |
-| Xicheng · Dongcheng · Fengtai · Guomao | 173 | Todos | 2.500 |
+| Hutongs (siheyuan) | 83 | Rol **Asentado** o un nivel superior | 8.000 |
+| Torre del Tambor | 50 | Boosters (Estrella y Leyenda cuentan como boosters) | 2.000 |
+| Sanlitun | 10 | VIP de pago (Ícono, Estrella o Leyenda) | 5.000 |
+| Xicheng · Dongcheng · Fengtai · Guomao | 173 | Todos | 3.000 |
 
 **316 parcelas** en total. Aparte, sin vender: la Ciudad Prohibida (residencia del Emperador y el Museo del servidor),
 las 5 residencias del Consejo Supremo junto a los lagos, la Plaza del Sótano (la futura zona social), el Parque
@@ -24,14 +24,14 @@ Jingshan y las 7 Torres Jingshan (pisos de alquiler, más adelante).
 - **Una casa por persona** (en cualquier barrio salvo la Torre del Tambor). Los boosters pueden tener además **una**
   parcela en la Torre del Tambor.
 - **Renta semanal, gratis si hablas**: cada semana, si escribiste en el servidor (y la economía te pagó por ello), no
-  pagas nada. Si no, LOJI cobra el 10 % del precio. Si no tienes con qué pagar **dos semanas seguidas**, la parcela
+  pagas nada. Si no, LOJI cobra el 15 % del precio. Si no tienes con qué pagar **dos semanas seguidas**, la parcela
   vuelve a estar en venta.
-- **Perder el rol**: si dejas de boostear, pierdes el VIP o el rol que pide tu barrio, tienes **2 días** para
+- **Perder el rol**: si dejas de boostear, pierdes el VIP o el rol que pide tu barrio, tienes **24 horas** para
   recuperarlo. Pasados, la parcela vuelve a estar en venta. Si te vas del servidor, igual.
 - **Dejar la parcela**: te devolvemos el 50 % de lo que pagaste.
 - LOJI avisa por mensaje privado a quien pierde una parcela.
 
-Precios, renta, días de gracia, semanas sin pagar y devolución se pueden cambiar en la sección `city` de la
+Precios, renta, horas de gracia, semanas sin pagar y devolución se pueden cambiar en la sección `city` de la
 configuración de comunidad (colección `community_config`).
 
 ## En Discord
