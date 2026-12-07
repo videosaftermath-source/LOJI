@@ -76,7 +76,18 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 - **Línea de lujo**: conjuntos completos de 10.000 (vestidos y esmóquines de gala).
 - **Línea Vibe**: solo para boosters. Si el boost se acaba, LOJI le pone la ropa básica y la Vibe se queda en el
   armario hasta que vuelva.
-- Tu avatar se ve dentro de tu casa.
+- Tu avatar se ve dentro de tu casa y en las casas que visitas. Hay 17 peinados.
+
+## Visitas y tocadiscos
+
+- Al abrir la casa de alguien entras con tu avatar, y los demás te ven dentro mientras tengas la página abierta (cada
+  30 s la web avisa de que sigues ahí; al minuto y medio sin aviso, te has ido). Estás en una casa a la vez.
+- Debajo de la casa aparece quién está dentro. Quien vive ahí elige si su casa está **Abierta**, **Solo amigos** o
+  **Cerrada**. Al cerrarla, los que ya no pueden estar salen.
+- Quien vive ahí puede **hacer amigo** a un visitante, o **echarlo**: no podrá volver en una hora.
+- **Tocadiscos** (mueble, 2.500): con uno colocado, quien vive ahí guarda una lista de hasta 10 enlaces de YouTube.
+  Cualquiera que esté dentro la ve y puede darle a escuchar; cada uno la oye en su pantalla y nunca suena sola.
+
 
 ## En Discord
 
@@ -111,11 +122,14 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
   peinados, ropa y precios. Si cambias algo, vuelve a generar los dibujos con `python -m core.city.avatar`
   (`web/public/city/avatar`). `core/city/wardrobe.py`: el look y el armario de cada uno (colección `city_avatars`);
   rutas `/api/city/avatar` y `/api/city/avatar/{look,buy}`.
+- `core/city/visits.py`: quién está en cada casa (`city_presence`), abierta / amigos / cerrada y la lista del
+  tocadiscos (`city_houses`), amigos (`city_friends`) y quién fue echado (`city_bans`). Ruta
+  `/api/city/visit/{casa}/{here,leave,kick,privacy,friend,playlist}`. Los nombres de las canciones salen de oEmbed de
+  YouTube (sin clave).
 
 ## Lo que viene
 
-1. Avatares: visitar otras casas con tu avatar, casa abierta / solo amigos / cerrada, echar a alguien (1 h sin
-   entrar), tocadiscos con una lista de hasta 10 canciones de YouTube, y posturas (sentado, de lado).
+1. Avatares: posturas (sentado en sofás y sillas, de lado).
 2. Un comando en Discord que te manda una imagen de tu casa tal y como está ahora.
 3. La zona social (la Plaza) se aplaza hasta tener los avatares.
 4. Subastas y compraventa de parcelas.

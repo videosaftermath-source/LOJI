@@ -275,6 +275,22 @@ def arcade(m, c=CYAN):
     m.box(2, 7, 8, 6, 9, 9, (60, 60, 80))
 
 
+def jukebox(m):
+    """A record player on its cabinet: the record spins in the house while a song plays."""
+    m.box(1, 1, 1, 7, 7, 10, (128, 76, 44))
+    m.box(1, 1, 10, 7, 7, 11, (96, 54, 30))
+    m.box(2, 7, 3, 6, 8, 9, (200, 150, 70), glow=True)  # the lit grille
+    for x in range(2, 6):
+        m.put(x, 7, 6, (90, 50, 30))
+    for x in range(1, 7):
+        for y in range(1, 7):
+            r = (x + 0.5 - 4) ** 2 + (y + 0.5 - 4) ** 2
+            if r <= 7.5:
+                m.put(x, y, 11, (180, 40, 50) if r <= 1.2 else (24, 22, 26))
+    m.box(6, 1, 11, 7, 2, 13, (200, 200, 210))  # the arm
+    m.put(5, 2, 12, (200, 200, 210))
+
+
 def holo_table(m):
     m.box(2, 2, 1, 2 * T - 2, 2 * T - 2, 5, (30, 30, 44))
     m.box(2, 2, 5, 2 * T - 2, 2 * T - 2, 6, (40, 200, 230), glow="neon")
@@ -454,6 +470,7 @@ CATALOG = {
     "alfombra-roja": ("Alfombra roja", 600, "rug", (3, 3), lambda: Make(rug, 3, 3, (200, 120, 90), (160, 80, 60))),
     "alfombra-azul": ("Alfombra azul", 600, "rug", (4, 3), lambda: Make(rug, 4, 3, (90, 120, 160), (60, 80, 120))),
     "cuadro": ("Cuadro", 2500, "wall", (2, 1), lambda: Make(picture)),
+    "tocadiscos": ("Tocadiscos", 2500, "floor", (1, 1), lambda: Make(jukebox)),
     # Chinese
     "biombo": ("Biombo", 1200, "floor", (2, 1), lambda: Make(folding_screen)),
     "jarron": ("Jarrón de porcelana", 800, "floor", (1, 1), lambda: Make(vase)),
@@ -480,7 +497,7 @@ CATALOG = {
 }
 GROUPS = [("Básicos", ["cama", "cama-roja", "mesa", "mesa-comedor", "silla", "silla-verde", "sofa", "sofa-crema", "libreria",
                        "tele", "cocina", "planta", "planta-grande", "lampara", "chimenea", "alfombra-roja", "alfombra-azul",
-                       "cuadro"]),
+                       "cuadro", "tocadiscos"]),
           ("Chino", ["biombo", "jarron", "jarron-pequeno", "farol", "mesa-te", "bonsai", "columna", "trono",
                      "alfombra-imperial", "pergamino"]),
           ("Neón", ["setup-gamer", "arcade", "arcade-verde", "barra", "mesa-holo", "sofa-neon", "cama-capsula",

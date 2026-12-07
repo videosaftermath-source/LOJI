@@ -190,3 +190,28 @@
 .av-line-lujo h3 { color: #f2c14e; }
 .av-line-vibe h3 { color: #5ff0ff; }
 .av-link { padding: 0 16px; }
+
+/* People in the house and the record player */
+.hm-social { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
+.hm-people header, .hm-jukebox header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.hm-people h3, .hm-jukebox h3 { margin: 0; font-size: 1rem; }
+.hm-privacy { display: inline-flex; border: 1px solid var(--sx-edge-2); border-radius: 999px; padding: 3px; gap: 2px; }
+.hm-privacy button { border: 0; background: none; color: var(--sx-dim); padding: 5px 11px; border-radius: 999px; font: inherit; font-size: 0.82rem; cursor: pointer; }
+.hm-privacy button.on { background: rgba(242, 193, 78, 0.16); color: var(--sx-ink); }
+.hm-people ul, .hm-songs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hm-people li { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 12px; background: rgba(255, 240, 230, 0.03); }
+.hm-people li > span:nth-of-type(1) { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.hm-people li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-people small { color: var(--gold); font-size: 0.75rem; }
+.hm-people .hm-row { display: flex; gap: 6px; }
+.hm-people .hm-row > * { flex: none; height: 32px; padding: 0 10px; font-size: 0.8rem; }
+.ct-ghost.bad { color: #ffb4b4; border-color: rgba(255, 90, 90, 0.4); }
+.hm-face { width: 40px; height: 40px; border-radius: 10px; background: rgba(255, 240, 230, 0.06); image-rendering: pixelated; flex: none; }
+.hm-player { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; margin-bottom: 10px; background: #000; }
+.hm-songs button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border-radius: 10px; border: 1px solid transparent; background: rgba(255, 240, 230, 0.03); color: var(--sx-ink); font: inherit; text-align: left; cursor: pointer; }
+.hm-songs li.on button { border-color: var(--gold); background: rgba(242, 193, 78, 0.08); }
+.hm-songs img { width: 64px; height: 36px; object-fit: cover; border-radius: 6px; flex: none; }
+.hm-songs span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
+.hm-songs b { color: var(--gold); width: 20px; text-align: center; }
+.hm-jukebox textarea { width: 100%; box-sizing: border-box; background: rgba(0, 0, 0, 0.25); color: var(--sx-ink); border: 1px solid var(--sx-edge-2); border-radius: 10px; padding: 10px; font: inherit; font-size: 0.85rem; resize: vertical; margin-bottom: 8px; }
+.hm-jukebox .hm-row { display: flex; gap: 8px; }

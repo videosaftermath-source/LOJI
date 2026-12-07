@@ -411,6 +411,14 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Data = await Body(request)
         return await CityCall(lambda: City().HomeAction(Member, home, action, Data))
 
+    @app.post("/api/city/visit/{home}/{action}")
+    async def CityVisit(request: Request, home: str, action: str):
+        Member = await CurrentMember(request)
+        if action not in ("here", "leave", "kick", "privacy", "friend", "playlist"):
+            raise HTTPException(404, "No encontrado")
+        Data = await Body(request)
+        return await CityCall(lambda: City().Visit(Member, home, action, Data))
+
     @app.get("/api/city/avatar")
     async def CityAvatar(request: Request):
         Member = await CurrentMember(request)
