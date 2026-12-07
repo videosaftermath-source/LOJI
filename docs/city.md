@@ -54,6 +54,9 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 - **El Cuadro** (2.500): subes una imagen (PNG, JPG, GIF o WEBP, hasta 8 MB) y se ve en la pared; al hacer clic se
   amplía. LOJI la guarda en un canal privado (`/ciudad cuadros #canal`). Para quitar una imagen, el staff borra su
   mensaje en ese canal.
+- **El Palacio viene amueblado**: la primera vez que el Emperador entra, ya tiene trono, alfombra, columnas,
+  jarrones, faroles, biombos y pergaminos colocados, y en su almacén una pieza de cada mueble más, gratis. Puede
+  moverlo y redecorarlo todo. Las demás casas empiezan vacías.
 - **Todos pueden visitar** cualquier casa desde el mapa («Visitar la casa»), pero solo quien vive ahí decora.
 
 ## En Discord

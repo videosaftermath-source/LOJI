@@ -80,6 +80,19 @@ def Fits(kind: str, item: str, x: int, y: int, rot, others: list[dict]) -> str |
     return None
 
 
+# The Emperor's palace comes furnished: these pieces, placed like this, are given to whoever lives there (once), plus
+# one of every other piece in their storage. They can move, turn and put away everything afterwards.
+PALACE = [
+    ("trono", 6, 0, 0), ("alfombra-imperial", 5, 4, 0),
+    ("columna", 4, 3, 0), ("columna", 10, 3, 0), ("columna", 4, 8, 0), ("columna", 10, 8, 0),
+    ("jarron", 4, 0, 0), ("jarron", 10, 0, 0), ("jarron-pequeno", 0, 12, 0), ("jarron-pequeno", 15, 12, 0),
+    ("biombo", 0, 2, 1), ("biombo", 13, 0, 0), ("mesa-te", 1, 9, 0),
+    ("farol", 3, 12, 0), ("farol", 12, 12, 0), ("farol", 15, 5, 0),
+    ("bonsai", 0, 6, 0), ("bonsai", 13, 9, 0),
+    ("pergamino", 7, 0, "y"), ("pergamino", 9, 0, "y"), ("pergamino", 2, 0, "x"), ("pergamino", 4, 0, "x"),
+]
+
+
 def Catalog() -> list[dict]:
     return [{"id": I, "name": F.CATALOG[I][0], "price": F.CATALOG[I][1], "kind": F.CATALOG[I][2],
              "w": F.CATALOG[I][3][0], "d": F.CATALOG[I][3][1], "group": G} for G, Ids in F.GROUPS for I in Ids]
@@ -118,8 +131,31 @@ class Homes:
             raise R.CityError("Esa parcela está en venta: aún no vive nadie.", 404)
         return Doc["user_id"], Doc
 
+    async def Settle(self, guild_id: int, home: str, owner: int | None):
+        """For the palace and the Council's houses, which change hands by command: what the last resident left goes back
+        to their storage, and the Emperor gets the palace's furniture the first time they come in."""
+        await self.items.update_many({"guild_id": guild_id, "home": home, "user_id": {"$ne": owner}},
+                                     {"$set": {"home": None, "x": None, "y": None, "rot": None}})
+        if home != "palacio" or not owner:
+            return
+        Key = {"_id": f"{guild_id}:palacio:{owner}"}
+        try:
+            await self.db["city_gifts"].insert_one({**Key, "at": R.Now()})
+        except Exception:
+            return  # already given (or being given right now)
+        Now = R.Now()
+        Docs = [{"_id": uuid.uuid4().hex[:12], "guild_id": guild_id, "user_id": owner, "item": I, "home": "palacio",
+                 "x": x, "y": y, "rot": r, "price": 0, "bought_at": Now, "gift": "palacio"} for I, x, y, r in PALACE]
+        Used = {I for I, *_ in PALACE}
+        Docs += [{"_id": uuid.uuid4().hex[:12], "guild_id": guild_id, "user_id": owner, "item": I, "home": None,
+                  "x": None, "y": None, "rot": None, "price": 0, "bought_at": Now, "gift": "palacio"}
+                 for I in F.CATALOG if I not in Used]
+        await self.items.insert_many(Docs)
+
     async def Open(self, guild_id: int, home: str, settings: dict) -> dict:
         Owner, Doc = await self.Owner(guild_id, home, settings)
+        if home in SPECIAL:
+            await self.Settle(guild_id, home, Owner)
         Level = int((Doc or {}).get("level") or 1)
         Placed = await self.items.find({"guild_id": guild_id, "home": home}).to_list(length=None)
         Plot = P.Plot(home)

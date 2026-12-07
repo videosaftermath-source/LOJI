@@ -209,3 +209,22 @@ def test_website_cuadro_upload_goes_to_discord():
     assert Got.status_code == 302 and Got.headers["location"].endswith("/77/2.png")
     Chair = client.post("/api/city/home/fengtai-4/buy", json={"item": "silla"}).json()["item"]
     assert client.post(f"/api/city/picture/{Chair['id']}", content=Png(), headers={"content-type": "image/png"}).status_code == 400
+
+
+def test_the_palace_comes_furnished_once():
+    db, C, H = Setup()
+    Placed = []
+    for I, x, y, r in HM.PALACE:  # the layout itself follows the rules
+        assert HM.Fits("palacio", I, x, y, r, Placed) is None, I
+        Placed.append({"item": I, "x": x, "y": y, "rot": r})
+    S = {"emperor": 1}
+    Room = Run(H.Open(G, "palacio", S))
+    assert len(Room["items"]) == len(HM.PALACE)
+    Stored = {I["item"] for I in Run(H.Storage(G, 1))}
+    assert Stored == {I for I in F.CATALOG} - {I for I, *_ in HM.PALACE}
+    Run(H.Open(G, "palacio", S))
+    assert len(Run(H.Open(G, "palacio", S))["items"]) == len(HM.PALACE)  # given only once
+    Rich(db, 2)
+    New = Run(H.Open(G, "palacio", {"emperor": 2}))  # a new Emperor: the old one's things go back to their storage
+    assert all(I["id"] not in {P_["id"] for P_ in Room["items"]} for I in New["items"]) and len(New["items"]) == len(HM.PALACE)
+    assert len(Run(H.Storage(G, 1))) == len(HM.PALACE) + len(Stored)  # the old Emperor keeps everything
