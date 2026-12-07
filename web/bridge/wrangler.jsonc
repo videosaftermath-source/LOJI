@@ -3,5 +3,8 @@
   "name": "sotanosocial",
   "main": "index.js",
   "compatibility_date": "2026-12-01",
-  "routes": [{ "pattern": "sotanosocial.uk", "custom_domain": true }]
+  "routes": [
+    { "pattern": "sotanosocial.uk", "custom_domain": true },
+    { "pattern": "www.sotanosocial.uk", "custom_domain": true }
+  ]
 }

@@ -6,6 +6,8 @@ const TARGET = "https://loji.lojibot.workers.dev";
 export default {
   async fetch(request) {
     const url = new URL(request.url);
+    // www.sotanosocial.uk -> sotanosocial.uk, so the login cookie is always on one address.
+    if (url.hostname.startsWith("www.")) { url.hostname = url.hostname.slice(4); return Response.redirect(url, 301); }
     const target = new URL(url.pathname + url.search, TARGET);
     const headers = new Headers(request.headers);
     // The website only accepts changes coming from its own pages: tell it they came from its own address.
