@@ -55,7 +55,7 @@ class WebCity:
             "plots": Plots,
             "barrios": {B: {"price": R.Price(S, B), "rent": R.Rent(S, B), "locked": R.WHY.get(R.Qualifies(B, Me, S) or "")}
                         for B in P.BARRIOS},
-            "rules": {"active_days": S["active_days"], "rent_percent": S["rent_percent"], "grace_days": S["grace_days"],
+            "rules": {"active_days": S["active_days"], "rent_percent": S["rent_percent"], "grace_hours": S["grace_hours"],
                       "unpaid_weeks": S["unpaid_weeks"], "refund_percent": S["refund_percent"]},
             "me": {"id": str(viewer.id), "balance": Balance, "has_home": "home" in Kinds, "has_booster": "booster" in Kinds,
                    "plots": [{"id": D["plot"], "name": Name(P.Plot(D["plot"])), "refund": R.Refund(S, D.get("price", 0)),

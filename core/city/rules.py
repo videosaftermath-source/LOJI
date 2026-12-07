@@ -22,11 +22,12 @@ SETTINGS = {
     "channel": None,  # where LOJI keeps the city image (updated every few minutes)
     "message_id": None,
     "hutong_role": 1396677893672800257,  # "Asentado": the level that unlocks the hutongs
-    "prices": {"hutongs": 6000, "gulou": 1500, "sanlitun": 3000, "xicheng": 2500, "dongcheng": 2500, "fengtai": 2500,
-               "guomao": 2500},
-    "rent_percent": 10,  # weekly rent for inactive owners, as a share of the price
+    # About 3 weeks of the median active balance (1.077) for a normal house; more for the closed barrios.
+    "prices": {"hutongs": 8000, "gulou": 2000, "sanlitun": 5000, "xicheng": 3000, "dongcheng": 3000, "fengtai": 3000,
+               "guomao": 3000},
+    "rent_percent": 15,  # weekly rent for inactive owners, as a share of the price
     "active_days": 7,  # chatting in the last N days makes the rent free
-    "grace_days": 2,  # after losing the role a plot needs
+    "grace_hours": 24,  # after losing the role a plot needs
     "unpaid_weeks": 2,  # unpaid weeks in a row before the plot is lost
     "refund_percent": 50,  # given back when someone leaves their plot
 }
@@ -136,4 +137,4 @@ def GraceStep(doc: dict, qualifies: bool, settings: dict, now: datetime) -> str:
     Lost = Aware(doc.get("lost_at"))
     if not Lost:
         return "start"
-    return "lose" if now - Lost >= timedelta(days=int(Merge(settings)["grace_days"])) else "wait"
+    return "lose" if now - Lost >= timedelta(hours=int(Merge(settings)["grace_hours"])) else "wait"
