@@ -7,6 +7,7 @@ from core.city.sprites import Landmarks, SpriteFor
 from core.city import furniture as F
 from core.city import home as HM
 from core.city import wardrobe as WD
+from core.city import visits as VS
 
 
 def Avatar(member) -> str | None:
@@ -17,7 +18,8 @@ def Avatar(member) -> str | None:
 
 
 class WebCity:
-    def __init__(self, city, guild, sections, eco_config, changed=None, homes=None, pictures=None, wardrobe=None):
+    def __init__(self, city, guild, sections, eco_config, changed=None, homes=None, pictures=None, wardrobe=None,
+                 visits=None, titles=None):
         """city: core.city.service.City; guild: () -> the guild; sections: async (guild_id) -> community config;
         eco_config: async () -> economy config; changed: (guild) -> None, to redraw the Discord picture soon;
         homes: core.city.home.Homes; pictures: keeps the Cuadros' images in Discord (Pictures in cogs/Modules/web.py)."""
@@ -25,6 +27,8 @@ class WebCity:
         self.homes = homes
         self.pictures = pictures
         self.wardrobe = wardrobe  # core.city.wardrobe.Wardrobe: the avatars
+        self.visits = visits  # core.city.visits.Visits: who is in each house, and the record players
+        self.titles = titles or YoutubeTitles  # async (ids) -> {id: title}
         self.guild = guild
         self.sections = sections
         self.eco_config = eco_config
@@ -126,12 +130,23 @@ class WebCity:
         H = await self.Homes().Open(G, home, S)
         Room = F.ROOMS[H["kind"]]
         Mine = H["owner"] == viewer.id
+        Owner = H["owner"]
+        Visitors, House = [], {"privacy": "abierta", "playlist": []}
+        if self.visits:
+            await self.visits.Enter(G, home, Owner, viewer.id)
+            if not Mine:
+                await self.visits.Here(G, home, viewer.id)
+            House = await self.visits.House(G, home, Owner)
+            Visitors = [U for U in await self.visits.Visitors(G, home) if U != Owner]
         Out = {**H, "owner": await self.Person(H["owner"]), "mine": Mine,
                "room": {"name": Room["name"], "w": Room["w"], "d": Room["d"],
                         "windows": {k: sorted(v) for k, v in F.WindowTiles(H["kind"]).items()}},
                "upgrade": None, "currency": (await self.eco_config())["currency"],
                "pieces": {C["id"]: {"name": C["name"], "kind": C["kind"], "w": C["w"], "d": C["d"]} for C in HM.Catalog()},
-               "looks": {str(K): V for K, V in (await self.wardrobe.Looks(G, [H["owner"]])).items()} if self.wardrobe and H["owner"] else {}}
+               "looks": await self.Looks(G, [Owner, *Visitors]),
+               "visitors": [await self.Person(U) for U in Visitors], "privacy": House["privacy"],
+               "privacies": VS.PRIVACY, "jukebox": any(I["item"] == "tocadiscos" for I in H["items"]),
+               "playlist": House["playlist"]}
         if H["barrio"]:
             Price = HM.UpgradePrice(S, H["barrio"], H["level"])
             if Price is not None:
@@ -142,7 +157,50 @@ class WebCity:
                 C["price"] = int((S.get("furniture") or {}).get(C["id"], C["price"]))
             Out["storage"] = await self.Homes().Storage(G, viewer.id)
             Out["balance"] = await self.city.eco.Balance(G, viewer.id)
+            Out["friends"] = [str(F) for F in await self.visits.Friends(G, viewer.id)] if self.visits else []
         return Out
+
+    async def Looks(self, guild_id: int, ids) -> dict:
+        Ids = [U for U in ids if U]
+        return {str(K): V for K, V in (await self.wardrobe.Looks(guild_id, Ids)).items()} if self.wardrobe and Ids else {}
+
+    def Visits(self):
+        if not self.visits:
+            raise R.CityError("Las visitas no están disponibles.", 503)
+        return self.visits
+
+    async def Visit(self, member, home: str, action: str, body: dict) -> dict:
+        """here: I'm still in this house (and who else is); leave; and, for whoever lives there: kick, privacy, friend,
+        playlist."""
+        G, U = member.guild.id, member.id
+        _, S = await self.Settings(G)
+        V = self.Visits()
+        Owner, _ = await self.Homes().Owner(G, home, S)
+        if action in ("here", "leave"):
+            if action == "leave":
+                await V.Leave(G, home, U)
+                return {"ok": True}
+            await V.Enter(G, home, Owner, U)
+            if U != Owner:
+                await V.Here(G, home, U)
+            Visitors = [I for I in await V.Visitors(G, home) if I != Owner]
+            House = await V.House(G, home, Owner)
+            return {"visitors": [await self.Person(I) for I in Visitors], "looks": await self.Looks(G, [Owner, *Visitors]),
+                    "privacy": House["privacy"], "playlist": House["playlist"]}
+        if Owner != U:
+            raise R.CityError("Solo quien vive aquí puede hacer eso.", 403)
+        if action == "privacy":
+            return await V.SetPrivacy(G, home, U, str(body.get("privacy") or ""))
+        if action == "playlist":
+            return await V.SetPlaylist(G, home, U, body.get("links"), self.titles)
+        Who_ = int(str(body.get("user") or "0")) if str(body.get("user") or "").isdigit() else 0
+        if not Who_:
+            raise R.CityError("¿A quién?", 400)
+        if action == "kick":
+            return await V.Kick(G, home, U, Who_)
+        if action == "friend":
+            return await V.SetFriend(G, U, Who_, bool(body.get("on")))
+        raise R.CityError("No encontrado", 404)
 
     async def HomeAction(self, member, home: str, action: str, body: dict) -> dict:
         G, U = member.guild.id, member.id
@@ -205,3 +263,24 @@ class WebCity:
         if not Url:
             raise R.CityError("Este cuadro no tiene imagen.", 404)
         return Url
+
+
+async def YoutubeTitles(ids) -> dict:
+    """The songs' names, from YouTube's oEmbed (no key needed). Whatever fails keeps a generic name."""
+    import asyncio
+    import aiohttp
+
+    Out = {}
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=6)) as S:
+            async def One(I):
+                try:
+                    async with S.get("https://www.youtube.com/oembed", params={"url": f"https://www.youtube.com/watch?v={I}", "format": "json"}) as r:
+                        if r.status == 200:
+                            Out[I] = str((await r.json()).get("title") or "")[:120] or None
+                except Exception:
+                    pass
+            await asyncio.gather(*(One(I) for I in ids))
+    except Exception:
+        pass
+    return {K: V for K, V in Out.items() if V}

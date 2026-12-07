@@ -264,10 +264,11 @@ class Guild:
         return self.members.get(id)
 
 
-def Web(user_id=1, booster=False):
-    db = DB()
-    members = [Member(1, [NOVATO], booster=booster), Member(2)]
-    guild = Guild(members)
+def Web(user_id=1, booster=False, share=None):
+    """A logged-in website client. share: another client, to be someone else in the same server."""
+    db = share.db_ if share else DB()
+    members = [Member(1, [NOVATO], booster=booster), Member(2), Member(3)]
+    guild = share.guild_ if share else Guild(members)
     for M in members:
         M.guild = guild
 
@@ -289,14 +290,19 @@ def Web(user_id=1, booster=False):
     from core.city.home import Homes
 
     Eco_ = EconomyService(db)
+    from core.city.visits import Visits
     from core.city.wardrobe import Wardrobe
 
-    city = WebCity(City(db, Eco_), lambda: guild, sections, eco, homes=Homes(db, Eco_), wardrobe=Wardrobe(db, Eco_))
+    async def FakeTitles(ids):
+        return {I: f"Canción {I}" for I in ids}
+
+    city = share.city if share else WebCity(City(db, Eco_), lambda: guild, sections, eco, homes=Homes(db, Eco_), wardrobe=Wardrobe(db, Eco_),
+                   visits=Visits(db), titles=FakeTitles)
     app = CreateApp(WebSettings(SECRET, "cid", "csecret", "https://loji.test", G), db,
                     Backend(lambda: guild, member, cfg, lv, city=city), OAuth(user_id))
     client = TestClient(app, base_url="https://loji.test", headers={SECRET_HEADER: SECRET})
     Login(client)
-    client.city = city
+    client.city, client.db_, client.guild_ = city, db, guild
     return client, db
 
 

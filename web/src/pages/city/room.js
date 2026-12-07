@@ -105,12 +105,26 @@ function picture(g, img, p) {
 
 // Where someone stands: the free floor tile nearest the middle of the room (rugs don't count as taken).
 export function freeSpot(room, cat, items) {
+  return freeSpots(room, cat, items, 1)[0];
+}
+
+// n free tiles for people, the middle of the room first, not next to each other if there's room for that
+export function freeSpots(room, cat, items, n) {
   const taken = new Set();
   for (const p of items) if (cat[p.item] && !["rug", "wall"].includes(cat[p.item].kind) && p.x != null) cells(cat[p.item], p).forEach((k) => taken.add(k));
   const tiles = [];
   for (let x = 0; x < room.w; x++) for (let y = 0; y < room.d; y++) tiles.push([x, y]);
   tiles.sort((a, b) => Math.hypot(a[0] - room.w / 2, a[1] - room.d / 2 - 0.5) - Math.hypot(b[0] - room.w / 2, b[1] - room.d / 2 - 0.5));
-  return tiles.find(([x, y]) => !taken.has(`${x}:${y}`)) || [0, 0];
+  const free = tiles.filter(([x, y]) => !taken.has(`${x}:${y}`));
+  const out = [];
+  for (const t of free) {
+    if (out.length >= n) break;
+    if (out.some(([x, y]) => Math.abs(x - y - (t[0] - t[1])) < 2)) continue; // not hidden behind someone
+    out.push(t);
+  }
+  for (const t of free) if (out.length < n && !out.includes(t)) out.push(t);
+  while (out.length < n) out.push([0, 0]);
+  return out;
 }
 
 export function drawRoom(g, sp, home, cat, view) {

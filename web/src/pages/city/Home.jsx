@@ -3,8 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { useMe } from "../../App.jsx";
 import { api, formatNumber } from "../../api.js";
 import Money from "../../components/Money.jsx";
-import { drawRoom, fits, freeSpot, loadRoomSprites, pieceAt, spotAt, thumb } from "./room.js";
-import { loadAvatarSprites } from "./avatar.js";
+import { drawRoom, fits, freeSpots, loadRoomSprites, pieceAt, spotAt, thumb } from "./room.js";
+import { loadAvatarSprites, paint } from "./avatar.js";
 import "../staff/staff.css";
 import "./city.css";
 import { useNight } from "./daylight.js";
@@ -57,13 +57,45 @@ export default function Home() {
     }
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Who is in the house: for now its owner, on a free tile (the furniture moves them along)
+  // Who is in the house: whoever lives here and the visitors, each on a free tile (the furniture moves them along)
   const people = useMemo(() => {
-    const look = data?.owner && data.looks?.[data.owner.id];
-    if (!look || !data.room) return [];
-    const [x, y] = freeSpot(data.room, cat, data.items);
-    return [{ id: data.owner.id, look, x, y }];
+    if (!data?.room) return [];
+    const who = [data.owner, ...(data.visitors || [])].filter((p, i, all) => p && data.looks?.[p.id] && all.findIndex((q) => q?.id === p.id) === i);
+    const spots = freeSpots(data.room, cat, data.items, who.length);
+    return who.map((p, i) => ({ id: p.id, look: data.looks[p.id], x: spots[i][0], y: spots[i][1] }));
   }, [data, cat]);
+
+  // Being here: every 30 s the house learns you're still in (and you learn who else is)
+  useEffect(() => {
+    if (!data?.home) return;
+    let gone = false;
+    const url = `/city/visit/${encodeURIComponent(home)}`;
+    const beat = async () => {
+      try {
+        const r = await api(`${url}/here`, { method: "POST", body: {} });
+        if (!gone) setData((d) => (d ? { ...d, ...r } : d));
+      } catch (e) {
+        if (!gone && e.status === 403) setError(e.message); // sent away, or the house was closed
+      }
+    };
+    const t = setInterval(beat, 30000);
+    const bye = () => fetch(`/api${url}/leave`, { method: "POST", keepalive: true, credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" });
+    window.addEventListener("pagehide", bye);
+    return () => { gone = true; clearInterval(t); window.removeEventListener("pagehide", bye); if (!data.mine) bye(); };
+  }, [home, data?.home, data?.mine]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const visit = async (action, body) => {
+    setBusy(true); setNotice(null);
+    try {
+      const r = await api(`/city/visit/${encodeURIComponent(home)}/${action}`, { method: "POST", body });
+      if (r.friends) setData((d) => ({ ...d, friends: r.friends }));
+      if (r.privacy) setData((d) => ({ ...d, privacy: r.privacy }));
+      if (r.playlist) setData((d) => ({ ...d, playlist: r.playlist }));
+      if (r.kicked) setData((d) => ({ ...d, visitors: d.visitors.filter((v) => v.id !== r.kicked) }));
+      if (action === "privacy" && r.privacy !== "abierta") await load();
+      return r;
+    } catch (e) { setNotice({ ok: false, text: e.message }); return null; } finally { setBusy(false); }
+  };
   state.current = { data, sp, night, ghost, selected, hover, pictures, cat, people, av };
 
   // Fit the room in the stage
@@ -268,6 +300,11 @@ export default function Home() {
         )}
       </div>
 
+      <div className="hm-social">
+        <People data={data} av={av} busy={busy} visit={visit} />
+        {data.jukebox && <Jukebox data={data} busy={busy} visit={visit} />}
+      </div>
+
       {edit && data.mine && (
         <section className="ct-card hm-shop">
           <div className="hm-tabs">
@@ -316,6 +353,104 @@ export default function Home() {
         </div>
       )}
     </div>
+  );
+}
+
+function People({ data, av, busy, visit }) {
+  const here = [data.owner, ...(data.visitors || [])].filter((p, i, all) => p && all.findIndex((q) => q?.id === p.id) === i);
+  const friends = new Set(data.friends || []);
+  return (
+    <section className="ct-card hm-people">
+      <header>
+        <h3>En la casa · {here.length}</h3>
+        {data.mine && (
+          <div className="hm-privacy" role="group" aria-label="Quién puede entrar">
+            {Object.entries(data.privacies || {}).map(([k, n]) => (
+              <button key={k} className={data.privacy === k ? "on" : ""} disabled={busy} onClick={() => visit("privacy", { privacy: k })}>{n}</button>
+            ))}
+          </div>
+        )}
+        {!data.mine && <span className="ct-muted">{data.privacies?.[data.privacy]}</span>}
+      </header>
+      <ul>
+        {here.map((p) => (
+          <li key={p.id}>
+            <Face av={av} look={data.looks?.[p.id]} fallback={p.avatar} />
+            <span><b>{p.name}</b>{p.id === data.owner?.id ? <small>vive aquí</small> : friends.has(p.id) ? <small>amigo</small> : null}</span>
+            {data.mine && p.id !== data.owner?.id && (
+              <span className="hm-row">
+                <button className="ct-ghost" disabled={busy} onClick={() => visit("friend", { user: p.id, on: !friends.has(p.id) })}>{friends.has(p.id) ? "Quitar amigo" : "Hacer amigo"}</button>
+                <button className="ct-ghost bad" disabled={busy} onClick={() => visit("kick", { user: p.id })} title="No podrá volver en una hora">Echar</button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {data.mine && data.privacy === "amigos" && <p className="ct-muted">Solo entran tus amigos. Para añadir a alguien, abre la casa, deja que entre y pulsa «Hacer amigo».</p>}
+    </section>
+  );
+}
+
+function Face({ av, look, fallback }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || !av || !look) return;
+    const tmp = document.createElement("canvas");
+    tmp.width = av.atlas.size[0]; tmp.height = av.atlas.size[1];
+    paint(tmp, av, look);
+    const g = c.getContext("2d");
+    g.clearRect(0, 0, c.width, c.height);
+    g.imageSmoothingEnabled = false;
+    g.drawImage(tmp, 4, 4, 28, 28, 0, 0, c.width, c.height);
+  }, [av, look]);
+  if (!look) return fallback ? <img className="hm-face" src={fallback} alt="" /> : <span className="hm-face" />;
+  return <canvas ref={ref} width={56} height={56} className="hm-face" />;
+}
+
+function Jukebox({ data, busy, visit }) {
+  const [playing, setPlaying] = useState(null); // index in the list
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
+  const list = data.playlist || [];
+  const ids = list.map((s) => s.id);
+  const src = playing != null && ids.length
+    ? `https://www.youtube-nocookie.com/embed/${ids[playing]}?autoplay=1&playlist=${[...ids.slice(playing + 1), ...ids.slice(0, playing)].join(",") || ids[playing]}&loop=1`
+    : null;
+  return (
+    <section className="ct-card hm-jukebox">
+      <header>
+        <h3>Tocadiscos</h3>
+        {data.mine && !editing && <button className="ct-ghost" onClick={() => { setText(list.map((s) => `https://youtu.be/${s.id}`).join("\n")); setEditing(true); }}>Editar lista</button>}
+      </header>
+      {editing ? (
+        <form onSubmit={async (e) => { e.preventDefault(); const r = await visit("playlist", { links: text.split("\n") }); if (r) { setEditing(false); setPlaying(null); } }}>
+          <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Un enlace de YouTube por línea (hasta 10)\nhttps://youtu.be/..."} />
+          <div className="hm-row">
+            <button className="ct-buy" disabled={busy}>Guardar</button>
+            <button type="button" className="ct-ghost" onClick={() => setEditing(false)}>Cancelar</button>
+          </div>
+        </form>
+      ) : list.length ? (
+        <>
+          {src && <iframe className="hm-player" src={src} title="Tocadiscos" allow="autoplay; encrypted-media" allowFullScreen />}
+          <ol className="hm-songs">
+            {list.map((s, i) => (
+              <li key={s.id} className={playing === i ? "on" : ""}>
+                <button onClick={() => setPlaying(playing === i ? null : i)}>
+                  <img src={`https://i.ytimg.com/vi/${s.id}/default.jpg`} alt="" loading="lazy" />
+                  <span>{s.title}</span>
+                  <b aria-label={playing === i ? "Parar" : "Escuchar"}>{playing === i ? "■" : "▶"}</b>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <p className="ct-muted">Cada uno escucha en su pantalla; la música no suena sola al entrar.</p>
+        </>
+      ) : (
+        <p className="ct-muted">{data.mine ? "Aún no hay canciones. Pulsa «Editar lista» y pega enlaces de YouTube." : "Este tocadiscos aún no tiene canciones."}</p>
+      )}
+    </section>
   );
 }
 

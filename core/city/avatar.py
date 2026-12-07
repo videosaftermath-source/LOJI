@@ -346,53 +346,151 @@ def garment(item: str, body: str) -> dict:
 
 
 # ---------------- hair ----------------
-# Drawn row by row: {y: [(from x, to x), ...]}. The head spans x 26-38 (25-39 at the cheeks), its top is y 21, the
-# eyebrows y 28 and the eyes x 29-31 / 33-35 on y 29-32: below y 28 hair only goes at the sides or between the eyes.
-TOP = {17: [(29, 35)], 18: [(27, 37)], 19: [(26, 38)], 20: [(25, 39)], 21: [(25, 39)], **{y: [(24, 40)] for y in range(22, 27)}}
-FRINGE = {27: [(24, 29), (31, 34), (36, 40)], 28: [(24, 28), (32, 33), (37, 40)], 29: [(24, 27), (38, 40)], 30: [(24, 26), (39, 40)]}
-HAIR = {
-    "corto": ("Corto", {**TOP, **FRINGE}),
-    "despeinado": ("Despeinado", {13: [(30, 30), (36, 36)], 14: [(22, 22), (30, 31), (35, 36)], 15: [(22, 24), (29, 32), (34, 37), (42, 42)],
-                                  16: [(23, 25), (28, 38), (41, 42)], **TOP, 17: [(23, 41)], 18: [(24, 40)],
-                                  27: [(23, 29), (31, 34), (36, 41)], 28: [(23, 28), (32, 33), (37, 41)], 29: [(23, 27), (38, 42)],
-                                  30: [(22, 26), (39, 42)], 31: [(23, 25), (39, 41)], 32: [(24, 25), (40, 41)]}),
-    "largo": ("Largo", {**TOP, **FRINGE, **{y: [(23, 27), (37, 41)] for y in range(29, 44)}, 44: [(24, 27), (37, 40)], 45: [(25, 26), (38, 39)]}),
-    "melena": ("Melena", {**TOP, **FRINGE, **{y: [(23, 27), (37, 41)] for y in range(29, 36)}, 36: [(24, 26), (38, 40)]}),
-    "coletas": ("Coletas", {**TOP, **FRINGE, 21: [(20, 22), (25, 39), (42, 44)], 22: [(19, 44)],
-                            **{y: [(18, 22), (24, 40), (42, 46)] for y in range(23, 27)},
-                            27: [(18, 29), (31, 34), (36, 46)], 28: [(18, 28), (32, 33), (37, 46)],
-                            **{y: [(18, 22), (24, 26), (38, 40), (42, 46)] for y in (29, 30)},
-                            **{y: [(18, 22), (42, 46)] for y in range(31, 36)}, 36: [(19, 21), (43, 45)], 37: [(19, 21), (43, 45)],
-                            38: [(20, 20), (44, 44)]}),
-    "mono": ("Moño", {**TOP, **FRINGE, 11: [(30, 34)], 12: [(29, 35)], 13: [(28, 36)], 14: [(28, 36)], 15: [(29, 35)], 16: [(30, 34)]}),
-    "afro": ("Afro", {12: [(28, 36)], 13: [(25, 39)], 14: [(23, 41)], 15: [(22, 42)], 16: [(21, 43)], **{y: [(20, 44)] for y in range(17, 27)},
-                      27: [(20, 29), (31, 34), (36, 44)], 28: [(20, 27), (37, 44)], 29: [(20, 26), (38, 44)], 30: [(21, 25), (39, 43)],
-                      31: [(22, 24), (40, 42)]}),
-    "rapado": ("Rapado", {18: [(29, 35)], 19: [(27, 37)], 20: [(26, 38)], 21: [(26, 38)], **{y: [(25, 39)] for y in range(22, 25)},
-                          25: [(25, 27), (37, 39)]}),
+# Each style is a silhouette made of a few shapes (the crown, a fringe, sides, buns...) plus, if it wants, its own
+# strand lines. The head spans x 26-38 (25-39 at the cheeks), its top is y 21, the eyebrows y 28 and the eyes
+# x 29-31 / 33-35 on y 29-32: below y 28 hair only goes at the sides, or over an eye when the style means it.
+# hair_layer shades every style the same way: outline, light from the upper left, a broken band of shine that follows
+# the crown, strands, darker tips and a soft shadow on the forehead.
+def rows(spec: dict) -> set:
+    return {(x, y) for y, segs in spec.items() for a, b in segs for x in range(a, b + 1)}
+
+
+def oval(cx, cy, rx, ry) -> set:
+    return {(x, y) for y in range(int(cy - ry), int(cy + ry) + 2) for x in range(int(cx - rx), int(cx + rx) + 2)
+            if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1.0}
+
+
+def sides(y0, y1, left=(23, 27), right=(37, 41), wave=0, taper=2) -> set:
+    """Hair down both sides of the face, from y0 to y1, its last rows narrowing to a point."""
+    out = set()
+    for y in range(y0, y1 + 1):
+        w = [0, 1, 1, 0, -1, -1][y % 6] * wave if wave else 0
+        cut = max(0, taper - (y1 - y)) if taper else 0
+        for a, b in (left, right):
+            out |= {(x + w, y) for x in range(a + cut, b - cut + 1)}
+    return out
+
+
+CROWN = rows({17: [(29, 35)], 18: [(27, 37)], 19: [(26, 38)], 20: [(25, 39)], 21: [(25, 39)], **{y: [(24, 40)] for y in range(22, 27)}})
+TALL = CROWN | rows({15: [(30, 34)], 16: [(28, 36)], 17: [(27, 37)]})
+FRINGES = {
+    # locks parting over the forehead
+    "part": rows({27: [(24, 29), (31, 34), (36, 40)], 28: [(24, 28), (32, 33), (37, 40)], 29: [(24, 27), (38, 40)], 30: [(24, 26), (39, 40)]}),
+    # cut straight above the eyebrows
+    "blunt": rows({27: [(24, 40)], 28: [(24, 40)], 29: [(24, 26), (38, 40)], 30: [(24, 26), (38, 40)]}),
+    # points falling between the eyes
+    "spiky": rows({27: [(24, 40)], 28: [(24, 30), (32, 34), (36, 40)], 29: [(24, 26), (28, 29), (33, 33), (37, 37), (39, 40)],
+                   30: [(24, 25), (28, 28), (39, 40)]}),
+    # swept to one side, over the right eye
+    "side": rows({27: [(24, 40)], 28: [(24, 26), (29, 40)], 29: [(24, 25), (32, 40)], 30: [(34, 40)], 31: [(35, 40)], 32: [(37, 40)]}),
+    # short, just the temples
+    "temples": rows({27: [(24, 28), (35, 40)], 28: [(24, 26), (38, 40)], 29: [(24, 25), (39, 40)]}),
 }
-PARTS = [(31, 22), (31, 23), (30, 24), (30, 25), (30, 26), (35, 21), (35, 22), (35, 23), (36, 24), (36, 25), (36, 26)]
+
+
+def spikes(points, width=2.6) -> set:
+    """Fat spikes from the head towards each (x, y) tip: each one is a triangle that starts at the crown."""
+    out = set()
+    for tx, ty in points:
+        bx, by = 32 + (tx - 32) * 0.55, 21 + (ty - 21) * 0.15  # where it grows from, inside the crown
+        n = max(abs(tx - bx), abs(ty - by)) or 1
+        for i in range(int(n) + 1):
+            t = i / n
+            cx, cy = tx + (bx - tx) * t, ty + (by - ty) * t
+            out |= oval(cx, cy, 0.6 + width * t, 0.6 + width * t)
+    return out
+
+
+def braid(x0, y0, n, step=(-0.25, 3)) -> tuple[set, set]:
+    S, D = set(), set()
+    for i in range(n):
+        cx, cy = x0 + step[0] * i, y0 + step[1] * i
+        S |= oval(cx, cy, 2.2, 1.9)
+        D |= {(round(cx) - 1, round(cy) + 1), (round(cx), round(cy) + 2), (round(cx) + 1, round(cy) + 1)}
+    return S, D
+
+
+def styles() -> dict:
+    H = {}
+    H["corto"] = ("Corto", CROWN | FRINGES["part"], [])
+    H["despeinado"] = ("Despeinado", CROWN | FRINGES["spiky"] | spikes([(23, 15), (29, 13), (36, 13), (41, 16), (21, 21), (43, 21)], 2.4), [])
+    H["puntas"] = ("Puntas", TALL | FRINGES["spiky"] | spikes([(20, 18), (25, 12), (32, 10), (39, 12), (44, 18), (19, 25), (45, 25)], 3)
+                   | sides(27, 33, (23, 25), (39, 41), taper=2), [])
+    H["lateral"] = ("Lateral", CROWN | FRINGES["side"] | sides(27, 34, (23, 26), (38, 41)), [])
+    H["melena"] = ("Melena", CROWN | FRINGES["part"] | sides(27, 36, taper=1) | rows({37: [(24, 26), (38, 40)]}), [])
+    H["flequillo"] = ("Flequillo", CROWN | FRINGES["blunt"] | sides(27, 38, (23, 27), (37, 41), taper=0) | rows({39: [(23, 27), (37, 41)]}),
+                      [])
+    H["largo"] = ("Largo", CROWN | FRINGES["part"] | sides(27, 46, (22, 27), (37, 42), taper=3), [])
+    H["ondulado"] = ("Ondulado", CROWN | FRINGES["side"] | sides(27, 47, (21, 27), (37, 43), wave=1, taper=3), [])
+    rz = set()
+    for cx, cy in [(24, 22), (27, 18), (31, 16), (35, 17), (39, 20), (41, 24), (23, 26), (41, 28), (23, 30), (41, 32),
+                   (24, 34), (40, 35), (30, 18), (34, 19)]:
+        rz |= oval(cx, cy, 2.6, 2.6)
+    H["rizos"] = ("Rizos", rz | CROWN | FRINGES["part"], [])
+    H["afro"] = ("Afro", oval(32, 21, 12.4, 10.2) | FRINGES["part"] | rows({31: [(22, 25), (39, 42)]}), [])
+    H["coletas"] = ("Coletas", CROWN | FRINGES["blunt"] | oval(20.5, 31, 2.8, 8) | oval(43.5, 31, 2.8, 8) | oval(22.5, 22.5, 2.2, 2.2) | oval(41.5, 22.5, 2.2, 2.2),
+                    [(21, 24), (22, 24), (42, 24), (43, 24)])
+    t = oval(41, 17, 3, 3)
+    for i in range(22):  # the tail curls out and falls behind the shoulder
+        y = 17 + i
+        cx = 43 + min(i, 6) * 0.5 - max(0, i - 14) * 0.3
+        t |= oval(cx, y, 3.2 - max(0, i - 14) * 0.3, 1)
+    H["coleta"] = ("Coleta", CROWN | FRINGES["part"] | t, [(41, 19), (42, 19), (42, 20)])
+    H["mono"] = ("Moño", CROWN | FRINGES["part"] | oval(32, 13.5, 4.2, 3.4), [(30, 16), (34, 16)])
+    H["chongos"] = ("Chongos", CROWN | FRINGES["blunt"] | oval(25.5, 15, 4, 3.8) | oval(38.5, 15, 4, 3.8), [(28, 18), (29, 18), (35, 18), (36, 18)])
+    b, d = braid(23.5, 30, 6)
+    H["trenza"] = ("Trenza", CROWN | FRINGES["side"] | rows({27: [(22, 27)], 28: [(22, 26)], 29: [(22, 25)]}) | b, sorted(d))
+    H["cresta"] = ("Cresta", spikes([(29, 12), (32, 9), (35, 12)], 2.2) | rows({**{y: [(29, 35)] for y in range(14, 22)}, 13: [(30, 34)],
+                                    22: [(29, 35)], 23: [(30, 34)]}), [(32, 15), (32, 18)])
+    H["rapado"] = ("Rapado", rows({18: [(29, 35)], 19: [(27, 37)], 20: [(26, 38)], 21: [(26, 38)], **{y: [(25, 39)] for y in range(22, 25)},
+                                   25: [(25, 27), (37, 39)], 26: [(25, 26), (38, 39)]}), [])
+    return H
+
+
+_STYLES = styles()
+HAIR = {K: (V[0], V[1]) for K, V in _STYLES.items()}
+# inside the head where the forehead and the eyes are: the hair's shadow falls there
+FACE = {(x, y) for x in range(25, 40) for y in range(22, 33)}
 
 
 def hair_layer(style, color):
-    H = {(x, y) for y, segs in HAIR[style][1].items() for a, b in segs for x in range(a, b + 1)}
+    H, Darks = _STYLES[style][1], set(_STYLES[style][2])
     C = pal(HAIR_COLORS[color])
+    Deep = mix(C["2"], C["1"], 0.45)
+    Shine = mix(C["3"], (255, 255, 255), 0.55)
+    Top, Bottom, Span = {}, {}, {}
+    for x, y in H:
+        Top[x] = min(Top.get(x, y), y)
+        Bottom[x] = max(Bottom.get(x, y), y)
+        lo, hi = Span.get(y, (x, x))
+        Span[y] = (min(lo, x), max(hi, x))
     out = {}
-    for (x, y) in H:
+    for (x, y) in sorted(H):
         if any((x + dx, y + dy) not in H for dx, dy in N4):
             out[(x, y)] = C["1"]
             continue
-        row = [xx for xx, yy in H if yy == y]
-        left, right = min(row), max(row)
-        if y >= 27 or x >= right - 2:
-            out[(x, y)] = C["2"]
-        elif (x <= left + 3 and y <= 25) or (y == 19 and x < 33) or (y == 20 and 27 <= x <= 30):
-            out[(x, y)] = C["4"]
-        else:
-            out[(x, y)] = C["3"]
-    for p in PARTS:  # where locks part
+        lo, hi = Span[y]
+        d = y - Top[x]
+        k = "3"
+        if x >= hi - 2 or y >= Bottom[x] - 1:  # the far side and the tips
+            k = "2"
+        if d in (2, 3) and x <= lo + (hi - lo) * 0.62 and (x + d) % 5 != 0:  # the shine, broken into locks
+            k = "4"
+        if d == 2 and lo + 3 <= x <= lo + 5:
+            out[(x, y)] = Shine
+            continue
+        if d >= 5 and (x * 7 + y // 4) % 4 == 0:  # strands
+            k = "2" if k == "3" else k
+            if k == "2" and d >= 7 and (x + y) % 3 == 0:
+                out[(x, y)] = Deep
+                continue
+        out[(x, y)] = C[k]
+    for p in Darks:
         if p in out and out[p] != C["1"]:
-            out[p] = C["2"]
+            out[p] = Deep
+    for (x, y) in H:  # the hair's shadow on the forehead
+        if (x, y + 1) not in H and (x, y + 1) in FACE and y >= 26:
+            out.setdefault((x, y + 1), (0, 0, 0, 60))
     return out
 
 
@@ -423,7 +521,7 @@ def Image_(pixels: dict) -> Image.Image:
     I = Image.new("RGBA", (64, 64))
     for (x, y), c in pixels.items():
         if 0 <= x < 64 and 0 <= y < 64:
-            I.putpixel((x, y), (*c, 255))
+            I.putpixel((x, y), c if len(c) == 4 else (*c, 255))
     return I.crop(CROP)
 
 

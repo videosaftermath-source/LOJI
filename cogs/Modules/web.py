@@ -105,6 +105,7 @@ class Web(commands.Cog):
         from core.city.home import Homes
         from core.city.pictures import Pictures
         from core.city.service import Service as CityService
+        from core.city.visits import Visits
         from core.city.wardrobe import Wardrobe
         from core.web.city import WebCity
 
@@ -112,8 +113,10 @@ class Web(commands.Cog):
         await CityHomes.Setup()
         CityWardrobe = Wardrobe(Db, CityService().eco)
         await CityWardrobe.Setup()
+        CityVisits = Visits(Db)
+        await CityVisits.Setup()
         City = WebCity(CityService(), Guild, Store().Get, EconomyConfig, homes=CityHomes, pictures=Pictures(Bot, Guild),
-                       wardrobe=CityWardrobe)
+                       wardrobe=CityWardrobe, visits=CityVisits)
 
         App = CreateApp(
             Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip, City),
