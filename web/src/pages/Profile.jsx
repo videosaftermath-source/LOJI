@@ -78,7 +78,7 @@ export default function Profile() {
         <div className="stat">
           <span className="label">Casa</span>
           {p.house ? (
-            <Link className="value small-value" to={`/ciudad?parcela=${p.house.id}`}>🏠 {p.house.name}</Link>
+            <Link className="value small-value" to={p.house.special ? `/ciudad/casa/${p.house.id}` : `/ciudad?parcela=${p.house.id}`}>{p.house.special ? "🏯" : "🏠"} {p.house.name}</Link>
           ) : (
             <span className="value small-value">Sin casa</span>
           )}

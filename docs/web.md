@@ -44,7 +44,7 @@ Vas a apuntar 5 datos en un bloc de notas. Este es el orden:
 4. En **Client Secret** pulsa **Reset Secret** y copia el valor. Ese es tu `DISCORD_CLIENT_SECRET`.
    ⚠️ No lo compartas con nadie: es como una contraseña.
 5. En **Redirects** pulsa **Add Redirect** y pega esto, cambiando `TUNOMBRE` por tu subdominio de Cloudflare (lo verás en el paso 5; puedes volver aquí luego):
-   `https://loji.TUNOMBRE.workers.dev/api/auth/callback`
+   `https://loji.TUNOMBRE.workers.dev/entrar`
 6. Pulsa **Save Changes**.
 
 ## Paso 2 — Inventa el `WEB_SECRET`
@@ -131,7 +131,7 @@ Abre `https://loji.TUNOMBRE.workers.dev`, pulsa **Entrar con Discord**, autoriza
 | "El bot no responde ahora mismo" | El túnel no conecta | Mira que el bot esté encendido y el túnel en verde. Revisa `CF_TUNNEL_TOKEN` y el ID del VPC Service. |
 | "Falta WEB_SECRET en el Worker" | Falta el secreto en Cloudflare | Repite el paso 5.5. |
 | `{"error":"forbidden"}` | El `WEB_SECRET` del bot y el de Cloudflare no son iguales | Cópialo otra vez en los dos sitios, sin espacios. |
-| Discord dice "Invalid OAuth2 redirect_uri" | El Redirect del paso 1.5 no coincide | Debe ser exactamente `WEB_PUBLIC_URL` + `/api/auth/callback`. |
+| Discord dice "Invalid OAuth2 redirect_uri" | El Redirect del paso 1.5 no coincide | Debe ser exactamente `WEB_PUBLIC_URL` + `/entrar`. |
 | "Tienes que estar en el servidor" | Esa cuenta no está en el servidor | Entra con la cuenta correcta. |
 | En consola: `Faltan variables para la web` | Falta algo en el `.env` | La consola dice qué variable falta. |
 | En consola: `cloudflared failed` | HeavenCloud no dejó descargar o ejecutar `cloudflared` | Avísame y lo resolvemos (hay alternativas). |

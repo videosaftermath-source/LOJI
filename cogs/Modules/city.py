@@ -191,11 +191,15 @@ class City(commands.Cog):
     @app_commands.describe(miembro="A quién (tú si lo dejas vacío)")
     async def Casa(self, interaction: discord.Interaction, miembro: discord.Member | None = None):
         Who_ = miembro or interaction.user
+        from core.city.home import SPECIAL, Special
+
         Docs = await Service().Mine(interaction.guild.id, Who_.id)
-        if not Docs:
+        Titles = Special(await self.Settings(interaction.guild.id), Who_.id)
+        if not Docs and not Titles:
             Text = "Todavía no tienes casa." if Who_ == interaction.user else f"{Who_.mention} todavía no tiene casa."
             return await interaction.response.send_message(Text, ephemeral=True)
-        Lines = [f"{'🏠' if P.OnMap(D['plot']) else '🏢'} **{Name(P.Plot(D['plot']))}** · {P.BARRIOS[D['barrio']]['about']}" for D in Docs if P.Plot(D["plot"])]
+        Lines = [f"🏯 **{SPECIAL[H]}**" for H in Titles]
+        Lines += [f"{'🏠' if P.OnMap(D['plot']) else '🏢'} **{Name(P.Plot(D['plot']))}** · {P.BARRIOS[D['barrio']]['about']}" for D in Docs if P.Plot(D["plot"])]
         Embed = discord.Embed(color=LOJI_RED, title=f"La casa de {Who_.display_name}", description="\n".join(Lines))
         Embed.set_thumbnail(url=Who_.display_avatar.url)
         await interaction.response.send_message(embed=Embed)
@@ -263,14 +267,9 @@ class City(commands.Cog):
 
     async def Houses(self, guild_id: int, user_id: int) -> list[str]:
         """Every house someone lives in: their plots and flats, the palace, a Council house."""
-        Out = [D["plot"] for D in await Service().Mine(guild_id, user_id) if P.Plot(D["plot"])]
-        S = await self.Settings(guild_id)
-        if S.get("emperor") and int(S["emperor"]) == user_id:
-            Out.insert(0, "palacio")
-        for i, Seat in enumerate(S.get("council") or []):
-            if Seat and int(Seat) == user_id:
-                Out.append(f"consejo-{i + 1}")
-        return Out
+        from core.city.home import Special
+
+        return Special(await self.Settings(guild_id), user_id) + [D["plot"] for D in await Service().Mine(guild_id, user_id) if P.Plot(D["plot"])]
 
     async def HousePicture(self, guild_id: int, viewer: int, owner: int, home: str) -> tuple[str, bytes]:
         from core.city import snapshot as SN

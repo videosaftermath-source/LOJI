@@ -5,7 +5,8 @@ the Cloudflare Worker, which adds the shared secret to every request.
 Routes:
   GET  /api/auth/login      -> sends you to Discord to log in (old links)
   POST /api/auth/start      -> {url}: where to log in on Discord (the website goes there itself)
-  GET  /api/auth/callback   -> Discord sends you back here; we open your session
+  GET  /api/auth/callback   -> (old) Discord sent you back here; we open your session
+  POST /api/auth/finish     -> {code, state}: the /entrar page hands over what Discord sent; we open your session
   POST /api/auth/logout
   GET  /api/me              -> your profile (coins, points, rank, staff/admin)
   GET  /api/members/{id}    -> someone's profile (same data as /api/me, without their access)
@@ -126,24 +127,41 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Cookie(R, STATE, State, 600)
         return R
 
-    @app.get("/api/auth/callback")
-    async def Callback(request: Request, code: str = "", state: str = "", error: str = ""):
+    async def Finish_(request: Request, code: str, state: str, error: str) -> tuple[str | None, str | None]:
+        """(session token, None) or (None, why: "login" | "not_member")."""
         Expected = request.cookies.get(STATE, "")
         if error or not code or not state or not Expected or not hmac.compare_digest(state, Expected):
-            return RedirectResponse("/?error=login", status_code=302)
+            return None, "login"
         try:
             User = await oauth.Identify(code)
         except (OAuthError, KeyError) as e:
             logger.warning(f"[Web] Login failed: {e}")
-            return RedirectResponse("/?error=login", status_code=302)
+            return None, "login"
         except Exception:
             logger.exception("[Web] Login failed")
-            return RedirectResponse("/?error=login", status_code=302)
+            return None, "login"
         UserId = int(User["id"])
         if not await backend.member(UserId):
-            return RedirectResponse("/?error=not_member", status_code=302)
-        Token = await app.state.sessions.Create(UserId, User.get("username", ""))
+            return None, "not_member"
+        return await app.state.sessions.Create(UserId, User.get("username", "")), None
+
+    @app.get("/api/auth/callback")
+    async def Callback(request: Request, code: str = "", state: str = "", error: str = ""):
+        Token, Why = await Finish_(request, code, state, error)
+        if not Token:
+            return RedirectResponse(f"/?error={Why}", status_code=302)
         R = RedirectResponse("/", status_code=302)
+        Cookie(R, COOKIE, Token, settings.session_days * 86400)
+        R.delete_cookie(STATE, path="/")
+        return R
+
+    @app.post("/api/auth/finish")
+    async def Finish(request: Request):
+        Data = await Body(request)
+        Token, Why = await Finish_(request, str(Data.get("code") or ""), str(Data.get("state") or ""), str(Data.get("error") or ""))
+        if not Token:
+            return JSONResponse({"error": Why}, status_code=400)
+        R = JSONResponse({"ok": True})
         Cookie(R, COOKIE, Token, settings.session_days * 86400)
         R.delete_cookie(STATE, path="/")
         return R

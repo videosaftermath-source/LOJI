@@ -76,6 +76,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // Back from Discord (/entrar?code=...): hand the code to the bot, take it off the address bar and come in.
+    const q = new URLSearchParams(window.location.search);
+    if (window.location.pathname === "/entrar" && (q.get("code") || q.get("error"))) {
+      window.history.replaceState(null, "", "/");
+      api("/auth/finish", { method: "POST", body: { code: q.get("code"), state: q.get("state"), error: q.get("error") } })
+        .then(() => load())
+        .catch((e) => { setMe(null); setError(ERRORS[e.message] || ERRORS.login); });
+      return;
+    }
     load();
   }, [load]);
 
