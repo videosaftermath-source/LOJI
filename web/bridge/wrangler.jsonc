@@ -1,0 +1,7 @@
+// The bridge Worker for sotanosocial.uk (see index.js). It goes in the account that owns the domain.
+{
+  "name": "sotanosocial",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "sotanosocial.uk", "custom_domain": true }]
+}
