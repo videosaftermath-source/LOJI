@@ -538,7 +538,7 @@ def Sprites(night: bool):
             Out[f"item:{Id}:y"] = M
             Out[f"item:{Id}:x"] = OtherWall(M)
         else:
-            for r in range(4):
+            for r in range(2):  # the two ways that face the viewer (turned twice more, you'd see its back)
                 Out[f"item:{Id}:{r}"] = Rotate(M, w, d, r)
     return Out
 

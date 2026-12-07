@@ -193,10 +193,10 @@ export default function Home() {
   };
 
   const rotate = useCallback(() => {
-    setPlacing((pl) => (pl && cat[pl.item]?.kind !== "wall" ? { ...pl, rot: (pl.rot + 1) % 4 } : pl));
+    setPlacing((pl) => (pl && cat[pl.item]?.kind !== "wall" ? { ...pl, rot: (pl.rot + 1) % 2 } : pl));
     setGhost((g) => {
       if (!g || cat[g.item]?.kind === "wall") return g;
-      const n = { ...g, rot: (g.rot + 1) % 4 }, D = state.current.data;
+      const n = { ...g, rot: (g.rot + 1) % 2 }, D = state.current.data;
       return { ...n, ok: fits(D.room, cat, n, D.items) };
     });
   }, [cat]);
@@ -285,7 +285,7 @@ export default function Home() {
             <section className="ct-card hm-sel">
               <header><b>{cat[sel.item]?.name || sel.item}</b><button className="ct-x" onClick={() => setSelected(null)} aria-label="Cerrar">×</button></header>
               <div className="hm-row">
-                {cat[sel.item]?.kind !== "wall" && <button className="ct-ghost" disabled={busy} onClick={() => act("place", { id: sel.id, x: sel.x, y: sel.y, rot: (sel.rot + 1) % 4 })}>Girar</button>}
+                {cat[sel.item]?.kind !== "wall" && <button className="ct-ghost" disabled={busy} onClick={() => act("place", { id: sel.id, x: sel.x, y: sel.y, rot: (sel.rot + 1) % 2 })}>Girar</button>}
                 <button className="ct-ghost" disabled={busy} onClick={() => startPlacing(sel)}>Mover</button>
                 <button className="ct-ghost" disabled={busy} onClick={() => act("store", { id: sel.id }).then(() => setSelected(null))}>Guardar</button>
                 {sel.item === "cuadro" && (

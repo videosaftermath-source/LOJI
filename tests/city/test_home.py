@@ -57,7 +57,7 @@ def test_the_atlas_has_every_room_and_piece():
     assert all(f"room:{K}" in Names for K in F.ROOMS)
     for Id, (_, Price, Kind, _, _) in F.CATALOG.items():
         assert 500 <= Price <= 2500
-        assert all(f"item:{Id}:{r}" in Names for r in (("x", "y") if Kind == "wall" else range(4)))
+        assert all(f"item:{Id}:{r}" in Names for r in (("x", "y") if Kind == "wall" else range(2)))  # 2 and 3 would show its back
     assert F.CATALOG["cuadro"][1] == 2500
 
 
