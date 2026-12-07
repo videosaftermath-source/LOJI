@@ -6,8 +6,7 @@ import Money from "../../components/Money.jsx";
 import { drawRoom, fits, loadRoomSprites, pieceAt, spotAt, thumb } from "./room.js";
 import "../staff/staff.css";
 import "./city.css";
-
-const isNight = () => { const h = new Date().getHours(); return h >= 19 || h < 7; };
+import { useNight } from "./daylight.js";
 
 export default function Home() {
   const { home } = useParams();
@@ -15,7 +14,7 @@ export default function Home() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [sp, setSp] = useState(null);
-  const [night, setNight] = useState(isNight);
+  const [night, setNight] = useNight();
   const [edit, setEdit] = useState(false);
   const [tab, setTab] = useState("shop");
   const [placing, setPlacing] = useState(null); // {id, item, rot} being placed
@@ -209,7 +208,7 @@ export default function Home() {
           <Link to={data.barrio ? `/ciudad?parcela=${data.home}` : "/ciudad"} className="ct-back-link">← Ciudad</Link>
           <h1 className="sx-title">{data.name}</h1>
           <p className="ct-muted">
-            {Room.name}{data.barrio && !["gulou", "sanlitun", "torres", "aticos"].includes(data.barrio) ? ` · nivel ${data.level}` : ""}
+            {Room.name}{data.barrio && !["gulou", "sanlitun", "torres", "penthouses"].includes(data.barrio) ? ` · nivel ${data.level}` : ""}
             {data.owner ? <> · vive aquí <b>{data.owner.name}</b></> : " · sin dueño todavía"}
           </p>
         </div>

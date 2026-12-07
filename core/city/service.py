@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 def Name(plot: dict) -> str:
     if plot.get("tower"):
-        return f"Ático de la Torre {plot['tower']}" if plot["barrio"] == "aticos" else f"Torre {plot['tower']} · Apto {plot['n']}"
+        return f"Penthouse de la Torre {plot['tower']}" if plot["barrio"] == "penthouses" else f"Torre {plot['tower']} · Apto {plot['n']}"
     return f"{P.BARRIOS[plot['barrio']]['name']} #{plot['n']}"
 
 

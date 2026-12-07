@@ -1,5 +1,5 @@
 """
-Beijing del Sótano (see core/city): keeps the city picture up to date in its channel, charges the weekly rent and
+Ciudad del Sótano (see core/city): keeps the city picture up to date in its channel, charges the weekly rent and
 frees plots whose owners lost the role they need or left.
 
 /ciudad ver · /ciudad casa · /ciudad canal (admins)
@@ -173,7 +173,7 @@ class City(commands.Cog):
             await self.Draw(guild)
 
     # ---------------- commands ----------------
-    ciudad = app_commands.Group(name="ciudad", description="Beijing del Sótano: la ciudad del servidor", guild_only=True)
+    ciudad = app_commands.Group(name="ciudad", description="Ciudad del Sótano: la ciudad del servidor", guild_only=True)
 
     @ciudad.command(name="ver", description="Ver la ciudad y cuántas parcelas quedan")
     async def Ver(self, interaction: discord.Interaction):

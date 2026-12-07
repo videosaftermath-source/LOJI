@@ -18,7 +18,7 @@ ITEMS = R.ITEMS
 COUNCIL_SEATS = 5
 SPECIAL = {"palacio": "Palacio Imperial", **{f"consejo-{i}": f"Residencia del Consejo {i}" for i in range(1, COUNCIL_SEATS + 1)}}
 NEON = ("gulou", "sanlitun")  # boosters and paid VIP: the neon loft, without levels
-FLATS = {"torres": "piso", "aticos": "atico"}  # the apartments, without levels
+FLATS = {"torres": "piso", "penthouses": "penthouse"}  # the apartments, without levels
 
 
 def Kind(home: str, level: int = 1) -> str:
