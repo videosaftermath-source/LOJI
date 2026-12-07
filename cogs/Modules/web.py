@@ -102,10 +102,14 @@ class Web(commands.Cog):
 
         Vip = WebVip(Db, Guild, EconomyConfig)
 
+        from core.city.home import Homes
+        from core.city.pictures import Pictures
         from core.city.service import Service as CityService
         from core.web.city import WebCity
 
-        City = WebCity(CityService(), Guild, Store().Get, EconomyConfig)
+        CityHomes = Homes(Db, CityService().eco)
+        await CityHomes.Setup()
+        City = WebCity(CityService(), Guild, Store().Get, EconomyConfig, homes=CityHomes, pictures=Pictures(Bot, Guild))
 
         App = CreateApp(
             Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip, City),

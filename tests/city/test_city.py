@@ -284,11 +284,15 @@ def Web(user_id=1, booster=False):
     async def eco():
         return {"currency": {"name": "Créditos", "emoji": "🪙"}}
 
-    city = WebCity(City(db, EconomyService(db)), lambda: guild, sections, eco)
+    from core.city.home import Homes
+
+    Eco_ = EconomyService(db)
+    city = WebCity(City(db, Eco_), lambda: guild, sections, eco, homes=Homes(db, Eco_))
     app = CreateApp(WebSettings(SECRET, "cid", "csecret", "https://loji.test", G), db,
                     Backend(lambda: guild, member, cfg, lv, city=city), OAuth(user_id))
     client = TestClient(app, base_url="https://loji.test", headers={SECRET_HEADER: SECRET})
     Login(client)
+    client.city = city
     return client, db
 
 

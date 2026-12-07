@@ -214,6 +214,42 @@ class City(commands.Cog):
         except discord.HTTPException:
             await interaction.followup.send(f"No pude publicar en {canal.mention}: revisa mis permisos ahí.", ephemeral=True)
 
+    @ciudad.command(name="cuadros", description="Elegir el canal privado donde LOJI guarda las imágenes de los Cuadros")
+    @app_commands.describe(canal="Un canal que solo vea el staff (borrar un mensaje ahí quita esa imagen)")
+    @app_commands.default_permissions(manage_guild=True)
+    async def Cuadros(self, interaction: discord.Interaction, canal: discord.TextChannel):
+        if not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Solo administración puede hacer esto.", ephemeral=True)
+        await Store().Set(interaction.guild.id, "city", {"gallery_channel": canal.id})
+        await interaction.response.send_message(
+            f"Listo, las imágenes de los Cuadros se guardarán en {canal.mention}. Para quitar una, borra su mensaje ahí.",
+            ephemeral=True)
+
+    @ciudad.command(name="emperador", description="Elegir quién vive en el Palacio Imperial")
+    @app_commands.describe(miembro="El Emperador (vacío para dejar el palacio sin dueño)")
+    @app_commands.default_permissions(manage_guild=True)
+    async def Emperador(self, interaction: discord.Interaction, miembro: discord.Member | None = None):
+        if not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Solo administración puede hacer esto.", ephemeral=True)
+        await Store().Set(interaction.guild.id, "city", {"emperor": miembro.id if miembro else None})
+        await interaction.response.send_message(
+            f"{miembro.mention} vive ahora en el Palacio Imperial." if miembro else "El palacio queda sin dueño.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+    @ciudad.command(name="consejo", description="Elegir quién vive en una casa del Consejo Supremo")
+    @app_commands.describe(asiento="Del 1 al 5", miembro="Quién (vacío para dejar la casa libre)")
+    @app_commands.default_permissions(manage_guild=True)
+    async def Consejo(self, interaction: discord.Interaction, asiento: app_commands.Range[int, 1, 5], miembro: discord.Member | None = None):
+        if not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Solo administración puede hacer esto.", ephemeral=True)
+        Seats = list(R.Merge((await Store().Get(interaction.guild.id))["city"])["council"]) + [None] * 5
+        Seats = Seats[:5]
+        Seats[asiento - 1] = miembro.id if miembro else None
+        await Store().Set(interaction.guild.id, "city", {"council": Seats})
+        await interaction.response.send_message(
+            f"{miembro.mention} vive ahora en la casa {asiento} del Consejo." if miembro else f"La casa {asiento} del Consejo queda libre.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
 
 async def setup(client: commands.Bot) -> None:
     await client.add_cog(City(client))

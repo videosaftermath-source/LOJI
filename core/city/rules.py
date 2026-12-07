@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from core.city import plan as P
 
 PLOTS = "city_plots"
+ITEMS = "city_items"  # furniture (core/city/home.py)
 MESSAGES = "city_messages"  # messages per member per day, for the rent  # one document per owned plot: "<guild>:<plot id>"
 WEEK = timedelta(days=7)
 
@@ -31,6 +32,12 @@ SETTINGS = {
     "grace_hours": 24,  # after losing the role a plot needs
     "unpaid_weeks": 2,  # unpaid weeks in a row before the plot is lost
     "refund_percent": 50,  # given back when someone leaves their plot
+    "upgrade": [1, 2],  # house level 2 and 3 cost this many times the plot's price (rent doesn't change)
+    "furniture": {},  # price changes for the furniture: {"cama": 1500}
+    "max_items": 150,  # furniture one person can own
+    "emperor": None,  # who lives in the palace
+    "council": [None, None, None, None, None],  # who lives in each of the Council's houses
+    "gallery_channel": None,  # private channel where LOJI keeps the pictures of the Cuadros
 }
 
 

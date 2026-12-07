@@ -90,6 +90,7 @@ class City:
             Doc = await self.plots.find_one_and_delete({"_id": R.Key(G, str(plot_id)), "user_id": U})
             if not Doc:
                 raise R.CityError("Esa parcela no es tuya.", 404)
+            await self.Evict(G, Doc["plot"])
             Back = R.Refund(settings, Doc.get("price", 0))
             Plot = P.Plot(Doc["plot"]) or {"barrio": Doc["barrio"], "n": "?"}
             if Back:
@@ -99,8 +100,13 @@ class City:
                 Balance = await self.eco.Balance(G, U)
         return {"refund": Back, "balance": Balance}
 
+    async def Evict(self, guild_id: int, plot_id: str):
+        """The furniture in a plot goes back to its owners' storage."""
+        await self.db[R.ITEMS].update_many({"guild_id": guild_id, "home": plot_id}, {"$set": {"home": None, "x": None, "y": None, "rot": None}})
+
     async def Release(self, doc: dict, why: str):
         await self.plots.delete_one({"_id": doc["_id"], "user_id": doc["user_id"]})
+        await self.Evict(doc["guild_id"], doc["plot"])
         logger.info(f"[City] {doc['plot']} of {doc['user_id']} is free again ({why})")
 
     async def Sweep(self, guild_id: int, settings: dict, member, who, messages=None) -> list[tuple[dict, str]]:

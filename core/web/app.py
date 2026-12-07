@@ -390,6 +390,51 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         except CityError as e:
             raise HTTPException(e.status, str(e))
 
+    async def CityCall(fn):
+        from core.city.rules import CityError
+
+        try:
+            return await fn()
+        except CityError as e:
+            raise HTTPException(e.status, str(e))
+
+    @app.get("/api/city/home/{home}")
+    async def CityHome(request: Request, home: str):
+        Member = await CurrentMember(request)
+        return await CityCall(lambda: City().Home(Member, home))
+
+    @app.post("/api/city/home/{home}/{action}")
+    async def CityHomeAction(request: Request, home: str, action: str):
+        Member = await CurrentMember(request)
+        if action not in ("upgrade", "buy", "place", "store"):
+            raise HTTPException(404, "No encontrado")
+        Data = await Body(request)
+        return await CityCall(lambda: City().HomeAction(Member, home, action, Data))
+
+    PICTURE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
+    PICTURE_MAX = 8 * 1024 * 1024
+
+    @app.post("/api/city/picture/{item_id}")
+    async def CityPictureUpload(request: Request, item_id: str):
+        Member = await CurrentMember(request)
+        Type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if Type not in PICTURE_TYPES:
+            raise HTTPException(415, "Sube una imagen PNG, JPG, GIF o WEBP.")
+        if int(request.headers.get("content-length") or 0) > PICTURE_MAX:
+            raise HTTPException(413, "La imagen pesa más de 8 MB.")
+        Data = b""
+        async for Chunk in request.stream():
+            Data += Chunk
+            if len(Data) > PICTURE_MAX:
+                raise HTTPException(413, "La imagen pesa más de 8 MB.")
+        return await CityCall(lambda: City().SetPicture(Member, item_id, Data, Type))
+
+    @app.get("/api/city/picture/{item_id}")
+    async def CityPicture(request: Request, item_id: str):
+        Member = await CurrentMember(request)
+        Url = await CityCall(lambda: City().PictureUrl(Member, item_id))
+        return RedirectResponse(Url, status_code=302, headers={"Cache-Control": "private, max-age=600"})
+
     @app.get("/api/health")
     async def Health():
         return {"ok": True, "guild": backend.guild() is not None}
