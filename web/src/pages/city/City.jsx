@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMe } from "../../App.jsx";
 import { api, formatNumber } from "../../api.js";
 import Money from "../../components/Money.jsx";
@@ -322,6 +322,12 @@ export default function City() {
                 <section className="ct-card">
                   <h2>{LANDMARK_INFO[landmark][0]}</h2>
                   <p className="ct-muted">{LANDMARK_INFO[landmark][1]}</p>
+                  {landmark === "palace" && <Link className="ct-buy hm-enter" to="/ciudad/casa/palacio">Entrar al Palacio</Link>}
+                  {landmark === "council" && (
+                    <div className="hm-row">
+                      {[1, 2, 3, 4, 5].map((n) => <Link key={n} className="ct-ghost hm-enter" to={`/ciudad/casa/consejo-${n}`}>Casa {n}</Link>)}
+                    </div>
+                  )}
                   <button className="ct-ghost" onClick={() => setLandmark(null)}>Cerrar</button>
                 </section>
               ) : null}
@@ -420,6 +426,9 @@ function PlotCard({ p, city, confirm, setConfirm, busy, act, close }) {
           {p.owner.avatar && <img src={p.owner.avatar} alt="" />}
           <span><small>{mine ? "Tu casa" : "Aquí vive"}</small><b>{p.owner.name}</b></span>
         </div>
+      ) : null}
+      {p.owner ? (
+        <Link className={mine ? "ct-buy hm-enter" : "ct-ghost hm-enter"} to={`/ciudad/casa/${p.id}`}>{mine ? "Entrar en mi casa" : "Visitar la casa"}</Link>
       ) : (
         <dl className="ct-facts">
           <div><dt>Precio</dt><dd><Money value={p.price} currency={city.currency} /></dd></div>

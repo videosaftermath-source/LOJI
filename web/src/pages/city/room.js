@@ -1,0 +1,171 @@
+// A room inside a house, drawn with the sprites of core/city/furniture.py (web/public/city/home).
+// World units are sprite pixels: voxel (x, y, z) sits at (2(x - y), x + y - 2z) from the room's corner.
+export const TILE = 8;
+const WALL_H = 26;
+
+let cache = null;
+export function loadRoomSprites() {
+  cache ||= (async () => {
+    const atlas = await (await fetch("/city/home/atlas.json")).json();
+    const img = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
+    const [day, night] = await Promise.all([img("/city/home/day.png"), img("/city/home/night.png")]);
+    const c = document.createElement("canvas");
+    c.width = day.width; c.height = day.height;
+    const cx = c.getContext("2d", { willReadFrequently: true });
+    cx.drawImage(day, 0, 0);
+    return { atlas, day, night, alpha: cx.getImageData(0, 0, c.width, c.height).data, width: c.width };
+  })();
+  return cache;
+}
+
+export const vox = (x, y, z = 0) => [2 * (x - y), x + y - 2 * z];
+
+export function spriteName(item, rot) { return `item:${item}:${rot}`; }
+
+// Where a piece's sprite goes, and its depth (wall pieces first, then rugs, then furniture from the back).
+export function place(sp, cat, p) {
+  const c = cat[p.item];
+  const name = spriteName(p.item, p.rot);
+  const s = sp.atlas.sprites[name];
+  if (!s || !c) return null;
+  let ox, oy, depth;
+  if (c.kind === "wall") {
+    [ox, oy] = p.rot === "y" ? [p.x * TILE, 0] : [0, p.x * TILE];
+    depth = -1000 + p.x;
+  } else {
+    [ox, oy] = [p.x * TILE, p.y * TILE];
+    const [w, d] = footprint(c, p.rot);
+    depth = (c.kind === "rug" ? -500 : 0) + p.x + p.y + w + d;
+  }
+  const [wx, wy] = vox(ox, oy);
+  return { s, x: wx - s[4], y: wy - s[5], w: s[2], h: s[3], depth };
+}
+
+export function footprint(c, rot) { return rot % 2 ? [c.d, c.w] : [c.w, c.d]; }
+
+export function cells(c, p) {
+  const out = [];
+  if (c.kind === "wall") { for (let i = 0; i < c.w; i++) out.push(`${p.rot}:${p.x + i}`); return out; }
+  const [w, d] = footprint(c, p.rot);
+  for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) out.push(`${p.x + i}:${p.y + j}`);
+  return out;
+}
+
+// Same rules as core/city/home.Fits: inside the room, not on a window, not on another piece of the same layer.
+export function fits(room, cat, p, others) {
+  const c = cat[p.item];
+  if (c.kind === "wall") {
+    const len = p.rot === "y" ? room.w : room.d;
+    if (p.x < 0 || p.x + c.w > len) return false;
+    for (let i = 0; i < c.w; i++) if (room.windows[p.rot].includes(p.x + i)) return false;
+  } else {
+    const [w, d] = footprint(c, p.rot);
+    if (p.x < 0 || p.y < 0 || p.x + w > room.w || p.y + d > room.d) return false;
+  }
+  const mine = new Set(cells(c, p));
+  for (const o of others) {
+    if (o.id === p.id || cat[o.item]?.kind !== c.kind) continue;
+    if (cells(cat[o.item], o).some((k) => mine.has(k))) return false;
+  }
+  return true;
+}
+
+// Mouse (world point) -> where a piece would go: a floor tile, or a slot on the wall the pointer is over.
+export function spotAt(room, c, wx, wy, rot) {
+  if (c.kind === "wall") {
+    const wall = wx >= 0 ? "y" : "x";
+    const along = wall === "y" ? wx / 2 : -wx / 2;
+    return { x: Math.round(along / TILE - c.w / 2), y: 0, rot: wall };
+  }
+  const x = (wx / 2 + wy) / 2, y = (wy - wx / 2) / 2;
+  const [w, d] = footprint(c, rot);
+  return { x: Math.round(x / TILE - w / 2), y: Math.round(y / TILE - d / 2), rot };
+}
+
+function blit(g, sheet, r) { g.drawImage(sheet, r.s[0], r.s[1], r.s[2], r.s[3], r.x, r.y, r.w, r.h); }
+
+// The Cuadro's image, laid on the wall inside its frame.
+function picture(g, img, p) {
+  if (!img?.complete || !img.naturalWidth) return;
+  const base = p.x * TILE + 1, W = 14, H = 10, ztop = 19;
+  g.save();
+  g.imageSmoothingEnabled = true;
+  if (p.rot === "y") {
+    const [ox, oy] = vox(base, 1, ztop);
+    g.transform((2 * W) / img.naturalWidth, W / img.naturalWidth, 0, (2 * H) / img.naturalHeight, ox, oy);
+  } else {
+    const [ox, oy] = vox(1, base + W, ztop);
+    g.transform((2 * W) / img.naturalWidth, -W / img.naturalWidth, 0, (2 * H) / img.naturalHeight, ox, oy);
+  }
+  g.drawImage(img, 0, 0);
+  g.restore();
+}
+
+export function drawRoom(g, sp, home, cat, view) {
+  const { night, ghost, selected, hover, pictures } = view;
+  const sheet = night ? sp.night : sp.day;
+  const R = sp.atlas.sprites[`room:${home.kind}`];
+  if (!R) return;
+  g.drawImage(sheet, R[0], R[1], R[2], R[3], -R[4], -R[5], R[2], R[3]);
+  const items = home.items.filter((p) => p.id !== ghost?.id || !ghost);
+  const list = items.map((p) => ({ p, r: place(sp, cat, p) })).filter((o) => o.r).sort((a, b) => a.r.depth - b.r.depth);
+  if (ghost) {
+    const r = place(sp, cat, ghost);
+    if (r) list.push({ p: ghost, r, ghost: true });
+    list.sort((a, b) => a.r.depth - b.r.depth);
+  }
+  for (const { p, r, ghost: isGhost } of list) {
+    if (isGhost) g.globalAlpha = 0.65;
+    blit(g, sheet, r);
+    if (p.item === "cuadro" && pictures[p.id]) picture(g, pictures[p.id], p);
+    if (isGhost) {
+      g.globalAlpha = 1;
+      tile(g, cat[p.item], p, ghost.ok ? "rgba(120,255,160,0.9)" : "rgba(255,80,80,0.95)");
+    }
+    if (!isGhost && (selected === p.id || hover === p.id)) tile(g, cat[p.item], p, selected === p.id ? "#f2c14e" : "rgba(255,255,255,0.7)");
+  }
+}
+
+// The outline of the tiles (or wall slots) a piece takes.
+function tile(g, c, p, color) {
+  g.save();
+  g.strokeStyle = color;
+  g.lineWidth = 1.5;
+  g.beginPath();
+  if (c.kind === "wall") {
+    const a = p.x * TILE, b = (p.x + c.w) * TILE;
+    const pts = p.rot === "y" ? [vox(a, 1, 4), vox(b, 1, 4), vox(b, 1, WALL_H - 2), vox(a, 1, WALL_H - 2)]
+      : [vox(1, a, 4), vox(1, b, 4), vox(1, b, WALL_H - 2), vox(1, a, WALL_H - 2)];
+    g.moveTo(...pts[0]); pts.slice(1).forEach((q) => g.lineTo(...q));
+  } else {
+    const [w, d] = footprint(c, p.rot);
+    const x0 = p.x * TILE, y0 = p.y * TILE, x1 = (p.x + w) * TILE, y1 = (p.y + d) * TILE;
+    const pts = [vox(x0, y0, 0.5), vox(x1, y0, 0.5), vox(x1, y1, 0.5), vox(x0, y1, 0.5)];
+    g.moveTo(...pts[0]); pts.slice(1).forEach((q) => g.lineTo(...q));
+  }
+  g.closePath();
+  g.stroke();
+  g.restore();
+}
+
+// The piece under a world point: the frontmost sprite with a pixel there.
+export function pieceAt(sp, cat, items, wx, wy) {
+  const list = items.map((p) => ({ p, r: place(sp, cat, p) })).filter((o) => o.r).sort((a, b) => b.r.depth - a.r.depth);
+  for (const { p, r } of list) {
+    if (wx < r.x || wy < r.y || wx >= r.x + r.w || wy >= r.y + r.h) continue;
+    const px = r.s[0] + Math.floor(wx - r.x), py = r.s[1] + Math.floor(wy - r.y);
+    if (sp.alpha[(py * sp.width + px) * 4 + 3] > 40) return p;
+  }
+  return null;
+}
+
+// A small picture of a piece for the shop (its first way of standing, by day).
+export function thumb(canvas, sp, item, kind) {
+  const s = sp.atlas.sprites[spriteName(item, kind === "wall" ? "y" : 0)];
+  if (!s || !canvas) return;
+  const g = canvas.getContext("2d");
+  const k = Math.min(canvas.width / s[2], canvas.height / s[3]);
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  g.imageSmoothingEnabled = k < 1;
+  g.drawImage(sp.day, s[0], s[1], s[2], s[3], (canvas.width - s[2] * k) / 2, (canvas.height - s[3] * k) / 2, s[2] * k, s[3] * k);
+}

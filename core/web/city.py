@@ -116,7 +116,8 @@ class WebCity:
         Out = {**H, "owner": await self.Person(H["owner"]), "mine": Mine,
                "room": {"name": Room["name"], "w": Room["w"], "d": Room["d"],
                         "windows": {k: sorted(v) for k, v in F.WindowTiles(H["kind"]).items()}},
-               "upgrade": None, "currency": (await self.eco_config())["currency"]}
+               "upgrade": None, "currency": (await self.eco_config())["currency"],
+               "pieces": {C["id"]: {"name": C["name"], "kind": C["kind"], "w": C["w"], "d": C["d"]} for C in HM.Catalog()}}
         if H["barrio"]:
             Price = HM.UpgradePrice(S, H["barrio"], H["level"])
             if Price is not None:

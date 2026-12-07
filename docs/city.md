@@ -34,10 +34,34 @@ Jingshan y las 7 Torres Jingshan (pisos de alquiler, más adelante).
 Precios, renta, horas de gracia, semanas sin pagar y devolución se pueden cambiar en la sección `city` de la
 configuración de comunidad (colección `community_config`).
 
+## Por dentro
+
+Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
+
+| Casa | Interior | Tamaño |
+|---|---|---|
+| Barrios normales y Hutongs, nivel 1 | Estudio | 6×6 casillas |
+| Nivel 2 (cuesta 1× el precio de la parcela) | Casa | 9×8 |
+| Nivel 3 (cuesta 2× el precio de la parcela) | Mansión | 12×10 |
+| Torre del Tambor y Sanlitun (sin niveles) | Loft neón | 15×13 |
+| Palacio Imperial (`/ciudad emperador`) | Palacio | 16×13 |
+| Consejo Supremo, 5 casas (`/ciudad consejo`) | Residencia del Consejo | 10×9 |
+
+- Subir de nivel **no sube la renta**.
+- **Muebles** (de 500 a 2.500): básicos, estilo chino y neón; cualquiera vale en cualquier casa. Se compran en
+  «Decorar», se ponen en una casilla del suelo o en una pared, se giran (R) y se guardan. Son de quien los compra: si
+  pierdes o dejas tu parcela, vuelven a tu almacén.
+- **El Cuadro** (2.500): subes una imagen (PNG, JPG, GIF o WEBP, hasta 8 MB) y se ve en la pared; al hacer clic se
+  amplía. LOJI la guarda en un canal privado (`/ciudad cuadros #canal`). Para quitar una imagen, el staff borra su
+  mensaje en ese canal.
+- **Todos pueden visitar** cualquier casa desde el mapa («Visitar la casa»), pero solo quien vive ahí decora.
+
 ## En Discord
 
 - `/ciudad ver`: la imagen de la ciudad y cuántas parcelas quedan.
 - `/ciudad casa [miembro]`: dónde vive alguien.
+- `/ciudad cuadros #canal`, `/ciudad emperador @miembro`, `/ciudad consejo asiento @miembro` (administración): el
+  canal privado de las imágenes de los Cuadros y quién vive en el Palacio y en las casas del Consejo.
 - `/ciudad canal #canal` (administración): el canal donde LOJI mantiene la imagen. Solo la vuelve a dibujar si algo
   cambió, o cuando pasa del día a la noche.
 - De 19:00 a 7:00 (hora del servidor, `activity.utc_offset` de la economía) la imagen sale de noche, con las luces
@@ -55,12 +79,16 @@ configuración de comunidad (colección `community_config`).
   vuelve a generarlos con `python -m core.city.sprites` (unos segundos) y súbelos con el resto del código.
 - Qué edificio sale en cada parcela depende solo de su id (`sprites.SpriteFor`), así que la web y Discord coinciden.
 - `core/city/render.py`: la imagen para Discord con esos sprites. `web/src/pages/city/iso.js` dibuja lo mismo en la web.
-- `cogs/Modules/city.py`, `core/web/city.py` y las rutas `/api/city`, `/api/city/buy`, `/api/city/leave`.
+- `core/city/furniture.py`: los interiores vacíos y el catálogo de muebles. Si cambias algo, vuelve a generar los
+  dibujos con `python -m core.city.furniture` (web/public/city/home). `core/city/home.py`: niveles, comprar, colocar
+  y guardar (colección `city_items`); `core/city/pictures.py`: las imágenes de los Cuadros en Discord.
+- `cogs/Modules/city.py`, `core/web/city.py` y las rutas `/api/city`, `/api/city/buy`, `/api/city/leave`,
+  `/api/city/home/{casa}` (+ `/upgrade`, `/buy`, `/place`, `/store`) y `/api/city/picture/{mueble}`.
 - Las parcelas con dueño están en la colección `city_plots`.
 
 ## Lo que viene
 
 1. Pisos y penthouses de las Torres Jingshan (alquiler semanal).
-2. Interior de las casas para decorar (al final).
+2. Subastas y compraventa de parcelas.
 3. La Plaza: zona social con avatares.
-4. Consejo Supremo, Emperador y Museo.
+4. Funciones del Consejo Supremo, el Emperador y el Museo.
