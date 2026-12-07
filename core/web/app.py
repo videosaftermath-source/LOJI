@@ -3,7 +3,8 @@ The website's API. It runs inside the bot (so it shares the economy's locks) and
 the Cloudflare Worker, which adds the shared secret to every request.
 
 Routes:
-  GET  /api/auth/login      -> sends you to Discord to log in
+  GET  /api/auth/login      -> sends you to Discord to log in (old links)
+  POST /api/auth/start      -> {url}: where to log in on Discord (the website goes there itself)
   GET  /api/auth/callback   -> Discord sends you back here; we open your session
   POST /api/auth/logout
   GET  /api/me              -> your profile (coins, points, rank, staff/admin)
@@ -113,6 +114,15 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     async def Login():
         State = secrets.token_urlsafe(24)
         R = RedirectResponse(oauth.AuthorizeUrl(State), status_code=302)
+        Cookie(R, STATE, State, 600)
+        return R
+
+    @app.post("/api/auth/start")
+    async def Start():
+        """The website's login button: it gets Discord's address and the browser goes there straight from the page,
+        so no address of ours bounces anyone to a login screen (browsers distrust that on new domains)."""
+        State = secrets.token_urlsafe(24)
+        R = JSONResponse({"url": oauth.AuthorizeUrl(State)})
         Cookie(R, STATE, State, 600)
         return R
 

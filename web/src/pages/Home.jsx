@@ -1,4 +1,4 @@
-import { LOGIN_URL } from "../api.js";
+import { login, LOGIN_URL } from "../api.js";
 
 export default function Home() {
   return (
@@ -9,7 +9,7 @@ export default function Home() {
           Bienvenido a <span className="accent">LOJI</span>
         </h1>
         <p>Tu perfil, tus monedas, el casino y el ranking del servidor. Entra con tu cuenta de Discord.</p>
-        <a className="button big" href={LOGIN_URL}>Entrar con Discord</a>
+        <a className="button big" href={LOGIN_URL} onClick={login}>Entrar con Discord</a>
         <p className="muted small">Solo pedimos tu nombre y tu avatar de Discord. Nunca vemos tu correo ni tus mensajes.</p>
       </div>
     </section>

@@ -241,3 +241,12 @@ def test_other_members_profiles():
     assert R.status_code == 200 and R.json()["id"] == "11" and "access" not in R.json()
     assert client.get("/api/members/999").status_code == 404
     assert client.get("/api/members/abc").status_code == 404
+
+
+def test_login_button_gets_discords_address():
+    client, _, _ = Setup()
+    R = client.post("/api/auth/start", json={})
+    State = client.cookies.get(STATE)
+    assert R.status_code == 200 and State and f"state={State}" in R.json()["url"]
+    R = client.get(f"/api/auth/callback?code=good&state={State}", follow_redirects=False)
+    assert R.status_code == 302 and R.headers["location"] == "/" and client.cookies.get(COOKIE)
