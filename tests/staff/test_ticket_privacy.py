@@ -129,3 +129,34 @@ def test_two_claims_at_once_only_one_wins():
     assert len(claims) == 1
     winner = asyncio.run(db["Tickets"].find_one({"_id": "t1"}))["claimed"]["claimer"]
     assert any("ya lo reclamó" in t for u, t in sent if u != winner)
+
+
+def test_the_claimer_keeps_access_even_if_hiding_a_role_fails():
+    fake = DB()
+    C._shared = C.MailConfig(fake)
+    everyone, panel_role, other = Role(1, "@everyone"), Role(50, "Moderación"), Role(51, "Soporte")
+    ana, author, bot = Member(3, "Ana", panel_role), Member(7, "Pepe"), Member(99, "LOJI")
+    people = {m.id: m for m in (ana, author, bot)}
+    guild = N(id=1, default_role=everyone, me=bot, get_role=lambda r: None, get_member=lambda u: people.get(u))
+
+    class Channel:
+        id, perms = 501, {everyone: View(read_messages=False), panel_role: View(read_messages=True), other: View(read_messages=True),
+                          author: View(read_messages=True, send_messages=True), bot: View(read_messages=True, send_messages=True)}
+        overwrites = property(lambda self: dict(self.perms))
+
+        async def set_permissions(self, target, *, overwrite=discord.utils.MISSING, reason=None, **kw):
+            if target == panel_role:
+                raise discord.HTTPException(N(status=403, reason="Forbidden"), "Missing Permissions")
+            self.perms[target] = View(**kw)
+
+    channel = Channel()
+    channel.guild = guild
+
+    async def scenario():
+        await fake["Panels"].insert_one({"name": "Reporte", "type": "single", "guild": 1, "permissions": [50, 51]})
+        await fake["Tickets"].insert_one({"ChannelID": 501, "GuildID": 1, "panel": "Reporte", "UserID": 7})
+        await TicketPrivacy(N(db=fake, get_channel=lambda c: channel)).on_ticket_claimed(channel, ana)
+
+    asyncio.run(scenario())
+    assert channel.perms[ana].read_messages and channel.perms[ana].send_messages  # Ana claimed it: she always sees it
+    assert channel.perms[other].read_messages is False  # the rest still gets hidden

@@ -162,28 +162,51 @@ class TicketPrivacy(commands.Cog):
         Store = dict(Ticket.get("saved_overwrites") or {})
         Claimers = set(Ticket.get("claimers") or [])  # their current overwrite is ours, not an original to restore
         StaffRoles = await self.StaffRoles(Ticket) | {int(K) for K, V in Store.items() if V.get("role")}
+        # The claimer (and LOJI) get their access FIRST: if anything below fails half way, the person who
+        # claimed it never ends up locked out of their own ticket.
         try:
-            for Target, Overwrite in list(channel.overwrites.items()):
-                if Target == Guild.default_role or Target.id in Keep:
-                    continue
-                if IsRole(Target):
-                    if Overwrite.read_messages is False:
-                        continue
-                    StaffRoles.add(Target.id)
-                elif not any(R.id in StaffRoles for R in getattr(Target, "roles", [])):
-                    continue  # someone added to the ticket who isn't staff: they keep it
-                if Target.id not in Claimers:
-                    Store.setdefault(str(Target.id), {**Saved(Overwrite), "role": IsRole(Target)})
-                await channel.set_permissions(Target, read_messages=False, reason="Ticket reclamado: solo lo ve quien lo atiende")
-            Previous = Guild.get_member(Ticket.get("private_claimer") or 0)
-            if Previous and Previous.id not in Keep:  # transferred: the old claimer loses it too
-                await channel.set_permissions(Previous, read_messages=False, reason="Ticket transferido")
             Mine = channel.overwrites.get(member)
             if Mine is not None and member.id not in Claimers:
                 Store.setdefault(str(member.id), {**Saved(Mine), "role": False})
             await channel.set_permissions(member, **ACCESS, reason="Ticket reclamado")
+            if Guild.me is not None:
+                Own = channel.overwrites.get(Guild.me)
+                if not (Own and Own.read_messages):  # only if LOJI has no access of its own (then it goes back on unclaim)
+                    if Own is not None:
+                        Store.setdefault(str(Guild.me.id), {**Saved(Own), "role": False})
+                    await channel.set_permissions(Guild.me, **ACCESS, reason="Ticket reclamado: LOJI sigue dentro")
         except discord.HTTPException as e:
-            return logger.warning(f"[Tickets] Couldn't make ticket {channel.id} private: {e}")
+            return logger.warning(f"[Tickets] Couldn't give {member.id} access to ticket {channel.id}, so it stays as it is: {e}")
+        Failed = 0
+        for Target, Overwrite in list(channel.overwrites.items()):
+            if Target == Guild.default_role or Target.id in Keep:
+                continue
+            if IsRole(Target):
+                if Overwrite.read_messages is False:
+                    continue
+                StaffRoles.add(Target.id)
+            elif not any(R.id in StaffRoles for R in getattr(Target, "roles", [])):
+                continue  # someone added to the ticket who isn't staff: they keep it
+            if Target.id not in Claimers:
+                Store.setdefault(str(Target.id), {**Saved(Overwrite), "role": IsRole(Target)})
+            try:
+                await channel.set_permissions(Target, read_messages=False, reason="Ticket reclamado: solo lo ve quien lo atiende")
+            except discord.HTTPException as e:
+                Failed += 1
+                logger.warning(f"[Tickets] Couldn't hide ticket {channel.id} from {Target.id}: {e}")
+        Previous = Guild.get_member(Ticket.get("private_claimer") or 0)
+        if Previous and Previous.id not in Keep:  # transferred: the old claimer loses it too
+            try:
+                await channel.set_permissions(Previous, read_messages=False, reason="Ticket transferido")
+            except discord.HTTPException as e:
+                logger.warning(f"[Tickets] Couldn't hide ticket {channel.id} from the old claimer {Previous.id}: {e}")
+        # Last check: whatever happened above, the claimer has to be able to see and write.
+        Now_ = channel.overwrites.get(member)
+        if not (Now_ and Now_.read_messages and Now_.send_messages):
+            try:
+                await channel.set_permissions(member, **ACCESS, reason="Ticket reclamado")
+            except discord.HTTPException as e:
+                logger.warning(f"[Tickets] Couldn't confirm {member.id}'s access to ticket {channel.id}: {e}")
         await self.client.db[TICKETS].update_one(
             {"_id": Ticket["_id"]}, {"$set": {"private_claimer": member.id, "saved_overwrites": Store}, "$addToSet": {"claimers": member.id}}
         )
