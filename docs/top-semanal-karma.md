@@ -6,13 +6,13 @@ Los dos se configuran en `/config` → 🎉 Crecimiento y Entretenimiento.
 - **Qué cuenta:** solo los puntos ganados **chateando** esa semana (incluidos los multiplicadores). Los que da el staff con `/niveles puntos` no cuentan.
 - **Cierre:** el día y la hora que elijas (por defecto, **domingo 23:59** en la hora del servidor). Al cerrar, LOJI:
   1. quita los roles de premio a los ganadores de la semana anterior;
-  2. da los premios del **top N** (3 por defecto): el **rol de ganadores** para todos, un **rol por puesto** (opcional), **monedas** y un **multiplicador de puntos** para la semana siguiente;
+  2. da los premios del **top N** (3 por defecto): el **rol de ganadores** para todos, **hasta 3 roles por puesto** (opcionales), **monedas** y un **multiplicador de puntos** para la semana siguiente;
   3. publica el **podio en imagen** (los 3 primeros con avatar, apodo y puntos, sobre uno de los 12 fondos) con la lista de premios, mencionando a los ganadores;
   4. empieza una semana nueva.
 - Quien se fue del servidor no cuenta para el podio.
 - **Panel:**
   - canal del podio y rol de ganadores;
-  - **🎁 Editar el premio de un puesto** (menú): eliges el puesto y se abre con sus valores actuales (rol extra, monedas y multiplicador). Editar un puesto por encima de los que tienen premio lo añade;
+  - **🎁 Editar el premio de un puesto** (menú): eliges el puesto y se abre con sus valores actuales (hasta 3 roles, monedas y multiplicador). Editar un puesto por encima de los que tienen premio lo añade;
   - **🗓️ Cierre, puestos y fondo**: día, hora, cuántos puestos tienen premio, cuál de los 12 fondos usa el podio y el **nombre del servidor en las imágenes** (por defecto "Sótano Social": el nombre real tiene símbolos que las fuentes no dibujan; también se usa en `/rank` y `/perfil`);
   - **🖼️ Imagen propia**: sube tu propio fondo para el podio (se recorta a 1500×780); envía el formulario sin imagen para volver a los 12 fondos;
   - ⏯️ activar, 👁️ vista previa (el podio de esta semana) y 🏁 **cerrar la semana ya** (con la credencial del Tenno; la siguiente semana cierra en su día normal).

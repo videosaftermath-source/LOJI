@@ -34,7 +34,9 @@ def test_weekly_dates_and_prizes():
         W.ParseTime("25:00")
     Bonus = {**S, "bonus": {"5": 1.2}, "bonus_until": T + timedelta(days=1)}
     assert W.Bonus(Bonus, 5, T) == 1.2 and W.Bonus(Bonus, 6, T) == 1.0 and W.Bonus(Bonus, 5, T + timedelta(days=2)) == 1.0
-    assert W.Prize(S, 1)["coins"] == 5000 and W.Prize(S, 8) == {"role": None, "coins": 0, "x": 1.0}
+    assert W.Prize(S, 1)["coins"] == 5000 and W.Prize(S, 8) == {"roles": [], "coins": 0, "x": 1.0}
+    assert W.Prize({"prizes": [{"role": 7, "coins": 1}]}, 1)["roles"] == [7]  # prizes saved before (one role) still work
+    assert W.PrizeRoles({"roles": [1, 2, 2, 3, 4]}) == [1, 2, 3] and W.AllPrizeRoles({"prizes": [{"roles": [1, 2]}, {"role": 5}]}) == {1, 2, 5}
 
 
 def test_podium_image():
@@ -87,7 +89,7 @@ def X(monkeypatch):
     monkeypatch.setattr(wc, "Db", lambda: D)
     Config = {"karma": dict(K.SETTINGS), "levels": {**LEVELS, "roles": [{"role": 101, "xp": 5000}], "utc_offset": -5},
               "weekly": {**W.SETTINGS, "enabled": True, "channel": 9, "role": 300, "prizes": [
-                  {"role": 301, "coins": 5000, "x": 1.2}, {"role": None, "coins": 3000, "x": 1.0}, {"role": None, "coins": 0, "x": 1.0}]}}
+                  {"roles": [301, 302, 303], "coins": 5000, "x": 1.2}, {"role": 304, "coins": 3000, "x": 1.0}, {"role": None, "coins": 0, "x": 1.0}]}}
 
     class Store:
         async def Get(self, guild_id):
@@ -97,7 +99,7 @@ def X(monkeypatch):
             Config[section] = {**Config[section], **changes}
     monkeypatch.setattr(kc, "Store", Store)
     monkeypatch.setattr(wc, "Store", Store)
-    Guild = N(id=1, name="Sótano", roles={I: Role(I) for I in (101, 300, 301, 3)}, members={})
+    Guild = N(id=1, name="Sótano", roles={I: Role(I) for I in (101, 300, 301, 302, 303, 304, 3)}, members={})
     Guild.get_role = lambda i: Guild.roles.get(i)
     Guild.get_member = lambda i: Guild.members.get(i)
     Guild.premium_subscriber_role = Guild.roles[3]
@@ -167,7 +169,7 @@ def test_closing_the_week(X, monkeypatch):
     G = X.Guild
     for I in range(4):
         G.members[20 + I] = Member(20 + I, G)
-    Old = G.members[30] = Member(30, G, (300, 301))  # last week's winner
+    Old = G.members[30] = Member(30, G, (300, 301, 304))  # last week's winner
     X.Config["weekly"]["winners"] = [30]
     Close = W.NextClose(T, X.Config["weekly"], -5)
     X.Config["weekly"]["next_close"] = Close
@@ -181,7 +183,7 @@ def test_closing_the_week(X, monkeypatch):
     assert "3 ganadores" in Note
     S = X.Config["weekly"]
     assert S["winners"] == [21, 20, 22] and S["bonus"] == {"21": 1.2} and S["next_close"] > Close
-    assert {R.id for R in G.members[21].roles} == {300, 301} and {R.id for R in G.members[20].roles} == {300}
+    assert {R.id for R in G.members[21].roles} == {300, 301, 302, 303} and {R.id for R in G.members[20].roles} == {300, 304}
     assert Old.roles == []  # last week's roles go
     assert Paid == [(21, 5000), (20, 3000)]
     Content, Embed, File = X.Posted[-1]

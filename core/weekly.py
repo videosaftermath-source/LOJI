@@ -18,9 +18,9 @@ SETTINGS = {
     "role": None,  # the "Top semanal" role for every winner (kept for the week)
     "positions": 3,
     "prizes": [  # one per position: an extra role, coins, and a points multiplier for the next week
-        {"role": None, "coins": 5000, "x": 1.2},
-        {"role": None, "coins": 3000, "x": 1.1},
-        {"role": None, "coins": 1500, "x": 1.0},
+        {"roles": [], "coins": 5000, "x": 1.2},
+        {"roles": [], "coins": 3000, "x": 1.1},
+        {"roles": [], "coins": 1500, "x": 1.0},
     ],
     "close_day": 6,  # 0 = Monday … 6 = Sunday
     "close_time": "23:59",
@@ -87,8 +87,25 @@ def Bonus(s: dict, user_id: int, now: datetime) -> float:
     return float((s.get("bonus") or {}).get(str(user_id), 1.0))
 
 
+MAX_PRIZE_ROLES = 3
+
+
+def PrizeRoles(prize: dict) -> list[int]:
+    """The roles of a prize (up to 3). Old prizes saved a single "role"."""
+    Ids = list(prize.get("roles") or ([prize["role"]] if prize.get("role") else []))
+    return [int(I) for I in dict.fromkeys(Ids) if I][:MAX_PRIZE_ROLES]
+
+
 def Prize(s: dict, position: int) -> dict:
     """The prize for a position (1 = first); positions without one get nothing extra."""
     Prizes = s.get("prizes") or []
-    Base = {"role": None, "coins": 0, "x": 1.0}
-    return {**Base, **(Prizes[position - 1] if position - 1 < len(Prizes) else {})}
+    Base = {"roles": [], "coins": 0, "x": 1.0}
+    Found = {**Base, **(Prizes[position - 1] if position - 1 < len(Prizes) else {})}
+    Found["roles"] = PrizeRoles(Found)
+    Found.pop("role", None)
+    return Found
+
+
+def AllPrizeRoles(s: dict) -> set[int]:
+    """Every role any position can win (to take them back at the next close)."""
+    return {I for P in s.get("prizes") or [] for I in PrizeRoles(P)}

@@ -99,8 +99,8 @@ async def WeeklyEmbed(guild: discord.Guild) -> discord.Embed:
     Lines = []
     for Place in range(1, int(S["positions"]) + 1):
         P = W.Prize(S, Place)
-        Role = guild.get_role(P.get("role") or 0)
-        Parts = [X for X in (Role.mention if Role else "", f"{Coins(P['coins'])} monedas" if int(P.get("coins") or 0) else "",
+        Roles = " ".join(R_.mention for R_ in (guild.get_role(I) for I in P["roles"]) if R_)
+        Parts = [X for X in (Roles, f"{Coins(P['coins'])} monedas" if int(P.get("coins") or 0) else "",
                              f"x{float(P['x']):g} la semana siguiente" if float(P.get("x") or 1) > 1 else "") if X]
         Lines.append(f"`#{Place}` " + (" · ".join(Parts) or "*solo el rol de ganadores*"))
     embed.add_field(name=f"Premios (top {S['positions']})", value="\n".join(Lines)[:1024], inline=False)
@@ -205,9 +205,9 @@ class PrizeModal(ui.Modal):
         super().__init__(title=f"Premio del puesto {place}")
         self.author, self.place = author, place
         Current = W.Prize(s, place)
-        Defaults = [discord.SelectDefaultValue(id=Current["role"], type=discord.SelectDefaultValueType.role)] if Current.get("role") else []
-        self.role = ui.RoleSelect(min_values=0, max_values=1, required=False, default_values=Defaults)
-        self.add_item(ui.Label(text="Rol extra para este puesto (vacío = ninguno)", component=self.role))
+        Defaults = [discord.SelectDefaultValue(id=I, type=discord.SelectDefaultValueType.role) for I in Current["roles"]]
+        self.role = ui.RoleSelect(min_values=0, max_values=W.MAX_PRIZE_ROLES, required=False, default_values=Defaults)
+        self.add_item(ui.Label(text="Roles para este puesto (hasta 3, vacío = ninguno)", component=self.role))
         self.coins = ui.TextInput(label="Monedas", default=str(int(Current.get("coins") or 0)), max_length=9)
         self.x = ui.TextInput(label="Multiplicador la semana siguiente (1 = nada)", default=f"{float(Current.get('x') or 1):g}", max_length=4)
         self.add_item(self.coins)
@@ -220,14 +220,16 @@ class PrizeModal(ui.Modal):
             assert Coins_ >= 0 and 1 <= X <= 5
         except (ValueError, AssertionError):
             return await interaction.response.send_message("❌ Monedas: un número; multiplicador: de 1 a 5.", ephemeral=True)
-        Role = self.role.values[0] if self.role.values else None
-        if Role and (Role.managed or Role >= interaction.guild.me.top_role):
-            return await interaction.response.send_message("❌ No puedo dar ese rol.", ephemeral=True)
+        Roles = list(self.role.values)[:W.MAX_PRIZE_ROLES]
+        Bad = [R_ for R_ in Roles if R_.managed or R_ >= interaction.guild.me.top_role]
+        if Bad:
+            return await interaction.response.send_message(f"❌ No puedo dar {', '.join(R_.mention for R_ in Bad)} (está por encima de mi rol o es de una integración).",
+                                                           ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
         S = (await Store().Get(interaction.guild.id))["weekly"]
         Prizes = list(S.get("prizes") or [])
         while len(Prizes) < self.place:
-            Prizes.append({"role": None, "coins": 0, "x": 1.0})
-        Prizes[self.place - 1] = {"role": Role.id if Role else None, "coins": Coins_, "x": X}
+            Prizes.append({"roles": [], "coins": 0, "x": 1.0})
+        Prizes[self.place - 1] = {"roles": [R_.id for R_ in Roles], "coins": Coins_, "x": X}
         Changes = {"prizes": Prizes}
         if self.place > int(S["positions"]):
             Changes["positions"] = self.place  # editing a later position means it gets a prize too

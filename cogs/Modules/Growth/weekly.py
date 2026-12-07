@@ -78,9 +78,7 @@ async def PodiumFile(guild: discord.Guild, top: list[tuple[discord.Member, int]]
 
 def PrizeText(guild: discord.Guild, prize: dict) -> str:
     Parts = []
-    Role = guild.get_role(prize.get("role") or 0)
-    if Role:
-        Parts.append(Role.mention)
+    Parts += [R_.mention for R_ in (guild.get_role(I) for I in W.PrizeRoles(prize)) if R_]
     if int(prize.get("coins") or 0):
         Parts.append(f"{Coins(prize['coins'])} monedas")
     if float(prize.get("x") or 1) > 1:
@@ -135,7 +133,7 @@ class WeeklyTop(commands.Cog):
             Week = W.WeekId(Close)
             Top = await Standings(guild, Week, max(1, min(W.MAX_POSITIONS, int(S["positions"]))))
             Shared = guild.get_role(S.get("role") or 0)
-            PrizeRoles = {P.get("role") for P in S.get("prizes") or [] if P.get("role")}
+            PrizeRoles = W.AllPrizeRoles(S)
             # Last week's winners give their roles back.
             for Id in S.get("winners") or []:
                 Member = guild.get_member(Id)
@@ -153,7 +151,7 @@ class WeeklyTop(commands.Cog):
             Economy_ = await ModuleCheck(guild.id, MODULE)
             for Place, (Member, Points) in enumerate(Top, 1):
                 Prize = W.Prize(S, Place)
-                Roles = [R_ for R_ in (Shared, guild.get_role(Prize.get("role") or 0)) if R_]
+                Roles = [R_ for R_ in (Shared, *(guild.get_role(I) for I in Prize["roles"])) if R_]
                 if Roles:
                     try:
                         await Member.add_roles(*Roles, reason=f"Top semanal: puesto {Place}")
