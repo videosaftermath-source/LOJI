@@ -3,6 +3,8 @@ Ciudad del Sótano (see core/city): keeps the city picture up to date in its cha
 frees plots whose owners lost the role they need or left.
 
 /ciudad ver · /ciudad casa · /ciudad canal (admins)
+/casa: a picture of your house (or someone's) as it is right now. It also works in any chat, if the app is added to
+your account (User Install), always about the server in WEB_GUILD / CUSTOM_GUILD.
 """
 
 import asyncio
@@ -249,6 +251,75 @@ class City(commands.Cog):
         await interaction.response.send_message(
             f"{miembro.mention} vive ahora en la casa {asiento} del Consejo." if miembro else f"La casa {asiento} del Consejo queda libre.",
             ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+
+    # ---------------- /casa: the house in a picture ----------------
+    def HomeGuild(self, interaction: discord.Interaction) -> int | None:
+        """The city's server: the one this command is used in, or (in DMs and other servers) the bot's own."""
+        Env = (os.getenv("WEB_GUILD") or os.getenv("CUSTOM_GUILD") or "").strip()
+        if Env.isdigit():
+            return int(Env)
+        return interaction.guild.id if interaction.guild else None
+
+    async def Houses(self, guild_id: int, user_id: int) -> list[str]:
+        """Every house someone lives in: their plots and flats, the palace, a Council house."""
+        Out = [D["plot"] for D in await Service().Mine(guild_id, user_id) if P.Plot(D["plot"])]
+        S = await self.Settings(guild_id)
+        if S.get("emperor") and int(S["emperor"]) == user_id:
+            Out.insert(0, "palacio")
+        for i, Seat in enumerate(S.get("council") or []):
+            if Seat and int(Seat) == user_id:
+                Out.append(f"consejo-{i + 1}")
+        return Out
+
+    async def HousePicture(self, guild_id: int, viewer: int, owner: int, home: str) -> tuple[str, bytes]:
+        from core.city import snapshot as SN
+        from core.city.home import Homes
+        from core.city.visits import Visits
+        from core.city.wardrobe import Wardrobe
+
+        City_ = Service()
+        S = await self.Settings(guild_id)
+        H = await Homes(City_.db, City_.eco).Open(guild_id, home, S)
+        V = Visits(City_.db)
+        await V.Enter(guild_id, home, H["owner"], viewer)  # a closed house can't be looked into either
+        Inside = [H["owner"], *[U for U in await V.Visitors(guild_id, home) if U != H["owner"]]]
+        Looks = await Wardrobe(City_.db, City_.eco).Looks(guild_id, [U for U in Inside if U])
+        People = [Looks[U] for U in Inside if U in Looks]
+        Png = await asyncio.to_thread(SN.Draw, H["kind"], H["items"], People, await self.Night(guild_id))
+        return H["name"], Png
+
+    @app_commands.command(name="casa", description="Una foto de tu casa (o la de alguien) tal y como está ahora")
+    @app_commands.describe(miembro="De quién (tú si lo dejas vacío)", cual="Si tiene varias: 1, 2, 3...")
+    @app_commands.allowed_installs(guilds=True, users=True)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def Foto(self, interaction: discord.Interaction, miembro: discord.User | None = None,
+                   cual: app_commands.Range[int, 1, 5] = 1):
+        Who_ = miembro or interaction.user
+        G = self.HomeGuild(interaction)
+        if not G:
+            return await interaction.response.send_message("No sé de qué servidor es la ciudad.", ephemeral=True)
+        Mine = Who_.id == interaction.user.id
+        Homes_ = await self.Houses(G, Who_.id)
+        if not Homes_:
+            Text = "Todavía no tienes casa." if Mine else f"{Who_.display_name} todavía no tiene casa."
+            Site_ = Site()
+            return await interaction.response.send_message(Text + (f" Cómprala en [la web]({Site_})." if Site_ and Mine else ""), ephemeral=True)
+        if cual > len(Homes_):
+            return await interaction.response.send_message(f"Solo hay {len(Homes_)}.", ephemeral=True)
+        Home = Homes_[cual - 1]
+        await interaction.response.defer()
+        try:
+            Title, Png = await self.HousePicture(G, interaction.user.id, Who_.id, Home)
+        except R.CityError as e:
+            return await interaction.followup.send(str(e), ephemeral=True)
+        Url = (os.getenv("WEB_PUBLIC_URL") or "").strip().rstrip("/")
+        Embed = discord.Embed(color=LOJI_RED, title=f"{Title} · casa de {Who_.display_name}",
+                              url=f"{Url}/ciudad/casa/{Home}" if Url else None)
+        if len(Homes_) > 1:
+            Embed.set_footer(text=f"Casa {cual} de {len(Homes_)} · cambia con la opción «cual»")
+        Embed.set_image(url="attachment://casa.png")
+        await interaction.followup.send(embed=Embed, file=discord.File(io.BytesIO(Png), filename="casa.png"))
 
 
 async def setup(client: commands.Bot) -> None:

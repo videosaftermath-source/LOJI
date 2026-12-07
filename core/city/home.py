@@ -102,7 +102,10 @@ def Catalog() -> list[dict]:
 
 
 def Public(doc: dict) -> dict:
-    return {"id": doc["_id"], "item": doc["item"], "x": doc.get("x"), "y": doc.get("y"), "rot": doc.get("rot"),
+    Rot = doc.get("rot")
+    if isinstance(Rot, int):
+        Rot %= 2  # pieces turned to show their back (an older version) face the viewer, on the same tiles
+    return {"id": doc["_id"], "item": doc["item"], "x": doc.get("x"), "y": doc.get("y"), "rot": Rot,
             "picture": bool(doc.get("image"))}
 
 
@@ -226,7 +229,7 @@ class Homes:
         Plot = await self.Editable(guild_id, user_id, home, settings)
         try:
             x, y = int(x), int(y or 0)
-            rot = rot if F.CATALOG[Doc["item"]][2] == "wall" else int(rot or 0)
+            rot = rot if F.CATALOG[Doc["item"]][2] == "wall" else int(rot or 0) % 2  # 2 and 3 showed its back
         except (TypeError, ValueError):
             raise R.CityError("Posición no válida.", 400)
         Others = [O for O in await self.items.find({"guild_id": guild_id, "home": home}).to_list(length=None) if O["_id"] != Doc["_id"]]

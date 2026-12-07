@@ -108,21 +108,31 @@ export function freeSpot(room, cat, items) {
   return freeSpots(room, cat, items, 1)[0];
 }
 
-// n free tiles for people, the middle of the room first, not next to each other if there's room for that
+// n free tiles for people (same rules as core/city/snapshot.Spots): never right next to furniture if there's room
+// elsewhere (they'd look stuck in it), the middle of the room first, and in pairs mirrored around the middle.
 export function freeSpots(room, cat, items, n) {
   const taken = new Set();
   for (const p of items) if (cat[p.item] && !["rug", "wall"].includes(cat[p.item].kind) && p.x != null) cells(cat[p.item], p).forEach((k) => taken.add(k));
+  const cx = (room.w - 1) / 2, cy = (room.d - 1) / 2;
+  const isFree = ([x, y]) => x >= 0 && y >= 0 && x < room.w && y < room.d && !taken.has(`${x}:${y}`);
+  const crowded = ([x, y]) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (taken.has(`${x + i}:${y + j}`)) return 1; return 0; };
   const tiles = [];
-  for (let x = 0; x < room.w; x++) for (let y = 0; y < room.d; y++) tiles.push([x, y]);
-  tiles.sort((a, b) => Math.hypot(a[0] - room.w / 2, a[1] - room.d / 2 - 0.5) - Math.hypot(b[0] - room.w / 2, b[1] - room.d / 2 - 0.5));
-  const free = tiles.filter(([x, y]) => !taken.has(`${x}:${y}`));
-  const out = [];
-  for (const t of free) {
-    if (out.length >= n) break;
-    if (out.some(([x, y]) => Math.abs(x - y - (t[0] - t[1])) < 2)) continue; // not hidden behind someone
+  for (let x = 0; x < room.w; x++) for (let y = 0; y < room.d; y++) if (isFree([x, y])) tiles.push([x, y]);
+  const dist = ([x, y]) => Math.hypot(x - cx, y - cy - 0.5);
+  tiles.sort((a, b) => crowded(a) - crowded(b) || dist(a) - dist(b) || a[0] - b[0]);
+  const out = [], used = (t) => out.some(([x, y]) => x === t[0] && y === t[1]);
+  const apart = (t, also = []) => ![...out, ...also].some(([x, y]) => Math.abs(x - y - (t[0] - t[1])) < 2);
+  const mirror = ([x, y]) => [Math.round(cx + (y - cy)), Math.round(cy + (x - cx))]; // the other side of the middle
+  const good = (t) => isFree(t) && !used(t) && !crowded(t);
+  while (out.length < n) {
+    if (out.length + 1 < n) {  // a pair: two good tiles mirrored around the middle
+      const t = tiles.find((q) => { const m = mirror(q); return !used(q) && apart(q) && good(m) && (m[0] !== q[0] || m[1] !== q[1]) && apart(m, [q]); });
+      if (t) { out.push(t, mirror(t)); continue; }
+    }
+    const t = tiles.find((q) => !used(q) && apart(q)) || tiles.find((q) => !used(q));
+    if (!t) break;
     out.push(t);
   }
-  for (const t of free) if (out.length < n && !out.includes(t)) out.push(t);
   while (out.length < n) out.push([0, 0]);
   return out;
 }

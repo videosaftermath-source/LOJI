@@ -63,6 +63,7 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 - **El Palacio viene amueblado**: la primera vez que el Emperador entra, ya tiene trono, alfombra, columnas,
   jarrones, faroles, biombos y pergaminos colocados, y en su almacén una pieza de cada mueble más, gratis. Puede
   moverlo y redecorarlo todo. Las demás casas empiezan vacías.
+- Cada mueble se puede poner de dos formas, las dos mirando hacia ti (nunca de espaldas).
 - **Todos pueden visitar** cualquier casa desde el mapa («Visitar la casa»), pero solo quien vive ahí decora.
 
 ## Tu avatar
@@ -91,6 +92,9 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 
 ## En Discord
 
+- `/casa [miembro] [cual]`: una foto de tu casa (o la de alguien) tal y como está ahora, con quien esté dentro.
+  Respeta si la casa está cerrada o es solo para amigos. Si añades LOJI a tu cuenta (en el portal de desarrolladores
+  de Discord, Installation → User Install), funciona en cualquier chat, incluso en MD.
 - `/ciudad ver`: la imagen de la ciudad y cuántas parcelas quedan.
 - `/ciudad casa [miembro]`: dónde vive alguien.
 - `/ciudad cuadros #canal`, `/ciudad emperador @miembro`, `/ciudad consejo asiento @miembro` (administración): el
@@ -114,7 +118,7 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 - `core/city/render.py`: la imagen para Discord con esos sprites. `web/src/pages/city/iso.js` dibuja lo mismo en la web.
 - `core/city/furniture.py`: los interiores vacíos y el catálogo de muebles. Si cambias algo, vuelve a generar los
   dibujos con `python -m core.city.furniture` (web/public/city/home). `core/city/home.py`: niveles, comprar, colocar
-  y guardar (colección `city_items`); `core/city/pictures.py`: las imágenes de los Cuadros en Discord.
+  y guardar (colección `city_items`); `core/city/snapshot.py`: la foto de una casa para `/casa`, igual que la web; `core/city/pictures.py`: las imágenes de los Cuadros en Discord.
 - `cogs/Modules/city.py`, `core/web/city.py` y las rutas `/api/city`, `/api/city/buy`, `/api/city/leave`,
   `/api/city/home/{casa}` (+ `/upgrade`, `/buy`, `/place`, `/store`) y `/api/city/picture/{mueble}`.
 - Las parcelas con dueño están en la colección `city_plots`.
