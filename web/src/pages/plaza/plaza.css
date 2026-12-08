@@ -100,6 +100,7 @@
 }
 .pz-power { position: absolute; inset: 0 auto 0 0; width: calc(var(--p, 0) * 100%); background: linear-gradient(90deg, #4aa3df, #7fe0ff); opacity: 0.38; pointer-events: none; }
 .pz-cast.on { border-color: #7fe0ff; }
+.pz-waiting { display: grid; place-items: center; cursor: default; color: var(--sx-dim); }
 .pz-bite { border-color: #ffd34d; background: #ffd34d; color: #1a1006; animation: pz-pulse 0.4s ease-in-out infinite alternate; }
 @keyframes pz-pulse { to { transform: scale(1.03); } }
 @media (prefers-reduced-motion: reduce) { .pz-bite { animation: none; } }

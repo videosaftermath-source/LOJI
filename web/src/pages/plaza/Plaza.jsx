@@ -13,6 +13,7 @@ const BUBBLE = 3; // seconds an emote stays over someone's head
 const WAVE = 1.6;
 const SAY = (text) => Math.min(9, 4 + text.length / 25); // seconds a chat bubble stays
 const CHAT_MAX = 200;
+const SEA_H = 24; // the bottom 24 px of the map are open water, below the piers
 
 // Socket states shown in the corner
 const STATUS = {
@@ -347,7 +348,7 @@ function draw(ctx, cv, W, map) {
   const fx = W.me ? W.me.x : mw / 2, fy = W.me ? W.me.y - 20 : mh / 2;
   const cx = vw >= mw ? (mw - vw) / 2 : Math.max(0, Math.min(mw - vw, fx - vw / 2));
   // fishing at the end of a pier, the camera may go a bit past the bottom of the map so the controls don't cover you
-  const below = W.fishing ? 110 : 0;
+  const below = W.fishing ? 70 : 0;
   const cy = vh >= mh + below ? (mh - vh) / 2 : Math.max(0, Math.min(mh - vh + below, fy + below / 2 - vh / 2));
   W.cam = { x: Math.round(cx * S) / S, y: Math.round(cy * S) / S };
   const ox = -W.cam.x, oy = -W.cam.y;
@@ -358,7 +359,9 @@ function draw(ctx, cv, W, map) {
   ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(S, 0, 0, S, Math.round(ox * S), Math.round(oy * S));
   ctx.drawImage(look.ground, 0, 0);
-  if (W.fishing) { ctx.fillStyle = look.sea; ctx.fillRect(0, mh, mw, 140); } // more sea below the map
+  if (W.fishing) { // more sea below the map: the last rows of open water, repeated (no seam)
+    for (let y = mh; y < mh + 160; y += SEA_H) ctx.drawImage(look.ground, 0, mh - SEA_H, mw, SEA_H, 0, y, mw, SEA_H);
+  }
 
   // where I tapped
   if (W.mark) {

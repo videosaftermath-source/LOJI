@@ -12,10 +12,7 @@ export async function loadMap() {
   for (let i = 0; i < walk.length; i++) walk[i] = (raw[i >> 3] >> (7 - (i & 7))) & 1;
   const img = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
   const [gd, gn, pd, pn] = await Promise.all(["ground_day", "ground_night", "props_day", "props_night"].map((n) => img(`/plaza/${n}.png`)));
-  // the colour of open water, to paint the sea past the bottom of the map (fishing)
-  const sea = (im) => { const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d");
-    g.drawImage(im, 250, data.size[1] - 4, 1, 1, 0, 0, 1, 1); const [r, gg, b] = g.getImageData(0, 0, 1, 1).data; return `rgb(${r},${gg},${b})`; };
-  return { ...data, walkable: walk, images: { day: { ground: gd, props: pd, sea: sea(gd) }, night: { ground: gn, props: pn, sea: sea(gn) } } };
+  return { ...data, walkable: walk, images: { day: { ground: gd, props: pd }, night: { ground: gn, props: pn } } };
 }
 
 export const cellOf = (map, x, y) => [Math.floor(x / map.cell), Math.floor(y / map.cell)];
