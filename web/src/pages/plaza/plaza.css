@@ -1,0 +1,42 @@
+/* The Plaza: a full-width stage with the live canvas, the reaction bar and the door card on top. */
+.pz-stage { height: clamp(460px, 76vh, 900px); background: #0b0d1c; }
+.pz-stage canvas { cursor: pointer; image-rendering: pixelated; }
+.pz-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--sx-dim); font-size: 14px; }
+
+.pz-status {
+  position: absolute; top: 62px; left: 50%; transform: translateX(-50%); margin: 0; max-width: calc(100% - 28px);
+  padding: 7px 14px; border-radius: 999px; font-size: 12.5px; color: #ffd88a; text-align: center;
+  background: rgba(14, 9, 10, 0.86); border: 1px solid var(--sx-edge-2); pointer-events: none;
+}
+
+.pz-emotes {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 2px; padding: 5px;
+  border-radius: 16px; background: rgba(14, 9, 10, 0.84); border: 1px solid var(--sx-edge-2); backdrop-filter: blur(8px);
+  max-width: calc(100% - 28px); overflow-x: auto; scrollbar-width: none;
+}
+.pz-emotes button {
+  flex: none; width: 40px; height: 40px; border: 0; border-radius: 11px; background: transparent; font-size: 21px; line-height: 1; cursor: pointer;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+.pz-emotes button:active { transform: scale(0.88); }
+.pz-emotes button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+@media (hover: hover) { .pz-emotes button:hover { background: rgba(255, 240, 230, 0.08); } }
+
+.pz-hint { bottom: 72px; }
+
+.pz-door {
+  position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+  padding: 10px 10px 10px 14px; border-radius: 16px; background: rgba(14, 9, 10, 0.94); border: 1px solid var(--sx-edge-2);
+  box-shadow: 0 18px 34px -18px #000; white-space: nowrap; animation: pz-up 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pz-door b { color: #fff; font-weight: 650; font-size: 14px; }
+.pz-door-icon { font-size: 22px; }
+.pz-door .ct-buy { height: 36px; padding: 0 16px; border-radius: 10px; font: inherit; font-weight: 650; cursor: pointer; }
+@keyframes pz-up { from { opacity: 0; transform: translate(-50%, 6px); } }
+@media (prefers-reduced-motion: reduce) { .pz-door { animation: none; } }
+
+@media (max-width: 560px) {
+  .pz-stage { height: 70vh; border-radius: 18px; }
+  .pz-emotes { gap: 0; padding: 3px; }
+  .pz-emotes button { width: 33px; height: 36px; font-size: 18px; }
+}

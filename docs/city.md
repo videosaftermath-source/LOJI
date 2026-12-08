@@ -114,6 +114,18 @@ El Jade es la moneda que se compra con dinero real. Solo sirve en la ciudad, y v
 
 Por ahora el Jade se da a mano con `/eco-admin jade-dar`. Los paquetes de pago se conectarán más adelante.
 
+## La Plaza
+
+En `/plaza` (o tocando la Plaza en el mapa de la ciudad) paseas con tu avatar en pequeño por una calle de noche con
+tiendas, unas terrazas de madera y el puerto. Ves a todos los que están dentro en ese momento.
+
+- Toca el suelo para caminar. Si tocas una tienda, vas hasta su puerta: la Sastrería abre tu avatar, la Casa de la
+  Suerte el casino y el Templo de la Fortuna el gacha. La Casa de té llegará pronto.
+- No hay chat a propósito (para hablar ya está Discord): solo saludar 👋 y reacciones (❤️ 😂 😮 👍 🎉 😢 🔥 ✨).
+- Tu mini avatar sale de tu avatar de la ciudad: si te cambias de ropa, en la Plaza también.
+- Si abres la Plaza en otra ventana, la primera se cierra. Caben 60 personas a la vez.
+- Si la conexión falla, sigues paseando solo y la página vuelve a intentarlo.
+
 ## En Discord
 
 - `/casa [miembro] [cual]`: una foto de tu casa (o la de alguien) tal y como está ahora, con quien esté dentro.
@@ -155,10 +167,18 @@ Por ahora el Jade se da a mano con `/eco-admin jade-dar`. Los paquetes de pago s
   `/api/city/visit/{casa}/{here,leave,kick,privacy,friend,playlist}`. Los nombres de las canciones salen de oEmbed de
   YouTube (sin clave).
 
+- La Plaza: `core/city/plaza.py` dibuja el mapa (diseño propio, píxel a píxel) de día y de noche, con la rejilla
+  por donde se puede caminar, las puertas y los puntos de salida. Si lo cambias, vuelve a generarlo con
+  `python -m core.city.plaza` (`web/public/plaza`); un test comprueba que lo subido coincide. `core/city/mini.py`
+  dibuja los mini avatares (16×28, 4 direcciones × quieto, paso, paso, saludo) a partir del look: rutas
+  `/api/plaza/me` y `/api/plaza/mini/{id}.png`. Lo «en vivo» es un Durable Object de Cloudflare (`web/worker/plaza.js`,
+  ruta `/api/plaza/live`, WebSocket): el Worker pregunta al bot quién eres y el objeto reenvía a los demás hacia dónde
+  caminas y tus reacciones. Cada navegador calcula el camino (A*, `web/src/pages/plaza/engine.js`).
+
 ## Lo que viene
 
 1. Avatares: posturas (sentado en sofás y sillas, de lado).
 2. Un comando en Discord que te manda una imagen de tu casa tal y como está ahora.
-3. La zona social (la Plaza) se aplaza hasta tener los avatares.
+3. La Plaza: personajes que pasean, mascotas, pesca en los muelles y un minijuego de vagonetas en un túnel.
 4. Subastas y compraventa de parcelas.
 5. Funciones del Consejo Supremo, el Emperador y el Museo.

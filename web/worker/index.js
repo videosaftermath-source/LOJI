@@ -5,6 +5,10 @@
 //   - LOJI_API_URL: a public address of the tunnel, e.g. https://api.yourdomain.com (if you own a domain).
 // Every request carries WEB_SECRET, so the bot ignores anything that didn't come through here.
 
+import { Plaza, PlazaLive } from "./plaza.js";
+
+export { Plaza };
+
 const SECRET_HEADER = "x-loji-secret";
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -66,6 +70,7 @@ async function Music(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/plaza/live") return PlazaLive(request, env, url, (r) => Proxy(r, env, new URL(r.url)));
     if (url.pathname.startsWith("/api/")) return Proxy(request, env, url);
     if (url.pathname.startsWith("/music/")) return Music(request, env, url);
     return env.ASSETS.fetch(request);

@@ -13,7 +13,7 @@ const ease = (t) => 1 - Math.pow(1 - t, 3);
 const LANDMARK_INFO = {
   palace: ["Ciudad Prohibida del Sótano", "Al norte, la residencia del Emperador. Al sur, el Museo del servidor (pronto)."],
   council: ["Consejo Supremo", "Cinco residencias junto a los lagos, reservadas para el Consejo."],
-  plaza: ["Plaza del Sótano", "La zona social: avatares, juegos y eventos. Muy pronto."],
+  plaza: ["Plaza del Sótano", "La zona social: pasea con tu avatar, saluda y reacciona con los demás."],
   park: ["Parque Jingshan", "Un respiro verde al norte del palacio."],
   tower: ["Torres Jingshan", "Apartamentos y un penthouse en lo más alto de cada torre."],
 };
@@ -338,6 +338,7 @@ export default function City() {
                 <section className="ct-card">
                   <h2>{LANDMARK_INFO[landmark][0]}</h2>
                   <p className="ct-muted">{LANDMARK_INFO[landmark][1]}</p>
+                  {landmark === "plaza" && <Link className="ct-buy hm-enter" to="/plaza">Ir a la Plaza</Link>}
                   {landmark === "palace" && <Link className="ct-buy hm-enter" to="/ciudad/casa/palacio">Entrar al Palacio</Link>}
                   {landmark === "council" && (
                     <div className="hm-row">

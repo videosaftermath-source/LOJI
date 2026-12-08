@@ -1,5 +1,7 @@
 // Same Worker as index.js, but the site's files are bundled inside it (see embed.mjs).
-import Worker from "./index.js";
+import Worker, { Plaza } from "./index.js";
+
+export { Plaza }; // the live Plaza (a Durable Object)
 import Files from "./assets.generated.js";
 
 const Decoded = new Map();

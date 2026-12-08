@@ -8,6 +8,7 @@ from core.city import furniture as F
 from core.city import home as HM
 from core.city import wardrobe as WD
 from core.city import visits as VS
+from core.city import mini as MN
 from core.economy import jade as J
 
 
@@ -248,6 +249,26 @@ class WebCity:
         if action == "buy":
             return await self.Wardrobe().Buy(G, U, str(body.get("item") or ""), Booster, J.Currency(body))
         raise R.CityError("No encontrado", 404)
+
+    # ---------------- the Plaza ----------------
+    async def PlazaMe(self, viewer) -> dict:
+        """Who walks into the Plaza: the live room (a Durable Object in the website's Worker) asks this when you connect."""
+        G = viewer.guild.id
+        Doc = await self.Wardrobe().Get(G, viewer.id, await self.Booster(viewer))
+        return {"id": str(viewer.id), "name": viewer.display_name, "avatar": Avatar(viewer), "v": MN.Version(Doc["look"])}
+
+    async def Mini(self, viewer, user_id: str) -> bytes:
+        """Someone's mini avatar sheet (core/city/mini.py)."""
+        if not str(user_id).isdigit() or len(str(user_id)) > 20:
+            raise R.CityError("No encontrado", 404)
+        U = int(user_id)
+        Look = (await self.Wardrobe().Looks(viewer.guild.id, [U])).get(U)
+        if not Look:
+            M = self.guild().get_member(U) if self.guild() else None
+            if not M:
+                raise R.CityError("No encontrado", 404)
+            Look = (await self.Wardrobe().Get(viewer.guild.id, U, await self.Booster(M)))["look"]
+        return MN.Png(Look)
 
     async def SetPicture(self, member, item_id: str, data: bytes, content_type: str) -> dict:
         G = member.guild.id

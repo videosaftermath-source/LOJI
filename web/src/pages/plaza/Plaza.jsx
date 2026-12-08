@@ -1,0 +1,302 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { api } from "../../api.js";
+import { useNight } from "../city/daylight.js";
+import { MINI, findPath, frame, goTo, loadMap, person, sheetOf, step } from "./engine.js";
+import "../staff/staff.css";
+import "../city/city.css";
+import "./plaza.css";
+
+const EMOTES = ["❤️", "😂", "😮", "👍", "🎉", "😢", "🔥", "✨"];
+const BUBBLE = 3; // seconds an emote stays over someone's head
+const WAVE = 1.6;
+
+// Socket states shown in the corner
+const STATUS = {
+  connecting: "Conectando…",
+  live: null,
+  offline: "Sin conexión con la Plaza: estás tú solo. Reintentando…",
+  replaced: "Abriste la Plaza en otra ventana.",
+  full: "La Plaza está llena ahora mismo. Reintentando…",
+};
+
+export default function Plaza() {
+  const [me, setMe] = useState(null);
+  const [map, setMap] = useState(null);
+  const [error, setError] = useState(null);
+  const [night, setNight] = useNight();
+  const [status, setStatus] = useState("connecting");
+  const [count, setCount] = useState(1);
+  const [door, setDoor] = useState(null);
+  const navigate = useNavigate();
+
+  const stage = useRef(null);
+  const canvas = useRef(null);
+  const world = useRef({ people: new Map(), me: null, cam: null, scale: 3, night: false, mark: null });
+  const sock = useRef(null);
+  world.current.night = night;
+
+  useEffect(() => {
+    let dead = false;
+    Promise.all([api("/plaza/me"), loadMap()])
+      .then(([m, data]) => { if (!dead) { setMe(m); setMap(data); } })
+      .catch((e) => !dead && setError(e.message || "No se pudo abrir la Plaza."));
+    return () => { dead = true; };
+  }, []);
+
+  // ---------------- the live room ----------------
+  useEffect(() => {
+    if (!me || !map) return;
+    const W = world.current;
+    const spawn = map.spawn[Math.floor(Math.random() * map.spawn.length)];
+    W.me = person({ ...me, x: spawn[0], y: spawn[1] });
+    W.people = new Map([[me.id, W.me]]);
+    let ws = null, closed = false, retry = 0, timer = null, ping = null;
+    const sync = () => setCount(W.people.size);
+
+    const open = () => {
+      setStatus((s) => (s === "live" ? "connecting" : s));
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      try { ws = new WebSocket(`${proto}//${location.host}/api/plaza/live`); } catch { return later(); }
+      sock.current = ws;
+      ws.onmessage = (ev) => {
+        let m;
+        try { m = JSON.parse(ev.data); } catch { return; }
+        if (m.t === "hi") {
+          retry = 0;
+          setStatus("live");
+          const mine = W.me;
+          W.people = new Map([[me.id, mine]]);
+          for (const p of m.people) { const o = person(p); W.people.set(p.id, o); if (p.tx !== p.x || p.ty !== p.y) goTo(map, o, p.tx, p.ty); }
+          sync();
+          // tell everyone where I really am (the server picked a spot for me before it knew)
+          send({ t: "move", x: mine.x, y: mine.y, tx: mine.path.at(-1)?.[0] ?? mine.x, ty: mine.path.at(-1)?.[1] ?? mine.y });
+        } else if (m.t === "join") {
+          if (m.p.id === me.id) return;
+          W.people.set(m.p.id, person(m.p)); sync();
+        } else if (m.t === "leave") {
+          if (m.id === me.id) return;
+          W.people.delete(m.id); sync();
+        } else if (m.t === "move") {
+          const o = W.people.get(m.id);
+          if (!o || o === W.me) return;
+          // walk on from where I see them, unless that's too far from where they really are
+          if (Math.hypot(o.x - m.x, o.y - m.y) > 24) { o.x = m.x; o.y = m.y; }
+          goTo(map, o, m.tx, m.ty);
+        } else if (m.t === "emote") {
+          const o = W.people.get(m.id);
+          if (o) emote(o, m.e);
+        }
+      };
+      ws.onclose = (ev) => {
+        if (sock.current === ws) sock.current = null;
+        clearInterval(ping);
+        if (closed) return;
+        // just me again
+        W.people = new Map([[me.id, W.me]]); sync();
+        if (ev.code === 4000) { setStatus("replaced"); return; }
+        setStatus(ev.reason?.includes("llena") ? "full" : "offline");
+        later();
+      };
+      ws.onopen = () => { ping = setInterval(() => send({ t: "ping" }), 25_000); };
+    };
+    const later = () => { timer = setTimeout(open, Math.min(30_000, 1500 * 2 ** retry++)); };
+    open();
+    return () => { closed = true; clearTimeout(timer); clearInterval(ping); ws?.close(1000); sock.current = null; };
+  }, [me, map]);
+
+  const send = (m) => { const ws = sock.current; if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
+
+  function emote(who, e) {
+    if (e === "wave") { who.wave = WAVE; who.emote = { e: "👋", t: BUBBLE }; } else who.emote = { e, t: BUBBLE };
+  }
+
+  function react(e) {
+    const W = world.current;
+    if (!W.me) return;
+    emote(W.me, e);
+    send({ t: "emote", e });
+  }
+
+  // ---------------- drawing ----------------
+  useEffect(() => {
+    if (!map) return;
+    const W = world.current, cv = canvas.current, box = stage.current;
+    const ctx = cv.getContext("2d");
+    let raf = 0, last = performance.now(), doorShown = null;
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const r = box.getBoundingClientRect();
+      cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+      // a whole number of screen pixels per map pixel keeps the pixel art sharp
+      W.scale = Math.max(2, Math.round(Math.min(cv.width / 480, cv.height / 320)));
+      W.dpr = dpr;
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(box);
+
+    const tick = (now) => {
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      for (const p of W.people.values()) {
+        step(p, dt);
+        if (p.emote && (p.emote.t -= dt) <= 0) p.emote = null;
+      }
+      if (W.mark && (W.mark.t -= dt) <= 0) W.mark = null;
+      draw(ctx, cv, W, map);
+      // the door you're standing at
+      const d = W.me && map.doors.find((d) => W.me.x > d.x - 6 && W.me.x < d.x + d.w + 6 && W.me.y > d.y - 6 && W.me.y < d.y + d.h + 16);
+      if (d !== doorShown) { doorShown = d; setDoor(d || null); }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  }, [map]);
+
+  function onTap(ev) {
+    const W = world.current;
+    if (!W.me || !W.cam) return;
+    const r = canvas.current.getBoundingClientRect();
+    const k = W.scale / W.dpr;
+    let x = W.cam.x + (ev.clientX - r.left) / k, y = W.cam.y + (ev.clientY - r.top) / k;
+    // a tap on a shop's front walks you to its door
+    const d = map.doors.find((d) => x > d.x && x < d.x + d.w && y > d.y - 90 && y < d.y + d.h);
+    if (d) { x = d.x + d.w / 2; y = d.y + d.h - 2; }
+    const path = findPath(map, W.me.x, W.me.y, x, y);
+    if (!path.length) return;
+    W.me.path = path; W.me.walking = true;
+    const [tx, ty] = path.at(-1);
+    W.mark = { x: tx, y: ty, t: 0.6 };
+    send({ t: "move", x: Math.round(W.me.x), y: Math.round(W.me.y), tx: Math.round(tx), ty: Math.round(ty) });
+  }
+
+  if (error) {
+    return (
+      <div className="sx ct pz">
+        <section className="ct-card"><h2>No se pudo abrir la Plaza</h2><p className="ct-muted">{error}</p></section>
+      </div>
+    );
+  }
+
+  const note = STATUS[status];
+  return (
+    <div className="sx ct pz">
+      <header className="ct-head">
+        <div>
+          <span className="eyebrow">Ciudad del Sótano</span>
+          <h1>La <em>Plaza</em></h1>
+        </div>
+        <div className="ct-stats">
+          <span className="sx-stat"><b>{count}</b> {count === 1 ? "persona" : "personas"} en la Plaza</span>
+        </div>
+      </header>
+
+      <div className="ct-stage pz-stage" ref={stage}>
+        <canvas ref={canvas} onPointerDown={onTap} aria-label="La Plaza: toca el suelo para caminar" />
+        {!map && <p className="pz-loading">Abriendo la Plaza…</p>}
+        <div className="ct-tools">
+          <Link className="ct-back" to="/ciudad">← Ciudad</Link>
+          <div className="ct-zoom">
+            <button type="button" onClick={() => setNight((n) => !n)} aria-label={night ? "Ver de día" : "Ver de noche"} title={night ? "Ver de día" : "Ver de noche"}>{night ? "☾" : "☀"}</button>
+          </div>
+        </div>
+        {note && <p className="pz-status">{note}</p>}
+        {door && (
+          <div className="pz-door">
+            <span className="pz-door-icon" aria-hidden>{door.icon}</span>
+            <b>{door.label}</b>
+            {door.to ? <button type="button" className="ct-buy" onClick={() => navigate(door.to)}>Entrar</button> : <span className="ct-muted">Muy pronto</span>}
+          </div>
+        )}
+        <div className="pz-emotes" role="toolbar" aria-label="Reacciones">
+          <button type="button" onClick={() => react("wave")} title="Saludar">👋</button>
+          {EMOTES.map((e) => <button type="button" key={e} onClick={() => react(e)}>{e}</button>)}
+        </div>
+        {map && !door && <p className="ct-hint pz-hint">Toca el suelo para caminar</p>}
+      </div>
+    </div>
+  );
+}
+
+// ---------------- one frame ----------------
+function draw(ctx, cv, W, map) {
+  const S = W.scale, vw = cv.width / S, vh = cv.height / S;
+  const [mw, mh] = map.size;
+  const look = W.night ? map.images.night : map.images.day;
+  // the camera follows me, and stays inside the map (or centers it if the screen is bigger)
+  const fx = W.me ? W.me.x : mw / 2, fy = W.me ? W.me.y - 20 : mh / 2;
+  const cx = vw >= mw ? (mw - vw) / 2 : Math.max(0, Math.min(mw - vw, fx - vw / 2));
+  const cy = vh >= mh ? (mh - vh) / 2 : Math.max(0, Math.min(mh - vh, fy - vh / 2));
+  W.cam = { x: Math.round(cx * S) / S, y: Math.round(cy * S) / S };
+  const ox = -W.cam.x, oy = -W.cam.y;
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = W.night ? "#0b0d1c" : "#1a1113";
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(S, 0, 0, S, Math.round(ox * S), Math.round(oy * S));
+  ctx.drawImage(look.ground, 0, 0);
+
+  // where I tapped
+  if (W.mark) {
+    ctx.globalAlpha = Math.min(1, W.mark.t * 2);
+    ctx.strokeStyle = "#ffd88a"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(W.mark.x, W.mark.y, 5, 2.5, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // props and people, back to front
+  const things = [];
+  for (const p of map.props) if (!p.overlay) things.push([p.base, 0, p]);
+  for (const p of W.people.values()) things.push([p.y, 1, p]);
+  things.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (const [, kind, t] of things) {
+    if (kind === 0) ctx.drawImage(look.props, t.sx, t.sy, t.w, t.h, t.x, t.y, t.w, t.h);
+    else drawPerson(ctx, t, W.night, t === W.me);
+  }
+  for (const p of map.props) if (p.overlay) ctx.drawImage(look.props, p.sx, p.sy, p.w, p.h, p.x, p.y, p.w, p.h);
+
+  // names and reactions, in screen pixels so the text is crisp
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const dpr = W.dpr || 1;
+  for (const p of W.people.values()) {
+    const sx = Math.round((p.x + ox) * S), sy = Math.round((p.y - MINI.feet[1] + oy) * S);
+    label(ctx, p.name, sx, sy - 4 * dpr, dpr, p === W.me);
+    if (p.emote) {
+      const a = Math.min(1, p.emote.t * 3), rise = (BUBBLE - p.emote.t) * 6 * dpr;
+      ctx.globalAlpha = a;
+      ctx.font = `${Math.round(22 * dpr)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.fillText(p.emote.e, sx, sy - 22 * dpr - rise);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+function drawPerson(ctx, p, night, mine) {
+  const x = Math.round(p.x), y = Math.round(p.y);
+  // a soft shadow under the feet
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath(); ctx.ellipse(x, y, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
+  if (mine) {
+    ctx.strokeStyle = "rgba(255, 216, 138, 0.7)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, y, 7, 3, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  const sheet = sheetOf(p.id, p.v);
+  if (!sheet.ready) return;
+  const [col, row] = frame(p);
+  const img = night ? sheet.night : sheet.day;
+  ctx.drawImage(img, col * MINI.w, row * MINI.h, MINI.w, MINI.h, x - MINI.feet[0], y - MINI.feet[1], MINI.w, MINI.h);
+}
+
+function label(ctx, text, x, y, dpr, mine) {
+  const name = text.length > 18 ? text.slice(0, 17) + "…" : text;
+  ctx.font = `600 ${Math.round(11 * dpr)}px Inter, system-ui, sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+  const w = ctx.measureText(name).width + 10 * dpr, h = 16 * dpr;
+  ctx.fillStyle = mine ? "rgba(60, 38, 8, 0.82)" : "rgba(10, 7, 8, 0.72)";
+  ctx.beginPath(); ctx.roundRect(x - w / 2, y - h, w, h, 5 * dpr); ctx.fill();
+  ctx.fillStyle = mine ? "#ffd88a" : "#f3ece6";
+  ctx.fillText(name, x, y - 3 * dpr);
+}

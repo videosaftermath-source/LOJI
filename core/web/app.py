@@ -461,6 +461,17 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Data = await Body(request)
         return await CityCall(lambda: City().AvatarAction(Member, action, Data))
 
+    @app.get("/api/plaza/me")
+    async def PlazaMe(request: Request):
+        Member = await CurrentMember(request)
+        return await CityCall(lambda: City().PlazaMe(Member))
+
+    @app.get("/api/plaza/mini/{user_id}.png")
+    async def PlazaMini(request: Request, user_id: str):
+        Member = await CurrentMember(request)
+        Png = await CityCall(lambda: City().Mini(Member, user_id))
+        return Response(Png, media_type="image/png", headers={"Cache-Control": "private, max-age=604800"})
+
     PICTURE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
     PICTURE_MAX = 8 * 1024 * 1024
 
