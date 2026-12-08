@@ -4,8 +4,8 @@
 let cache = null;
 export function loadAvatarSprites() {
   cache ||= (async () => {
-    const atlas = await (await fetch("/city/avatar/atlas.json")).json();
-    const sheet = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = "/city/avatar/sheet.png"; });
+    const atlas = await (await fetch("/city/avatar/atlas.json", { cache: "no-cache" })).json();
+    const sheet = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = `/city/avatar/sheet.png?v=${atlas.v || ""}`; });  // v: the sheet's hash, so no browser mixes an old sheet with a new atlas
     return { atlas, sheet };
   })();
   return cache;

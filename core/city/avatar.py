@@ -9,6 +9,7 @@ after changing anything: it draws every layer into web/public/city/avatar (one a
 the same feet, so they stack).
 """
 
+import hashlib
 import json
 import os
 import random
@@ -139,8 +140,8 @@ def body_layer(body, skin):
             # flat cloth: none of the base's drawing shows through, only the outline at the edge
             out[p] = Uc["1"] if kind == "line" or edge(p) else (Uc["4"] if x < C - 4 else Uc["3"]) if body == "b" else (Uc["3"] if x < C - 4 else Uc["2"])
         elif kind == "skin":
-            if body == "a" and 33 <= y <= 37 and 18 <= x <= 30:
-                i = min(i, 2)  # a smooth chest
+            if 28 <= y <= 37 and 17 <= x <= 31 and not edge(p):
+                i = min(i, 2)  # a smooth chest: at this size the base's dark marks read as nipples
             out[p] = S[i]
         else:
             out[p] = c
@@ -230,7 +231,7 @@ def top(body, kind):
     collar = 25 if kind in ("cuello-alto", "sudadera", "tang", "chaqueta", "tech", "plumifero") else 26
     keep = lambda x, y: collar <= y <= hem and (not arm(x) or y <= sleeve) and not (y == 25 and abs(x - C) > 4)
     if kind == "tirantes":
-        keep = lambda x, y: 29 <= y <= hem and L + 3 <= x <= R - 3 and not (y <= 31 and abs(x - C) <= 3)
+        keep = lambda x, y: 29 <= y <= hem and L + 2 <= x <= R - 2 and not (y <= 31 and L + 4 <= x <= R - 4)
     if kind == "capa":  # a short cape-jacket: wide over the shoulders, open arms below it
         keep = lambda x, y: 26 <= y <= hem and (not arm(x) or y <= sleeve) or 26 <= y <= 38 and L - 2 <= x <= R + 2
     D = cloth(P, keep, bulk=1 if bulky else 0)
@@ -326,11 +327,12 @@ def top(body, kind):
             if D[(x, y)] != "1" and y <= 28:
                 D[(x, y)] = "w"
         col(D, C, "w", 30, hem - 1)
-    elif kind == "cuello-alto":  # turtleneck with a dark panel down the front
-        row(D, 25, "2", C - 4, C + 4)
-        for y in range(29, hem + 1):
-            w = max(0, (y - 29) // 3)
-            put(D, [(x, y) for x in range(C - 1 - w, C + 2 + w)], "k")
+    elif kind == "cuello-alto":  # a turtleneck: ribbed collar, a band of the second color across the chest
+        row(D, 25, "2", C - 4, C + 4); row(D, 26, "2", C - 4, C + 4)
+        for x in range(C - 4, C + 5, 2):
+            put(D, [(x, 25)], "1")
+        for y in (36, 37, 38):
+            row(D, y, "k")
     return D
 
 
@@ -339,15 +341,23 @@ def bottom(body, kind):
     L, R = Shape(body)
     hands = {p for p in P if p[1] <= 50 and (p[0] <= L or p[0] >= R)}  # the hands rest on the hips: not cloth
     P = {p: c for p, c in P.items() if p not in hands}
-    if kind in ("falda", "plisada", "falda-larga"):
+    if kind in ("falda", "plisada", "falda-larga"):  # a clean flared shape, drawn on its own (no body underneath)
         end = 66 if kind == "falda-larga" else 56
-        R = {(x, y) for y in range(47, end + 1) for x in range(C - 8 - (y - 47) // 3, C + 9 + (y - 47) // 3)
-             if (y > 50 or (x, y) in P) and (x, y) not in hands}
-        D = cloth({**{p: (249, 193, 157) for p in R}, **{p: c for p, c in P.items() if p in R}}, lambda x, y: (x, y) in R)
+        D = {}
+        for y in range(47, end + 1):
+            hw = 7 + (y - 47) * 2 // 5 if kind != "falda-larga" else 7 + (y - 47) // 3
+            for x in range(C - hw, C + hw + 1):
+                D[(x, y)] = "1" if x in (C - hw, C + hw) or y == end else "3"
         row(D, 47, "2")
-        pleats = (C - 5, C - 2, C + 2, C + 5) if kind != "plisada" else tuple(range(C - 7, C + 8, 2))
-        for x in pleats:
-            col(D, x, "2", 50, end - 1)
+        pleats = (C - 4, C, C + 4) if kind == "falda" else tuple(range(C - 6, C + 7, 3)) if kind == "plisada" else (C - 3, C + 3)
+        for y in range(49, end):
+            hw = 7 + (y - 47) * 2 // 5 if kind != "falda-larga" else 7 + (y - 47) // 3
+            for x0 in pleats:
+                x = C + round((x0 - C) * hw / 7)  # the pleats fan out with the skirt
+                if D.get((x, y)) == "3":
+                    D[(x, y)] = "2"
+            if D.get((C - hw + 1, y)) == "3":
+                D[(C - hw + 1, y)] = "4"  # light from the left
         if kind == "falda-larga":
             row(D, end - 1, "w")
         return D
@@ -465,12 +475,13 @@ def head_item(kind) -> dict:
             D[p] = k
 
     if kind == "diadema-gato":  # a headband with cat ears
-        band = {(x, y) for (x, y) in ellipse(24, 14, 10.5, 9) if y <= 15} - ellipse(24, 14.5, 9.2, 8)
+        # the band lies on top of the hair (its crown is at y 2 for most styles), the ears stand on it
+        band = {(x, y) for (x, y) in ellipse(24, 13, 10.5, 11) if y <= 9} - ellipse(24, 14.2, 9.5, 10.6)
         fill(band)
         for side in (-1, 1):
-            cx = 24 + side * 7
-            ear = {(cx + j, 6 - i) for i in range(7) for j in range(-(6 - i) // 2 - 1, (6 - i) // 2 + 2)}
-            inner = {(cx + j, 6 - i) for i in range(1, 5) for j in range(-(5 - i) // 2, (5 - i) // 2 + 1)}
+            cx = 24 + side * 6
+            ear = {(cx + j, 5 - i) for i in range(7) for j in range(-(6 - i) // 2 - 1, (6 - i) // 2 + 2)}
+            inner = {(cx + j, 5 - i) for i in range(1, 5) for j in range(-(5 - i) // 2, (5 - i) // 2 + 1)}
             fill(ear)
             fill(inner, "w")
     elif kind in ("gorro", "gorro-pompon"):  # a beanie with a folded brim
@@ -897,7 +908,7 @@ def Names() -> list[str]:
 
 
 def Build(out_dir: str = OUT_DIR) -> int:
-    """Every layer into one sheet: {"size": [w, h], "feet": [x, y], "neck": y, "hats": [item ids that hide the hair], "sprites": {name: [x, y]}}."""
+    """Every layer into one sheet: {"v": the sheet's hash, "size": [w, h], "feet": [x, y], "neck": y, "hats": [item ids that hide the hair], "sprites": {name: [x, y]}}."""
     os.makedirs(out_dir, exist_ok=True)
     N = Names()
     Cols = 24
@@ -909,7 +920,7 @@ def Build(out_dir: str = OUT_DIR) -> int:
         Map[name] = [x, y]
     Sheet.save(os.path.join(out_dir, "sheet.png"), optimize=True)
     with open(os.path.join(out_dir, "atlas.json"), "w") as f:
-        json.dump({"size": list(SIZE), "feet": list(FEET), "neck": NECK, "hats": sorted(i for i, v in ITEMS.items() if v[4] in HATS), "sprites": Map}, f, separators=(",", ":"))
+        json.dump({"v": hashlib.sha256(Sheet.tobytes()).hexdigest()[:12], "size": list(SIZE), "feet": list(FEET), "neck": NECK, "hats": sorted(i for i, v in ITEMS.items() if v[4] in HATS), "sprites": Map}, f, separators=(",", ":"))
     return len(N)
 
 
