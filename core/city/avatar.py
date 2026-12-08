@@ -23,7 +23,7 @@ PAD = 9  # room above the head for tall hair (an afro, a bun, a crest): drawing 
 SIZE = (48, 74 + PAD)
 FEET = (24, 72 + PAD)  # where the avatar stands, inside a sprite
 NECK = 26 + PAD  # where clothes start (the shop crops its cards here)
-C = 24  # the middle column
+C = 23  # the middle column (the base is drawn around x 23)
 N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 # The base's own colors: skin from light to its brown line, then black lines and the eyes
@@ -116,12 +116,12 @@ UNDER = {"a": (54, 60, 78), "b": (236, 226, 232)}
 def underwear(body) -> set:
     P = Base(body)
     if body == "a":
-        U = {(x, y) for (x, y) in P if 47 <= y <= 56 and 16 <= x <= 32}
+        U = {(x, y) for (x, y) in P if 47 <= y <= 56 and (15 <= x <= 31 or y >= 50)}  # the hands rest at the hips until y 49
     else:
-        V = {47: 7, 48: 7, 49: 6, 50: 4, 51: 2}
+        V = {47: 7, 48: 7, 49: 6, 50: 5, 51: 3, 52: 1}
         U = {(x, y) for (x, y) in P if y in V and abs(x - C) <= V[y]}
-        U |= {(x, y) for (x, y) in P if 31 <= y <= 36 and 18 <= x <= 30}  # bra
-        U |= {(20, y) for y in range(27, 31)} | {(28, y) for y in range(27, 31)}  # straps
+        U |= {(x, y) for (x, y) in P if 31 <= y <= 36 and 17 <= x <= 29}  # bra
+        U |= {(19, y) for y in range(27, 31)} | {(27, y) for y in range(27, 31)}  # straps
         U = {p for p in U if p in P}
     return U
 
@@ -138,7 +138,8 @@ def body_layer(body, skin):
         x, y = p
         if p in U and kind in ("skin", "line"):
             # flat cloth: none of the base's drawing shows through, only the outline at the edge
-            out[p] = Uc["1"] if kind == "line" or edge(p) else (Uc["4"] if x < C - 4 else Uc["3"]) if body == "b" else (Uc["3"] if x < C - 4 else Uc["2"])
+            left = (x - 1, y) not in U or edge((x - 1, y))
+            out[p] = Uc["1"] if kind == "line" or edge(p) else (Uc["4"] if left else Uc["3"]) if body == "b" else (Uc["3"] if left else Uc["2"])
         elif kind == "skin":
             if 28 <= y <= 37 and 17 <= x <= 31 and not edge(p):
                 i = min(i, 2)  # a smooth chest: at this size the base's dark marks read as nipples
@@ -146,11 +147,11 @@ def body_layer(body, skin):
         else:
             out[p] = c
     if body == "a":  # the waistband
-        for x in range(16, 33):
+        for x in range(15, 32):
             if (x, 47) in out and tone(P[(x, 47)])[0] == "skin":
                 out[(x, 47)] = mix(Uc["3"], (255, 255, 255), 0.55)
     else:
-        for x in range(18, 31):  # lace on top of the bra
+        for x in range(17, 30):  # lace on top of the bra
             if (x, 31) in out and tone(P[(x, 31)])[0] == "skin":
                 out[(x, 31)] = Uc["4"]
     return out
@@ -169,6 +170,7 @@ def cloth(P, keep, bulk=0, arms=None):
     """{(x, y): '1'..'4'} of cloth over the body where keep(x, y): the body's light and shadow become the cloth's, its
     outline stays an outline; bulk adds pixels past the sides (never into the gaps between the arms and the body)."""
     R = {p for p in P if keep(*p)}
+    L_, R_ = arms or (16, 30)  # the torso between the arms (their lines are at x 16 and 30)
     for _ in range(bulk):
         R |= {(x + d, y) for (x, y) in R for d in (-1, 1)
               if (x + d, y) not in P and keep(x, y) and (x + 2 * d, y) not in R and (x + 2 * d, y) not in P}
@@ -184,6 +186,10 @@ def cloth(P, keep, bulk=0, arms=None):
             continue
         kind, i = tone(c)
         inside = all((x + dx, y + dy) in P for dx, dy in N4)
+        if inside and 27 <= y <= 40 and L_ < x < R_ and kind in ("skin", "line"):
+            # the chest: flat cloth, none of the body's shading (muscles, bust) shows through
+            D[(x, y)] = "4" if (x - 1, y) not in R else "3"
+            continue
         if kind == "line" or kind == "skin" and i == 4:
             # the body's silhouette stays the cloth's outline; its inner lines (muscles) become soft folds
             D[(x, y)] = "2" if inside and kind == "skin" else "1" if not inside or y > 60 else "2"
@@ -520,7 +526,7 @@ def head_item(kind) -> dict:
         for (x, y) in list(D):
             if (x, y) in ellipse(24, 18, 9.6, 10.2) and y >= 9:
                 D[(x, y)] = "w"
-    return D
+    return {(x - 1, y): k for (x, y), k in D.items()}  # drawn around x 24; the head is around x 23
 
 
 def face_item(kind) -> dict:
@@ -543,7 +549,7 @@ def face_item(kind) -> dict:
             D[(x, 18)] = "1"
         for y in (17, 18):
             D[(16, y)] = D[(32, y)] = "1"
-    return D
+    return {(x - 1, y): k for (x, y), k in D.items()}  # drawn around x 24; the head is around x 23
 
 
 def outlined(D, C_):
@@ -782,7 +788,7 @@ def to_head(S: set) -> set:
     out = set()
     for X in range(SIZE[0]):
         for Y in range(-PAD, SIZE[1] - PAD):
-            x, y = 32 + (X - 24) / SX, 21 + (Y - 8) / SY
+            x, y = 32 + (X - C) / SX, 21 + (Y - 8) / SY
             if (round(x), round(y)) in S:
                 out.add((X, Y))
     return out
