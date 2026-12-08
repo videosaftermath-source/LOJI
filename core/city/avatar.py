@@ -470,7 +470,7 @@ def ellipse(cx, cy, rx, ry) -> set:
 
 
 HATS = ("gorro", "gorro-pompon", "gorra", "sombrero-ala", "sombrero-pluma", "bucket", "capucha")  # they hide the hair on top
-BRIM = 13  # under a hat, hair only shows from here down
+BRIM = 13  # under a hat, the hair over the head only shows from here down
 
 
 def head_item(kind) -> dict:
@@ -871,7 +871,9 @@ def Layers(look: dict) -> list[str]:
 def Sprite(name: str) -> dict:
     kind, a, b, *hat = name.split(":")
     if kind == "hair" and hat:  # under a hat: nothing above its brim
-        return {p: c for p, c in hair_layer(a, b).items() if p[1] >= BRIM}
+        # only what the hat covers goes: a ponytail or pigtails sticking out to the sides stay
+        side = a in ("coleta", "coletas")
+        return {p: c for p, c in hair_layer(a, b).items() if p[1] >= BRIM or side and not C - 11 <= p[0] <= C + 11}
     if kind == "body":
         return body_layer(a, b)
     if kind == "eyes":
