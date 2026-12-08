@@ -2,8 +2,8 @@
 import Worker, { Plaza } from "./index.js";
 
 export { Plaza }; // the live Plaza (a Durable Object)
-import Files from "./assets.generated.js";
-import { PREFIX, inKV } from "./files.mjs";
+import Files, { ART } from "./assets.generated.js";
+import { keyOf } from "./files.mjs";
 
 const Decoded = new Map();
 function Body(path) {
@@ -11,20 +11,24 @@ function Body(path) {
   return Decoded.get(path);
 }
 
-// The art lives in Workers KV (binding FILES; see files.mjs), the rest is bundled in. A day in the browser's cache, and
-// KV keeps its own copy at the edge, so a picture costs one Worker request per person per day at most.
-async function FromKV(env, pathname) {
-  if (!env.FILES || !inKV(pathname)) return null;
-  const { value, metadata } = await env.FILES.getWithMetadata(PREFIX + pathname, { type: "stream", cacheTtl: 86400 });
+// The art lives in Workers KV (binding FILES; see files.mjs), the rest is bundled in. Each picture's key carries its
+// hash, so KV can keep its edge copy for a day without ever serving an old version. The browser keeps it an hour and
+// then asks again with its etag: an unchanged picture is a tiny 304.
+async function FromKV(env, request, pathname) {
+  const Hash = ART[pathname];
+  if (!env.FILES || !Hash) return null;
+  const Headers_ = { "cache-control": "public, max-age=3600", etag: `"${Hash}"` };
+  if (request.headers.get("if-none-match") === `"${Hash}"`) return new Response(null, { status: 304, headers: Headers_ });
+  const { value, metadata } = await env.FILES.getWithMetadata(keyOf(pathname, Hash), { type: "stream", cacheTtl: 86400 });
   if (!value) return null;
-  return new Response(value, { headers: { "content-type": metadata?.type || "application/octet-stream", "cache-control": "public, max-age=86400", etag: `"${metadata?.hash || ""}"` } });
+  return new Response(value, { headers: { ...Headers_, "content-type": metadata?.type || "application/octet-stream" } });
 }
 
 const Assets = (env) => ({
   async fetch(request) {
     const { pathname } = new URL(request.url);
     if (!Files[pathname]) {
-      const Art = await FromKV(env, pathname);
+      const Art = await FromKV(env, request, pathname);
       if (Art) return Art;
     }
     // Unknown paths without a file extension are app pages: serve index.html (single-page app).

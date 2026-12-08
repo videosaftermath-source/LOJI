@@ -3,7 +3,7 @@
 // The art isn't packed: it lives in Workers KV (see files.mjs and upload-files.mjs).
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, extname } from "node:path";
-import { TYPES, inKV } from "./files.mjs";
+import { TYPES, inKV, artIn } from "./files.mjs";
 
 const Root = new URL("../dist/", import.meta.url).pathname;
 const Files = {};
@@ -15,5 +15,7 @@ const Files = {};
     else if (!inKV(Url)) Files[Url] = { type: TYPES[extname(Name)] || "application/octet-stream", b64: readFileSync(Path).toString("base64") };
   }
 })(Root);
-writeFileSync(new URL("./assets.generated.js", import.meta.url), "export default " + JSON.stringify(Files) + ";\n");
+// and which version of each picture in KV this Worker serves
+const Art = Object.fromEntries(Object.entries(artIn(Root)).map(([u, f]) => [u, f.hash]));
+writeFileSync(new URL("./assets.generated.js", import.meta.url), "export default " + JSON.stringify(Files) + ";\nexport const ART = " + JSON.stringify(Art) + ";\n");
 console.log(`Embedded ${Object.keys(Files).length} files`);
