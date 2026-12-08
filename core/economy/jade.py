@@ -121,5 +121,5 @@ def Short(price: int, e: InsufficientFunds, currency: str) -> str:
     Have = f"{e.balance:,}".replace(",", ".")
     Cost = f"{price:,}".replace(",", ".")
     if currency == "jade":
-        return f"No te alcanza el {NAME}: cuesta {EMOJI} {Cost} y tienes {EMOJI} {Have}."
+        return f"No te alcanza el {NAME}: cuesta {Cost} de {NAME} y tienes {Have}."
     return f"No te alcanza: cuesta {Cost} y tienes {Have}."

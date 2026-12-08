@@ -94,6 +94,7 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 
 El Jade es la moneda que se compra con dinero real. Solo sirve en la ciudad, y vale lo mismo que una moneda (1 Jade = 1 moneda).
 
+- **Icono:** la gema verde de `web/public/jade.png`. En Discord se muestra como 💎.
 - **Pagar con Jade:** en el mapa, en la tienda de muebles, en las mejoras de casa y en la tienda de ropa hay un selector **Pagar con: monedas / Jade**. La web recuerda lo que elegiste.
 - **Si dejas una parcela comprada con Jade,** la mitad se devuelve en Jade. Si la pagaste con monedas, se devuelve en monedas.
 - **El Jade nunca se mezcla con las monedas:**

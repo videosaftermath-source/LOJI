@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { useMe } from "../App.jsx";
 import { api, formatNumber } from "../api.js";
 import Money from "../components/Money.jsx";
+import { Jade } from "./city/pay.jsx";
 
 function Since(iso) {
   if (!iso) return "—";
@@ -68,7 +69,7 @@ export default function Profile() {
         {p.jade != null && (
           <div className="stat">
             <span className="label">Jade</span>
-            <span className="value jade">💎 {formatNumber(p.jade)}</span>
+            <span className="value"><Jade value={p.jade} /></span>
             <span className="muted small">solo para la ciudad · solo lo ves tú</span>
           </div>
         )}

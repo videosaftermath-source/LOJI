@@ -222,9 +222,10 @@
 .paywith button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--sx-dim); cursor: pointer; font: inherit; }
 .paywith button:hover { color: var(--sx-ink); }
 .paywith button.on { background: rgba(214, 170, 76, .16); border-color: rgba(214, 170, 76, .55); color: var(--sx-ink); }
-.paywith button.on.is-jade { background: rgba(64, 196, 150, .16); border-color: rgba(64, 196, 150, .6); }
+.paywith button.on.is-jade { background: rgba(120, 200, 60, .14); border-color: rgba(140, 214, 70, .6); }
 .paywith button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .paywith-name { font-size: 12px; letter-spacing: .02em; }
-.money.jade .num, .value.jade { color: #7fe0bd; }
+.money.jade .num { color: #a6e35a; }
+img.emoji.jade-icon { width: auto; height: 1.3em; image-rendering: pixelated; vertical-align: -0.2em; }
 @media (max-width: 640px) { .paywith-label { display: none; } }
 .ct-buy .money.jade .num, .ct-danger .money.jade .num { color: inherit; }

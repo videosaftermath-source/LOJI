@@ -22,7 +22,7 @@ export const have = (wallet, pay) => Number((pay === "jade" ? wallet?.jade : wal
 export function Jade({ value }) {
   return (
     <span className="money jade">
-      <span className="emoji" aria-hidden="true">💎</span>
+      <img className="emoji jade-icon" src="/jade.png" alt="Jade" />
       <span className="num">{formatNumber(value)}</span>
     </span>
   );

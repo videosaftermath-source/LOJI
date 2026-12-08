@@ -267,7 +267,7 @@ export default function City() {
     setNotice(null);
     try {
       const r = await api(`/city/${kind}`, { method: "POST", body: { plot, pay } });
-      setNotice(kind === "buy" ? { ok: true, text: plot.startsWith("torre") ? `¡${r.name} es tuyo! Bienvenido a la torre.` : `¡${r.name} es tuya! Bienvenido al barrio.` } : { ok: true, text: `Dejaste la parcela. Te devolvimos ${r.pay === "jade" ? "💎 " : ""}${formatNumber(r.refund)}${r.pay === "jade" ? " de Jade" : ""}.` });
+      setNotice(kind === "buy" ? { ok: true, text: plot.startsWith("torre") ? `¡${r.name} es tuyo! Bienvenido a la torre.` : `¡${r.name} es tuya! Bienvenido al barrio.` } : { ok: true, text: `Dejaste la parcela. Te devolvimos ${formatNumber(r.refund)}${r.pay === "jade" ? " de Jade" : ""}.` });
       setBalance?.(r.balance);
       setConfirm(null);
       await load();
@@ -484,7 +484,7 @@ function PlotCard({ p, city, confirm, setConfirm, busy, act, close, pay }) {
           <button className="ct-ghost" onClick={() => setConfirm(null)}>Cancelar</button>
         </div>
       ) : (
-        <button className="ct-buy" onClick={() => setConfirm("buy")}>Comprar por {pay === "jade" ? "💎 " : ""}{formatNumber(p.price)}{pay === "jade" ? " Jade" : ""}</button>
+        <button className="ct-buy" onClick={() => setConfirm("buy")}>Comprar por <Price value={p.price} pay={pay} currency={city.currency} /></button>
       ))}
     </section>
   );
