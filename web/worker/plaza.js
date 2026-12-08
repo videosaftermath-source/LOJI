@@ -28,6 +28,8 @@ export class Plaza {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
+    // "ping" gets its "pong" without waking the room up (a pong costs nothing; a woken room does)
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
   people(except) {
@@ -126,6 +128,8 @@ export class Plaza {
       ws.serializeAttachment(me);
       this.broadcast({ t: "fish", id: me.id, s: m.s, side, fx, fy }, ws);
     } else if (m?.t === "catch" && typeof m.f === "string") {
+      // a catch also puts the rod back up (one message instead of two)
+      if (me.fish) me.fish = { ...me.fish, s: "idle", fx: null, fy: null };
       ws.serializeAttachment(me);
       this.broadcast({ t: "catch", id: me.id, f: m.f.slice(0, 48) }, ws);
     } else if (m?.t === "ping") {

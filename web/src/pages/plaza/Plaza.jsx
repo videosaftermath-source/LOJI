@@ -22,6 +22,7 @@ const STATUS = {
   offline: "Sin conexión con la Plaza: estás tú solo. Reintentando…",
   replaced: "Abriste la Plaza en otra ventana.",
   full: "La Plaza está llena ahora mismo. Reintentando…",
+  away: "Te fuiste de la pestaña: la Plaza se pausó. Vuelve y te reconectas solo.",
 };
 
 export default function Plaza() {
@@ -115,7 +116,10 @@ export default function Plaza() {
           if (o.fish) { o.dir = m.side; o.path = []; }
         } else if (m.t === "catch") {
           const o = W.people.get(m.id);
-          if (o && o !== W.me) o.say = { text: `🎣 ${m.f}`, t: 4 };
+          if (o && o !== W.me) {
+            o.say = { text: `🎣 ${m.f}`, t: 4 };
+            if (o.fish) o.fish = { ...o.fish, s: "idle", fx: null, fy: null };
+          }
         } else if (m.t === "say") {
           setChat((c) => [...c, m.m].slice(-50));
           if (!openRef.current) setUnread((n) => n + 1);
@@ -139,11 +143,26 @@ export default function Plaza() {
         setStatus(ev.reason?.includes("llena") ? "full" : "offline");
         later();
       };
-      ws.onopen = () => { ping = setInterval(() => send({ t: "ping" }), 25_000); };
+      // a plain "ping" keeps the line open; the room answers it without waking up
+      ws.onopen = () => { ping = setInterval(() => { if (ws.readyState === 1) ws.send("ping"); }, 30_000); };
     };
     const later = () => { timer = setTimeout(open, Math.min(30_000, 1500 * 2 ** retry++)); };
+    // a Plaza left open in a hidden tab lets go after a minute, and comes back when you look at it again
+    let away = null;
+    const onVisible = () => {
+      if (document.hidden) {
+        away = setTimeout(() => { away = null; closed = true; clearTimeout(timer); clearInterval(ping); ws?.close(1000); sock.current = null; setStatus("away"); }, 60_000);
+      } else {
+        clearTimeout(away); away = null;
+        if (closed) { closed = false; retry = 0; open(); }
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
     open();
-    return () => { closed = true; clearTimeout(timer); clearInterval(ping); ws?.close(1000); sock.current = null; };
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      clearTimeout(away); closed = true; clearTimeout(timer); clearInterval(ping); ws?.close(1000); sock.current = null;
+    };
   }, [me, map]);
 
   const send = (m) => { const ws = sock.current; if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };

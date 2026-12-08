@@ -150,8 +150,9 @@ export default function Fishing({ me, spot, night, send, onExit, onBalance }) {
       if (r.landed) {
         setResult(r);
         setState((s) => s && { ...s, basket: [...s.basket, { fish: r.fish.id, size: r.size, price: r.fish.price }] });
-        send({ t: "catch", f: `${r.fish.name} · ${r.size} cm` });
-        setPhase("result"); show("idle", { fx: null, fy: null });
+        me.fish = { ...me.fish, s: "idle", fx: null, fy: null };
+        send({ t: "catch", f: `${r.fish.name} · ${r.size} cm` }); // the others put my rod back up when they see the catch
+        setPhase("result");
       } else miss(r.why);
     } catch (e) { miss(e.message); } finally { setBusy(false); cast.current = null; fight.current = null; }
   }
