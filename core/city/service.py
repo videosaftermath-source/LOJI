@@ -9,7 +9,7 @@ from pymongo.errors import DuplicateKeyError
 
 from core.city import plan as P
 from core.city import rules as R
-from core.economy import jade as J
+from core.city import wallet as J
 from core.economy.service import InsufficientFunds
 
 logger = logging.getLogger(__name__)
@@ -56,7 +56,7 @@ class City:
     async def Mine(self, guild_id: int, user_id: int) -> list[dict]:
         return await self.plots.find({"guild_id": guild_id, "user_id": user_id}).to_list(length=None)
 
-    async def Buy(self, member, plot_id: str, who: dict, settings: dict, pay: str = "monedas") -> dict:
+    async def Buy(self, member, plot_id: str, who: dict, settings: dict) -> dict:
         S = R.Merge(settings)
         if not S["enabled"]:
             raise R.CityError("La ciudad está cerrada por ahora.", 403)
@@ -68,20 +68,20 @@ class City:
             Price = R.Price(S, Plot["barrio"])
             Now = R.Now()
             Doc = {"_id": R.Key(G, Plot["id"]), "guild_id": G, "user_id": U, "plot": Plot["id"], "barrio": Plot["barrio"],
-                   "price": Price, "paid_with": pay, "bought_at": Now, "rent_due": Now + R.WEEK, "unpaid": 0, "lost_at": None}
+                   "price": Price, "bought_at": Now, "rent_due": Now + R.WEEK, "unpaid": 0, "lost_at": None}
             try:
                 await self.plots.insert_one(Doc)
             except DuplicateKeyError:
                 raise R.CityError("Alguien compró esa parcela antes que tú.", 409)
             try:
-                Wallets = await J.Charge(self.eco, pay, G, U, Price, f"Ciudad: compra de {Name(Plot)}", ref=Plot["id"])
+                Wallets = await J.Charge(self.eco, G, U, Price, f"Ciudad: compra de {Name(Plot)}", ref=Plot["id"])
             except InsufficientFunds as e:
                 await self.plots.delete_one({"_id": Doc["_id"], "user_id": U})
-                raise R.CityError(J.Short(Price, e, pay), 402)
+                raise R.CityError(J.Short(Price, e), 402)
             except Exception:
                 await self.plots.delete_one({"_id": Doc["_id"], "user_id": U})
                 raise
-        return {"plot": Plot, "price": Price, "pay": pay, **Wallets}
+        return {"plot": Plot, "price": Price, **Wallets}
 
     async def Leave(self, member, plot_id: str, settings: dict) -> dict:
         G, U = member.guild.id, member.id
@@ -92,9 +92,8 @@ class City:
             await self.Evict(G, Doc["plot"])
             Back = R.Refund(settings, Doc.get("price", 0))
             Plot = P.Plot(Doc["plot"]) or {"barrio": Doc["barrio"], "n": "?"}
-            Pay = Doc.get("paid_with") or "monedas"  # given back in what it was paid with
-            Wallets = await J.Give(self.eco, Pay, G, U, Back, f"Ciudad: dejaste {Name(Plot)}", ref=Doc["plot"])
-        return {"refund": Back, "pay": Pay, **Wallets}
+            Wallets = await J.Give(self.eco, G, U, Back, f"Ciudad: dejaste {Name(Plot)}", ref=Doc["plot"])
+        return {"refund": Back, **Wallets}
 
     async def Evict(self, guild_id: int, plot_id: str):
         """The furniture in a plot goes back to its owners' storage."""

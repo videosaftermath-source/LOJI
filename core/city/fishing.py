@@ -10,7 +10,7 @@ How a catch goes (the server decides everything that matters, the page only play
    The fish goes into your basket with a random size.
 4. Sell (POST .../sell): coins for what's in the basket, up to a daily limit that grows with the rod.
 
-There's one rod for everyone, with 3 levels (only coins: fish turn into coins, so Jade can't buy a better rod).
+There's one rod for everyone, with 3 levels.
 """
 
 import random

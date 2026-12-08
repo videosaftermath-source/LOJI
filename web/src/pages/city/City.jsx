@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useMe } from "../../App.jsx";
 import { api, formatNumber } from "../../api.js";
 import Money from "../../components/Money.jsx";
-import { PayWith, Price, have, usePay } from "./pay.jsx";
+import { Balance, Price, have } from "./pay.jsx";
 import { useNight } from "./daylight.js";
 import { BARRIO_COLORS, barrioAt, bounds, draw, iso, loadSprites, plotAt, toMap } from "./iso.js";
 import "../staff/staff.css";
@@ -46,8 +46,6 @@ export default function City() {
   const [hover, setHover] = useState(null); // {kind, id, x, y}
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [payChoice, setPay] = usePay();
-  const pay = city?.me?.jade == null ? "monedas" : payChoice; // a bot without jade yet: coins only
   const [notice, setNotice] = useState(null);
   const canvas = useRef(null);
   const wrap = useRef(null);
@@ -267,8 +265,8 @@ export default function City() {
     setBusy(true);
     setNotice(null);
     try {
-      const r = await api(`/city/${kind}`, { method: "POST", body: { plot, pay } });
-      setNotice(kind === "buy" ? { ok: true, text: plot.startsWith("torre") ? `¡${r.name} es tuyo! Bienvenido a la torre.` : `¡${r.name} es tuya! Bienvenido al barrio.` } : { ok: true, text: `Dejaste la parcela. Te devolvimos ${formatNumber(r.refund)}${r.pay === "jade" ? " de Jade" : ""}.` });
+      const r = await api(`/city/${kind}`, { method: "POST", body: { plot } });
+      setNotice(kind === "buy" ? { ok: true, text: plot.startsWith("torre") ? `¡${r.name} es tuyo! Bienvenido a la torre.` : `¡${r.name} es tuya! Bienvenido al barrio.` } : { ok: true, text: `Dejaste la parcela. Te devolvimos ${formatNumber(r.refund)}.` });
       setBalance?.(r.balance);
       setConfirm(null);
       await load();
@@ -298,7 +296,7 @@ export default function City() {
         </div>
         <div className="ct-stats">
           <span className="sx-stat"><b>{free}</b> parcelas libres de {city.plots.length}</span>
-          <PayWith pay={pay} setPay={setPay} wallet={city.me} currency={city.currency} />
+          <Balance wallet={city.me} currency={city.currency} />
           <Link className="ct-ghost hm-enter av-link" to="/ciudad/avatar">Mi avatar</Link>
         </div>
       </header>
@@ -329,9 +327,9 @@ export default function City() {
             <div className="ct-float">
               {notice && <p className={`ct-notice ${notice.ok ? "ok" : "bad"}`}>{notice.text}</p>}
               {P ? (
-                <PlotCard p={P} city={city} confirm={confirm} setConfirm={setConfirm} busy={busy} act={act} close={() => setSelected(null)} pay={pay} />
+                <PlotCard p={P} city={city} confirm={confirm} setConfirm={setConfirm} busy={busy} act={act} close={() => setSelected(null)} />
               ) : U ? (
-                <PlotCard p={U} city={city} confirm={confirm} setConfirm={setConfirm} busy={busy} act={act} close={() => { setUnit(null); setConfirm(null); }} pay={pay} />
+                <PlotCard p={U} city={city} confirm={confirm} setConfirm={setConfirm} busy={busy} act={act} close={() => { setUnit(null); setConfirm(null); }} />
               ) : tower ? (
                 <TowerCard n={tower} city={city} pick={(id) => { setConfirm(null); setUnit(id); }} close={() => setTower(null)} />
               ) : landmark ? (
@@ -424,7 +422,7 @@ function Barrios({ city, focus, enter, home, goHome }) {
   );
 }
 
-function PlotCard({ p, city, confirm, setConfirm, busy, act, close, pay }) {
+function PlotCard({ p, city, confirm, setConfirm, busy, act, close }) {
   const flat = Boolean(p.tower);
   const b = flat ? { name: `Torre ${p.tower}`, kind: "apartment" } : city.layout.barrios[p.barrio], info = city.barrios[p.barrio];
   const mine = city.me.plots.find((x) => x.id === p.id);
@@ -435,7 +433,7 @@ function PlotCard({ p, city, confirm, setConfirm, busy, act, close, pay }) {
     else if (info.locked) problem = info.locked;
     else if (homeTaken && flat) problem = "Ya tienes apartamento. Déjalo antes de comprar otro.";
     else if (homeTaken) problem = b.kind !== "home" ? "Ya tienes tu parcela de booster." : city.me.plots.filter((x) => city.layout.barrios[x.id.split("-")[0]]?.kind === "home").length > 1 ? "Ya tienes tus 2 casas." : "Ya tienes casa. Déjala antes de comprar otra.";
-    else if (have(city.me, pay) < p.price) problem = `Te faltan ${formatNumber(p.price - have(city.me, pay))}${pay === "jade" ? " de Jade" : ""}. Puedes cambiar arriba con qué pagas.`;
+    else if (have(city.me) < p.price) problem = `Te faltan ${formatNumber(p.price - have(city.me))}.`;
   }
   return (
     <section className="ct-card ct-plot" style={{ "--bc": BARRIO_COLORS[p.barrio] }}>
@@ -454,7 +452,7 @@ function PlotCard({ p, city, confirm, setConfirm, busy, act, close, pay }) {
         <Link className={mine ? "ct-buy hm-enter" : "ct-ghost hm-enter"} to={`/ciudad/casa/${p.id}`}>{mine ? (flat ? "Entrar en mi apartamento" : "Entrar en mi casa") : (flat ? "Visitar" : "Visitar la casa")}</Link>
       ) : (
         <dl className="ct-facts">
-          <div><dt>Precio</dt><dd><Price value={p.price} pay={pay} currency={city.currency} /></dd></div>
+          <div><dt>Precio</dt><dd><Price value={p.price} currency={city.currency} /></dd></div>
           <div><dt>Renta con menos de {city.rules.active_messages} mensajes</dt><dd><Money value={info.rent} currency={city.currency} /> / semana</dd></div>
         </dl>
       )}
@@ -468,7 +466,7 @@ function PlotCard({ p, city, confirm, setConfirm, busy, act, close, pay }) {
           </p>
           {confirm === "leave" ? (
             <div className="ct-confirm">
-              <p>¿Seguro? Te devolvemos <Price value={mine.refund} pay={mine.pay} currency={city.currency} />{mine.pay === "jade" ? " de Jade" : ""} y {flat ? "el apartamento" : "la parcela"} queda en venta.</p>
+              <p>¿Seguro? Te devolvemos <Price value={mine.refund} currency={city.currency} /> y {flat ? "el apartamento" : "la parcela"} queda en venta.</p>
               <button className="ct-danger" disabled={busy} onClick={() => act("leave", p.id)}>{flat ? "Sí, dejarlo" : "Sí, dejar la parcela"}</button>
               <button className="ct-ghost" onClick={() => setConfirm(null)}>Cancelar</button>
             </div>
@@ -481,12 +479,12 @@ function PlotCard({ p, city, confirm, setConfirm, busy, act, close, pay }) {
         <p className="ct-lock">{problem}</p>
       ) : confirm === "buy" ? (
         <div className="ct-confirm">
-          <p>Vas a pagar <Price value={p.price} pay={pay} currency={city.currency} />{pay === "jade" ? " de Jade" : ""}. Te quedarán {formatNumber(have(city.me, pay) - p.price)}.</p>
+          <p>Vas a pagar <Price value={p.price} currency={city.currency} />. Te quedarán {formatNumber(have(city.me) - p.price)}.</p>
           <button className="ct-buy" disabled={busy} onClick={() => act("buy", p.id)}>{busy ? "Comprando…" : "Confirmar compra"}</button>
           <button className="ct-ghost" onClick={() => setConfirm(null)}>Cancelar</button>
         </div>
       ) : (
-        <button className="ct-buy" onClick={() => setConfirm("buy")}>Comprar por <Price value={p.price} pay={pay} currency={city.currency} /></button>
+        <button className="ct-buy" onClick={() => setConfirm("buy")}>Comprar por <Price value={p.price} currency={city.currency} /></button>
       ))}
     </section>
   );
