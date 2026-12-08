@@ -868,18 +868,33 @@ def Layers(look: dict) -> list[str]:
     return L
 
 
+def joined(H: dict) -> dict:
+    """A ponytail drawn beside the head, not touching it: the gap between them filled with the hair at its left."""
+    H = dict(H)
+    for y in {y for _, y in H}:
+        xs = sorted(x for x, yy in H if yy == y and x > C)
+        for x0, x1 in zip(xs, xs[1:]):
+            if 1 < x1 - x0 <= 3 and x0 >= C + 9:
+                for x in range(x0 + 1, x1):
+                    H[(x, y)] = H[(x0 - 1, y)] if (x0 - 1, y) in H else H[(x0, y)]
+    return H
+
+
 def Sprite(name: str) -> dict:
     kind, a, b, *hat = name.split(":")
-    if kind == "hair" and hat:  # under a hat: nothing above its brim
-        # only what the hat covers goes: a ponytail or pigtails sticking out to the sides stay
+    if kind == "hair":
+        H = hair_layer(a, b)
+        if a == "coleta":
+            H = joined(H)
+        if not hat:
+            return H
+        # under a hat only what it covers goes: a ponytail or pigtails come out under its sides, never above them
         side = a in ("coleta", "coletas")
-        return {p: c for p, c in hair_layer(a, b).items() if p[1] >= BRIM or side and not C - 11 <= p[0] <= C + 11}
+        return {p: c for p, c in H.items() if p[1] >= BRIM or side and p[1] >= BRIM - 4 and not C - 11 <= p[0] <= C + 11}
     if kind == "body":
         return body_layer(a, b)
     if kind == "eyes":
         return eyes_layer(a, b)
-    if kind == "hair":
-        return hair_layer(a, b)
     return garment(a, b)
 
 
