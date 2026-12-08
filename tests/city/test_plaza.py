@@ -41,7 +41,7 @@ def test_you_can_walk_where_you_should():
 
 def test_doors_go_to_real_pages():
     Pages = {D["to"] for D in Data()["doors"]}
-    assert Pages == {"/ciudad/avatar", "/casino", "/gacha", "/plaza/vias", None}
+    assert Pages == {"/ciudad/avatar", "/casino", "/gacha", "/plaza/vias", "/plaza/ramen", None}
 
 
 def test_mini_sheet_is_four_directions_by_four_frames():

@@ -177,6 +177,22 @@ los túneles, visto desde detrás, con tu avatar dentro.
   y `track.js` (el túnel sale de una semilla que da el servidor). La boca de mina se dibuja en `core/city/plaza.py`
   (`mine()`); tras cambiarla, `python -m core.city.plaza`.
 
+### El puesto de ramen
+
+El puesto de fideos de la Plaza (面汤) abre la cocina: `/plaza/ramen`. Los cuencos llegan por una cinta y en la
+pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings dobles).
+
+- **Cocinar:** toca (o arrastra al cuenco) el caldo de las ollas y los ingredientes de las bandejas. Con teclado,
+  `1`…`0`. En el móvil, botones grandes debajo de la cocina.
+- **Fallos:** un ingrediente que no va (o de más), o un cuenco que llega al final de la cinta. El mismo pedido vuelve.
+- **Turno:** 40 cuencos o 5 fallos (o «Terminar turno»).
+- **Monedas:** 5 por cuenco, más propina por racha: +2 desde el 6.º seguido, +4 desde el 11.º… hasta +10. Con racha
+  la cinta va más rápido. Hasta 1.500 al día (aparte de la pesca y las vías).
+- El servidor recibe el turno como una cadena de `O` (servido) y `X` (fallo), comprueba que sea posible y que cuadre
+  con lo que duró (mínimo 1,5 s por cuenco), y calcula él mismo las monedas.
+- Código: `core/city/ramen.py` (colección `plaza_ramen`), `web/src/pages/plaza/Ramen.jsx` y `ramen.js` (recetas, que
+  salen de una semilla del servidor). El fondo y los sprites los dibuja `python -m core.city.ramen_art`.
+
 ## En Discord
 
 - `/casa [miembro] [cual]`: una foto de tu casa (o la de alguien) tal y como está ahora, con quien esté dentro.
