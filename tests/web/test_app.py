@@ -261,3 +261,30 @@ def test_the_login_page_hands_the_code_over():
     R = client.post("/api/auth/finish", json={"code": "good", "state": State})
     assert R.status_code == 200 and client.cookies.get(COOKIE)
     assert client.get("/api/me").status_code == 200
+
+
+def test_coming_back_in_another_browser_still_logs_in():
+    # on a phone the Discord app may open the way back outside the browser that started: no state cookie there
+    client, _, _ = Setup()
+    client.post("/api/auth/start", json={})
+    State = client.cookies.get(STATE)
+    other, _, _ = Setup()
+    R = other.post("/api/auth/finish", json={"code": "good", "state": State})
+    assert R.status_code == 200 and other.cookies.get(COOKIE)
+    # a state we didn't sign, or one changed by hand, is still refused
+    Ts, Nonce, Sig = State.split(".")
+    for Bad in (f"{Ts}.{Nonce}.{'0' * 32}", f"{Ts}.otro.{Sig}", "forged"):
+        third, _, _ = Setup()
+        assert third.post("/api/auth/finish", json={"code": "good", "state": Bad}).json() == {"error": "login"}
+
+
+def test_an_old_login_state_expires(monkeypatch):
+    import time as T
+
+    client, _, _ = Setup()
+    client.post("/api/auth/start", json={})
+    State = client.cookies.get(STATE)
+    other, _, _ = Setup()
+    Now = T.time()
+    monkeypatch.setattr(T, "time", lambda: Now + 3600)
+    assert other.post("/api/auth/finish", json={"code": "good", "state": State}).json() == {"error": "login"}

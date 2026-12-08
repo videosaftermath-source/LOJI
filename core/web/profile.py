@@ -2,7 +2,6 @@
 
 from core import levels as L
 from core.economy.constants import USERS
-from core.economy.jade import WALLETS as JADE
 
 CARDS = "profile_cards"  # same collection as cogs/Modules/Growth/cards.py
 
@@ -74,7 +73,6 @@ async def Build(db, guild, member, config: dict | None, settings: dict, badges=N
     Account = await db[USERS].find_one({"guild_id": G, "user_id": member.id}, {"balance": 1}) or {}
     Balance = int(Account.get("balance") or 0)
     CoinsRank = await db[USERS].count_documents({"guild_id": G, "balance": {"$gt": Balance}}) + 1 if Balance > 0 else None
-    Wallet = await db[JADE].find_one({"_id": f"{G}:{member.id}"}, {"jade": 1}) or {}
     Card = await db[CARDS].find_one({"_id": Key(G, member.id)}, {"pending": 0}) or {}
     Currency = await Currency_(db, G)
     return {
@@ -88,7 +86,6 @@ async def Build(db, guild, member, config: dict | None, settings: dict, badges=N
         "joined": member.joined_at.isoformat() if getattr(member, "joined_at", None) else None,
         "access": Access(member, config),
         "coins": {"balance": Balance, "rank": CoinsRank, "currency": Currency},
-        "jade": int(Wallet.get("jade") or 0),
         "points": {
             "total": Points,
             "rank": PointsRank,

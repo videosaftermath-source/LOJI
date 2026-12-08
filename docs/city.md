@@ -90,30 +90,6 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
   Cualquiera que esté dentro la ve y puede darle a escuchar; cada uno la oye en su pantalla y nunca suena sola.
 
 
-## Jade 💎
-
-El Jade es la moneda que se compra con dinero real. Solo sirve en la ciudad, y vale lo mismo que una moneda (1 Jade = 1 moneda).
-
-- **Icono:** la gema verde de `web/public/jade.png`. En Discord se muestra como 💎.
-- **Pagar con Jade:** en el mapa, en la tienda de muebles, en las mejoras de casa y en la tienda de ropa hay un selector **Pagar con: monedas / Jade**. La web recuerda lo que elegiste.
-- **Si dejas una parcela comprada con Jade,** la mitad se devuelve en Jade. Si la pagaste con monedas, se devuelve en monedas.
-- **El Jade nunca se mezcla con las monedas:**
-  - no se puede pasar a otra persona;
-  - no se puede cambiar por monedas;
-  - no se puede usar en el casino ni en el gacha.
-
-  Así el dinero real nunca llega a las apuestas.
-- **Es privado:** cada persona ve su Jade en su perfil web; nadie más lo ve.
-- **No se borra:** `/eco-admin reiniciar` no lo toca, porque se pagó.
-- **Para los admins:**
-  - `/eco-admin jade-dar` da Jade; pon en el motivo el número del pago.
-  - `/eco-admin jade-quitar` lo quita, por ejemplo si devolvieron un pago.
-  - `/eco-admin jade-ver` muestra cuánto tiene alguien y sus últimos movimientos.
-
-  Todo queda registrado.
-
-Por ahora el Jade se da a mano con `/eco-admin jade-dar`. Los paquetes de pago se conectarán más adelante.
-
 ## La Plaza
 
 En `/plaza` (o tocando la Plaza en el mapa de la ciudad) paseas con tu avatar en pequeño por una calle de noche con
@@ -152,8 +128,7 @@ Al final de los dos muelles del puerto puedes pescar («Pescar» cuando llegas a
 - Los épicos y legendarios se anuncian en el chat de la Plaza (y en Discord, si está unido).
 - **Caña:** una para todos. Nivel 2 por 1.000 monedas, nivel 3 por 1.500. Cada nivel agranda la zona verde, hace que
   piquen antes y sube lo que puedes vender al día: 1.500, 2.000 y 2.500 monedas. Lo que no cabe se queda en la cesta
-  para el día siguiente (el día es el de la economía, `activity.utc_offset`). Las cañas solo se pagan con monedas,
-  nunca con Jade, porque los peces se convierten en monedas.
+  para el día siguiente (el día es el de la economía, `activity.utc_offset`). Las cañas se pagan con monedas.
 - Los demás te ven pescando: la caña, el flotador, la pelea y lo que sacas.
 
 ### Las vías del Sótano
@@ -253,8 +228,11 @@ pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings doble
 
 ## Lo que viene
 
-1. Avatares: posturas (sentado en sofás y sillas, de lado).
-2. Un comando en Discord que te manda una imagen de tu casa tal y como está ahora.
-3. La Plaza: personajes que pasean y mascotas.
-4. Subastas y compraventa de parcelas.
-5. Funciones del Consejo Supremo, el Emperador y el Museo.
+1. Medallas.
+2. Sincronización completa del perfil web con el resto (Discord, ciudad, minijuegos).
+3. Mercado comunitario: subastas y compraventa entre miembros (parcelas incluidas).
+4. Dos escenarios nuevos: el Jardín y la zona del té.
+5. NPCs con sprite que pasean por la Plaza (y mascotas).
+6. Avatares: posturas (sentado en sofás y sillas, de lado).
+7. Un comando en Discord que te manda una imagen de tu casa tal y como está ahora.
+8. Funciones del Consejo Supremo, el Emperador y el Museo.

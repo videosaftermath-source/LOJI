@@ -38,6 +38,7 @@ Routes:
 import hmac
 import logging
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable
 
@@ -119,9 +120,28 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
             raise HTTPException(403, "Ya no estás en el servidor")
         return Member
 
+    # The login's state is signed by us, so it works even if Discord sends you back to another browser (on a phone,
+    # the Discord app often opens the link outside the browser that started): no cookie is needed to check it.
+    STATE_TTL = 15 * 60
+
+    def NewState() -> str:
+        Body_ = f"{int(time.time()):x}.{secrets.token_urlsafe(12)}"
+        return f"{Body_}.{hmac.new(settings.secret.encode(), Body_.encode(), 'sha256').hexdigest()[:32]}"
+
+    def GoodState(state: str, cookie: str) -> bool:
+        if cookie and hmac.compare_digest(state, cookie):
+            return True
+        try:
+            Ts, Nonce, Sig = state.split(".")
+            Age = time.time() - int(Ts, 16)
+        except ValueError:
+            return False
+        Want = hmac.new(settings.secret.encode(), f"{Ts}.{Nonce}".encode(), "sha256").hexdigest()[:32]
+        return hmac.compare_digest(Sig, Want) and -60 <= Age <= STATE_TTL
+
     @app.get("/api/auth/login")
     async def Login():
-        State = secrets.token_urlsafe(24)
+        State = NewState()
         R = RedirectResponse(oauth.AuthorizeUrl(State), status_code=302)
         Cookie(R, STATE, State, 600)
         return R
@@ -130,15 +150,15 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     async def Start():
         """The website's login button: it gets Discord's address and the browser goes there straight from the page,
         so no address of ours bounces anyone to a login screen (browsers distrust that on new domains)."""
-        State = secrets.token_urlsafe(24)
+        State = NewState()
         R = JSONResponse({"url": oauth.AuthorizeUrl(State)})
         Cookie(R, STATE, State, 600)
         return R
 
     async def Finish_(request: Request, code: str, state: str, error: str) -> tuple[str | None, str | None]:
         """(session token, None) or (None, why: "login" | "not_member")."""
-        Expected = request.cookies.get(STATE, "")
-        if error or not code or not state or not Expected or not hmac.compare_digest(state, Expected):
+        if error or not code or not state or not GoodState(state, request.cookies.get(STATE, "")):
+            logger.info(f"[Web] Login refused: {'Discord said ' + error if error else 'no code' if not code else 'bad state'}")
             return None, "login"
         try:
             User = await oauth.Identify(code)
@@ -207,7 +227,6 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Member = await Someone(user_id)
         Data = await P.Build(db, backend.guild(), Member, await backend.config(), await backend.levels(), backend.badges)
         Data.pop("access", None)
-        Data.pop("jade", None)  # what someone bought with real money is theirs to know
         return await WithHouse(Data, Member)
 
     @app.get("/api/members/{user_id}/banner")
