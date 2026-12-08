@@ -74,6 +74,7 @@ class Backend:
         staff=None,
         vip=None,
         city=None,
+        plaza=None,
     ):
         self.guild = guild
         self.member = member
@@ -86,6 +87,7 @@ class Backend:
         self.staff = staff  # core.web.staff.WebStaff
         self.vip = vip  # core.web.vip.WebVip
         self.city = city  # core.web.city.WebCity
+        self.plaza = plaza  # core.city.chat.PlazaChat (the Plaza's chat, tied to a Discord channel)
 
 
 def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sessions | None = None) -> FastAPI:
@@ -464,7 +466,23 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     @app.get("/api/plaza/me")
     async def PlazaMe(request: Request):
         Member = await CurrentMember(request)
-        return await CityCall(lambda: City().PlazaMe(Member))
+        Me = await CityCall(lambda: City().PlazaMe(Member))
+        Me["chat"] = await backend.plaza.Status(Member.guild) if backend.plaza else {"on": False}
+        return Me
+
+    @app.post("/api/plaza/say")
+    async def PlazaSay(request: Request):
+        """A chat message from the Plaza: it goes to the Discord channel, and the Worker passes it to the live room."""
+        from core.city.chat import ChatError
+
+        Member = await CurrentMember(request)
+        if not backend.plaza:
+            raise HTTPException(409, "El chat de la Plaza está apagado.")
+        Data = await Body(request)
+        try:
+            return await backend.plaza.Say(Member, Data.get("text"))
+        except ChatError as e:
+            raise HTTPException(e.status, str(e))
 
     @app.get("/api/plaza/mini/{user_id}.png")
     async def PlazaMini(request: Request, user_id: str):

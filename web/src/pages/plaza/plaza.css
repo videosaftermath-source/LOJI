@@ -1,6 +1,8 @@
 /* The Plaza: a full-width stage with the live canvas, the reaction bar and the door card on top. */
 .pz-stage { height: clamp(460px, 76vh, 900px); background: #0b0d1c; }
-.pz-stage canvas { cursor: pointer; image-rendering: pixelated; }
+.pz > * { min-width: 0; }
+/* absolute, so the canvas's own pixel size never makes the stage wider than the screen */
+.pz-stage canvas { position: absolute; inset: 0; cursor: pointer; image-rendering: pixelated; }
 .pz-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--sx-dim); font-size: 14px; }
 
 .pz-status {
@@ -36,7 +38,50 @@
 @media (prefers-reduced-motion: reduce) { .pz-door { animation: none; } }
 
 @media (max-width: 560px) {
-  .pz-stage { height: 70vh; border-radius: 18px; }
+  .pz-stage { height: 70vh; max-height: none; aspect-ratio: auto; border-radius: 18px; }
   .pz-emotes { gap: 0; padding: 3px; }
   .pz-emotes button { width: 33px; height: 36px; font-size: 18px; }
+}
+
+/* ---------------- chat (tied to a Discord channel) ---------------- */
+.pz-chat-btn { position: relative; }
+.pz-chat-btn.on { border-color: var(--gold); }
+.pz-unread {
+  position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: #e0313b; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; font-variant-numeric: tabular-nums;
+}
+.pz-chat {
+  position: absolute; top: 62px; right: 14px; bottom: 14px; width: 300px; display: flex; flex-direction: column;
+  border-radius: 16px; background: rgba(14, 9, 10, 0.9); border: 1px solid var(--sx-edge-2); backdrop-filter: blur(10px);
+  box-shadow: 0 20px 40px -24px #000; overflow: hidden; z-index: 2;
+}
+.pz-chat header { display: grid; gap: 1px; padding: 11px 14px 9px; border-bottom: 1px solid var(--sx-edge); }
+.pz-chat header b { color: #fff; font-size: 14px; }
+.pz-chat header span { color: var(--sx-dim); font-size: 12px; }
+.pz-chat ol { flex: 1; min-height: 0; margin: 0; padding: 8px 10px; list-style: none; overflow-y: auto; display: grid; align-content: start; gap: 9px; overscroll-behavior: contain; }
+.pz-chat li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; align-items: start; }
+.pz-chat li img, .pz-noface { width: 26px; height: 26px; border-radius: 50%; background: #2a1e21; object-fit: cover; }
+.pz-chat li b { color: #f3ece6; font-size: 13px; font-weight: 650; margin-right: 6px; }
+.pz-chat li em {
+  font-style: normal; font-size: 10.5px; font-weight: 650; color: #c9ccff; background: rgba(88, 101, 242, 0.22);
+  padding: 1px 6px; border-radius: 6px; vertical-align: 1px;
+}
+.pz-chat li p { margin: 2px 0 0; color: #e6dcd5; font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.pz-chat .pz-chat-empty { display: block; color: var(--sx-dim); font-size: 13px; text-align: center; padding: 18px 0; }
+.pz-chat form { display: flex; gap: 6px; padding: 9px 10px 4px; border-top: 1px solid var(--sx-edge); }
+.pz-chat input {
+  flex: 1; min-width: 0; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sx-edge-2);
+  background: rgba(255, 240, 230, 0.05); color: var(--sx-ink); font: inherit; font-size: 16px;
+}
+.pz-chat input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.pz-chat form .ct-buy { height: 38px; padding: 0 14px; border-radius: 10px; font: inherit; font-weight: 650; font-size: 14px; cursor: pointer; }
+.pz-chat small { padding: 2px 12px 10px; color: var(--sx-dim); font-size: 11.5px; }
+.pz-chat small.pz-chat-err { color: #ff8a80; }
+
+@media (max-width: 760px) {
+  .pz-chat { top: auto; left: 8px; right: 8px; bottom: 66px; width: auto; height: 52%; }
+}
+/* with the chat open beside it, the bar, the hint and the door card stay in the middle of what's left */
+@media (min-width: 761px) {
+  .pz-with-chat .pz-emotes, .pz-with-chat .pz-hint, .pz-with-chat .pz-door, .pz-with-chat .pz-status { left: calc(50% - 157px); }
 }

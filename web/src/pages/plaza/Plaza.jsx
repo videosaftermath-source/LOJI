@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api.js";
 import { useNight } from "../city/daylight.js";
-import { MINI, findPath, frame, goTo, loadMap, person, sheetOf, step } from "./engine.js";
+import { MINI, findPath, frame, goTo, loadMap, person, picOf, sheetOf, step, wrap } from "./engine.js";
 import "../staff/staff.css";
 import "../city/city.css";
 import "./plaza.css";
@@ -10,6 +10,8 @@ import "./plaza.css";
 const EMOTES = ["❤️", "😂", "😮", "👍", "🎉", "😢", "🔥", "✨"];
 const BUBBLE = 3; // seconds an emote stays over someone's head
 const WAVE = 1.6;
+const SAY = (text) => Math.min(9, 4 + text.length / 25); // seconds a chat bubble stays
+const CHAT_MAX = 200;
 
 // Socket states shown in the corner
 const STATUS = {
@@ -28,6 +30,16 @@ export default function Plaza() {
   const [status, setStatus] = useState("connecting");
   const [count, setCount] = useState(1);
   const [door, setDoor] = useState(null);
+  const [chat, setChat] = useState([]);
+  const [chatOn, setChatOn] = useState({ on: false });
+  const [chatOpen, setChatOpen] = useState(() => window.innerWidth > 900);
+  const [unread, setUnread] = useState(0);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [chatError, setChatError] = useState(null);
+  const chatList = useRef(null);
+  const openRef = useRef(chatOpen);
+  openRef.current = chatOpen;
   const navigate = useNavigate();
 
   const stage = useRef(null);
@@ -39,7 +51,7 @@ export default function Plaza() {
   useEffect(() => {
     let dead = false;
     Promise.all([api("/plaza/me"), loadMap()])
-      .then(([m, data]) => { if (!dead) { setMe(m); setMap(data); } })
+      .then(([m, data]) => { if (!dead) { setMe(m); setMap(data); setChatOn(m.chat || { on: false }); } })
       .catch((e) => !dead && setError(e.message || "No se pudo abrir la Plaza."));
     return () => { dead = true; };
   }, []);
@@ -68,6 +80,8 @@ export default function Plaza() {
           const mine = W.me;
           W.people = new Map([[me.id, mine]]);
           for (const p of m.people) { const o = person(p); W.people.set(p.id, o); if (p.tx !== p.x || p.ty !== p.y) goTo(map, o, p.tx, p.ty); }
+          if (m.me?.avatar) mine.avatar = m.me.avatar;
+          setChat(m.chat || []);
           sync();
           // tell everyone where I really am (the server picked a spot for me before it knew)
           send({ t: "move", x: mine.x, y: mine.y, tx: mine.path.at(-1)?.[0] ?? mine.x, ty: mine.path.at(-1)?.[1] ?? mine.y });
@@ -86,6 +100,17 @@ export default function Plaza() {
         } else if (m.t === "emote") {
           const o = W.people.get(m.id);
           if (o) emote(o, m.e);
+        } else if (m.t === "say") {
+          setChat((c) => [...c, m.m].slice(-50));
+          if (!openRef.current) setUnread((n) => n + 1);
+          const o = W.people.get(m.m.id);
+          if (o) o.say = { text: m.m.text, t: SAY(m.m.text) };
+        } else if (m.t === "delete") {
+          const gone = new Set(m.mids);
+          setChat((c) => c.filter((x) => !gone.has(x.mid)));
+        } else if (m.t === "chat") {
+          setChatOn({ on: m.on, channel: m.channel });
+          if (!m.on) setChat([]);
         }
       };
       ws.onclose = (ev) => {
@@ -110,6 +135,28 @@ export default function Plaza() {
   function emote(who, e) {
     if (e === "wave") { who.wave = WAVE; who.emote = { e: "👋", t: BUBBLE }; } else who.emote = { e, t: BUBBLE };
   }
+
+  async function say(ev) {
+    ev.preventDefault();
+    const text = draft.trim();
+    if (!text || sending) return;
+    setSending(true); setChatError(null);
+    try {
+      await api("/plaza/say", { method: "POST", body: { text } });
+      setDraft("");
+    } catch (e) {
+      setChatError(e.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  // the newest message in view, and nothing unread while the chat is open
+  useEffect(() => {
+    if (chatOpen) setUnread(0);
+    const el = chatList.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [chat, chatOpen]);
 
   function react(e) {
     const W = world.current;
@@ -142,6 +189,7 @@ export default function Plaza() {
       for (const p of W.people.values()) {
         step(p, dt);
         if (p.emote && (p.emote.t -= dt) <= 0) p.emote = null;
+        if (p.say && (p.say.t -= dt) <= 0) p.say = null;
       }
       if (W.mark && (W.mark.t -= dt) <= 0) W.mark = null;
       draw(ctx, cv, W, map);
@@ -192,12 +240,18 @@ export default function Plaza() {
         </div>
       </header>
 
-      <div className="ct-stage pz-stage" ref={stage}>
+      <div className={`ct-stage pz-stage${chatOn.on && chatOpen ? " pz-with-chat" : ""}`} ref={stage}>
         <canvas ref={canvas} onPointerDown={onTap} aria-label="La Plaza: toca el suelo para caminar" />
         {!map && <p className="pz-loading">Abriendo la Plaza…</p>}
         <div className="ct-tools">
           <Link className="ct-back" to="/ciudad">← Ciudad</Link>
           <div className="ct-zoom">
+            {chatOn.on && (
+              <button type="button" className={`pz-chat-btn${chatOpen ? " on" : ""}`} onClick={() => setChatOpen((o) => !o)}
+                aria-label={chatOpen ? "Cerrar el chat" : "Abrir el chat"} aria-expanded={chatOpen}>
+                💬{unread > 0 && !chatOpen && <span className="pz-unread">{unread > 9 ? "9+" : unread}</span>}
+              </button>
+            )}
             <button type="button" onClick={() => setNight((n) => !n)} aria-label={night ? "Ver de día" : "Ver de noche"} title={night ? "Ver de día" : "Ver de noche"}>{night ? "☾" : "☀"}</button>
           </div>
         </div>
@@ -214,6 +268,34 @@ export default function Plaza() {
           {EMOTES.map((e) => <button type="button" key={e} onClick={() => react(e)}>{e}</button>)}
         </div>
         {map && !door && <p className="ct-hint pz-hint">Toca el suelo para caminar</p>}
+        {chatOn.on && chatOpen && (
+          <section className="pz-chat" aria-label="Chat de la Plaza">
+            <header>
+              <b>Chat</b>
+              <span>{chatOn.channel ? `unido a #${chatOn.channel} de Discord` : "unido a Discord"}</span>
+            </header>
+            <ol ref={chatList}>
+              {chat.length === 0 && <li className="pz-chat-empty">Nadie ha escrito todavía. ¡Saluda!</li>}
+              {chat.map((m, i) => (
+                <li key={m.mid || `${m.ts}-${i}`}>
+                  {m.avatar ? <img src={m.avatar} alt="" referrerPolicy="no-referrer" /> : <span className="pz-noface" />}
+                  <div>
+                    <b>{m.name}</b>{m.from === "discord" && <em title="Escrito en Discord">Discord</em>}
+                    <p>{m.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <form onSubmit={say}>
+              <input value={draft} onChange={(e) => { setDraft(e.target.value); setChatError(null); }} maxLength={CHAT_MAX}
+                placeholder="Escribe algo…" aria-label="Mensaje" enterKeyHint="send" />
+              <button type="submit" className="ct-buy" disabled={sending || !draft.trim()}>Enviar</button>
+            </form>
+            <small className={chatError ? "pz-chat-err" : ""}>
+              {chatError || `Lo que escribas sale en ${chatOn.channel ? `#${chatOn.channel}` : "el canal"} de Discord. Sin enlaces.`}
+            </small>
+          </section>
+        )}
       </div>
     </div>
   );
@@ -262,13 +344,15 @@ function draw(ctx, cv, W, map) {
   const dpr = W.dpr || 1;
   for (const p of W.people.values()) {
     const sx = Math.round((p.x + ox) * S), sy = Math.round((p.y - MINI.feet[1] + oy) * S);
-    label(ctx, p.name, sx, sy - 4 * dpr, dpr, p === W.me);
+    label(ctx, p.name, sx, sy - 4 * dpr, dpr, p === W.me, picOf(p.avatar));
+    let top = sy - 22 * dpr;
+    if (p.say) top = bubble(ctx, p.say, sx, top, dpr);
     if (p.emote) {
       const a = Math.min(1, p.emote.t * 3), rise = (BUBBLE - p.emote.t) * 6 * dpr;
       ctx.globalAlpha = a;
       ctx.font = `${Math.round(22 * dpr)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
       ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-      ctx.fillText(p.emote.e, sx, sy - 22 * dpr - rise);
+      ctx.fillText(p.emote.e, sx, top - rise);
       ctx.globalAlpha = 1;
     }
   }
@@ -290,13 +374,39 @@ function drawPerson(ctx, p, night, mine) {
   ctx.drawImage(img, col * MINI.w, row * MINI.h, MINI.w, MINI.h, x - MINI.feet[0], y - MINI.feet[1], MINI.w, MINI.h);
 }
 
-function label(ctx, text, x, y, dpr, mine) {
+function label(ctx, text, x, y, dpr, mine, pic) {
   const name = text.length > 18 ? text.slice(0, 17) + "…" : text;
   ctx.font = `600 ${Math.round(11 * dpr)}px Inter, system-ui, sans-serif`;
   ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-  const w = ctx.measureText(name).width + 10 * dpr, h = 16 * dpr;
+  const face = 12 * dpr, gap = pic ? face + 4 * dpr : 0;
+  const w = ctx.measureText(name).width + 10 * dpr + gap, h = 16 * dpr, left = x - w / 2;
   ctx.fillStyle = mine ? "rgba(60, 38, 8, 0.82)" : "rgba(10, 7, 8, 0.72)";
-  ctx.beginPath(); ctx.roundRect(x - w / 2, y - h, w, h, 5 * dpr); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(left, y - h, w, h, 5 * dpr); ctx.fill();
+  if (pic) {
+    // their Discord picture, in a little circle before the name
+    const cx = left + 3 * dpr + face / 2, cy = y - h / 2;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, face / 2, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(pic, cx - face / 2, cy - face / 2, face, face);
+    ctx.restore();
+  }
   ctx.fillStyle = mine ? "#ffd88a" : "#f3ece6";
-  ctx.fillText(name, x, y - 3 * dpr);
+  ctx.fillText(name, x + gap / 2, y - 3 * dpr);
+}
+
+// A chat bubble over someone's head. Returns where the next thing (a reaction) goes, above it.
+function bubble(ctx, say, x, bottom, dpr) {
+  ctx.font = `500 ${Math.round(12 * dpr)}px Inter, system-ui, sans-serif`;
+  const lines = wrap(ctx, say.text, 170 * dpr);
+  const lh = 15 * dpr, pad = 7 * dpr;
+  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + pad * 2, h = lines.length * lh + pad * 2 - 3 * dpr;
+  const left = x - w / 2, top = bottom - h - 6 * dpr;
+  ctx.globalAlpha = Math.min(1, say.t * 2);
+  ctx.fillStyle = "rgba(255, 250, 244, 0.96)";
+  ctx.beginPath(); ctx.roundRect(left, top, w, h, 8 * dpr); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - 5 * dpr, top + h - 0.5); ctx.lineTo(x, top + h + 6 * dpr); ctx.lineTo(x + 5 * dpr, top + h - 0.5); ctx.fill();
+  ctx.fillStyle = "#1b1214"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+  lines.forEach((l, i) => ctx.fillText(l, x, top + pad - 1 * dpr + i * lh));
+  ctx.globalAlpha = 1;
+  return top - 2 * dpr;
 }

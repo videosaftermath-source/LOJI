@@ -7,13 +7,18 @@
 //   {t: "move", x, y, tx, ty}  where you are and where you're walking to (each browser finds the path itself)
 //   {t: "emote", e}           a reaction from EMOTES, or "wave"
 // Plaza -> browser:
-//   {t: "hi", me, people}     on arrival: everyone who's here
+//   {t: "hi", me, people, chat}  on arrival: everyone who's here, and the last chat messages
 //   {t: "join", p} {t: "leave", id} {t: "move", id, x, y, tx, ty} {t: "emote", id, e}
+//   {t: "say", m} {t: "delete", mids} {t: "chat", on, channel}
+//
+// Chat messages don't come through the socket: the bot checks them (POST /api/plaza/say, or a message in the
+// Discord channel) and the Worker hands them here with POST /event. See core/city/chat.py.
 
 const EMOTES = new Set(["wave", "❤️", "😂", "😮", "👍", "🎉", "😢", "🔥", "✨"]);
 const SIZE = [1024, 640];
 const MAX_PEOPLE = 60;
 const BURST = 12; // messages allowed per 4 seconds per person
+const HISTORY = 50; // chat messages kept for whoever arrives
 
 const num = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : null);
 
@@ -45,6 +50,7 @@ export class Plaza {
   }
 
   async fetch(request) {
+    if (new URL(request.url).pathname === "/event") return this.event(await request.json());
     if (request.headers.get("upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
     let who;
     try { who = JSON.parse(decodeURIComponent(request.headers.get("x-plaza-who") || "")); } catch { who = null; }
@@ -62,12 +68,34 @@ export class Plaza {
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
     const spawn = [[512, 270], [470, 276], [556, 276], [430, 266], [600, 266], [512, 284]][Math.floor(Math.random() * 6)];
-    const me = { id: who.id, name: String(who.name || "Alguien").slice(0, 40), v: String(who.v || ""), x: spawn[0], y: spawn[1],
+    const me = { id: who.id, name: String(who.name || "Alguien").slice(0, 40), v: String(who.v || ""), avatar: Url(who.avatar), x: spawn[0], y: spawn[1],
       tx: spawn[0], ty: spawn[1], ready: true, n: 0, since: Date.now() };
     server.serializeAttachment(me);
-    this.send(server, { t: "hi", me: Public(me), people: this.people(me.id) });
+    this.send(server, { t: "hi", me: Public(me), people: this.people(me.id), chat: (await this.ctx.storage.get("chat")) || [] });
     this.broadcast({ t: "join", p: Public(me) }, server);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // A chat message (already checked by the bot), a deletion from Discord, or the chat turned on or off.
+  async event(e) {
+    if (e?.t === "say" && e.m?.text) {
+      const m = { id: String(e.m.id || ""), name: String(e.m.name || "Alguien").slice(0, 80), avatar: Url(e.m.avatar),
+        text: String(e.m.text).slice(0, 300), from: e.m.from === "discord" ? "discord" : "plaza", mid: e.m.mid ? String(e.m.mid) : null,
+        ts: Number(e.m.ts) || Date.now() };
+      const chat = (await this.ctx.storage.get("chat")) || [];
+      chat.push(m);
+      await this.ctx.storage.put("chat", chat.slice(-HISTORY));
+      this.broadcast({ t: "say", m });
+    } else if (e?.t === "delete" && Array.isArray(e.mids)) {
+      const mids = new Set(e.mids.map(String));
+      const chat = (await this.ctx.storage.get("chat")) || [];
+      await this.ctx.storage.put("chat", chat.filter((m) => !mids.has(m.mid)));
+      this.broadcast({ t: "delete", mids: [...mids] });
+    } else if (e?.t === "chat") {
+      if (!e.on) await this.ctx.storage.delete("chat");
+      this.broadcast({ t: "chat", on: !!e.on, channel: e.channel ? String(e.channel).slice(0, 100) : null });
+    } else return new Response("?", { status: 400 });
+    return new Response("ok");
   }
 
   async webSocketMessage(ws, data) {
@@ -114,7 +142,43 @@ export class Plaza {
 }
 
 function Public(p) {
-  return { id: p.id, name: p.name, v: p.v, x: p.x, y: p.y, tx: p.tx, ty: p.ty };
+  return { id: p.id, name: p.name, v: p.v, avatar: p.avatar, x: p.x, y: p.y, tx: p.tx, ty: p.ty };
+}
+
+// Only Discord's picture server (the page draws these pictures).
+function Url(u) {
+  const s = String(u || "");
+  return /^https:\/\/(cdn|media)\.discordapp\.(com|net)\//.test(s) && s.length < 300 ? s : null;
+}
+
+// What the Worker does for the chat (see index.js):
+//   POST /api/plaza/say from the page: the bot checks it and posts it in Discord; if it said yes, the room hears it.
+//   POST /api/plaza/discord from the bot (a message or a deletion in the Discord channel), signed with WEB_SECRET.
+export async function PlazaSay(request, env, url, ask) {
+  const answer = await ask(request);
+  if (!answer.ok || !env.PLAZA) return answer;
+  const m = await answer.clone().json().catch(() => null);
+  if (m?.text) await Room(env).fetch("https://plaza/event", { method: "POST", body: JSON.stringify({ t: "say", m }) });
+  return answer;
+}
+
+export async function PlazaFromDiscord(request, env) {
+  if (request.method !== "POST" || !env.PLAZA) return new Response("No", { status: 405 });
+  if (!(await Same(request.headers.get("x-loji-secret") || "", env.WEB_SECRET || ""))) return new Response("No", { status: 403 });
+  const e = await request.json().catch(() => null);
+  if (!e) return new Response("?", { status: 400 });
+  const body = e.t === "say" ? { t: "say", m: e } : e;
+  return Room(env).fetch("https://plaza/event", { method: "POST", body: JSON.stringify(body) });
+}
+
+const Room = (env) => env.PLAZA.get(env.PLAZA.idFromName("plaza"));
+
+// Compares two secrets without telling how much of them matched (by their hashes, so lengths don't matter).
+async function Same(a, b) {
+  if (!a || !b) return false;
+  const h = async (s) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  const [x, y] = await Promise.all([h(a), h(b)]);
+  return crypto.subtle.timingSafeEqual(x, y);
 }
 
 // The door to the Plaza, in the Worker: who you are (asked to the bot with your session), then into the room.
@@ -125,7 +189,7 @@ export async function PlazaLive(request, env, url, ask) {
   const answer = await ask(new Request(new URL("/api/plaza/me", url), { headers: { cookie: request.headers.get("cookie") || "" } }));
   if (!answer.ok) return new Response("Entra con Discord", { status: answer.status === 401 ? 401 : 502 });
   const who = await answer.json();
-  const stub = env.PLAZA.get(env.PLAZA.idFromName("plaza"));
+  const stub = Room(env);
   // header values must be plain ASCII: names can have accents and emoji
   const headers = new Headers({ upgrade: "websocket", "x-plaza-who": encodeURIComponent(JSON.stringify(who)) });
   return stub.fetch("https://plaza/live", { headers });
