@@ -5,6 +5,7 @@ import { useNight } from "../city/daylight.js";
 import { MINI, findPath, frame, goTo, loadMap, person, picOf, sheetOf, step, wrap } from "./engine.js";
 import "../staff/staff.css";
 import "../city/city.css";
+import Fishing from "./Fishing.jsx";
 import "./plaza.css";
 
 const EMOTES = ["❤️", "😂", "😮", "👍", "🎉", "😢", "🔥", "✨"];
@@ -30,6 +31,10 @@ export default function Plaza() {
   const [status, setStatus] = useState("connecting");
   const [count, setCount] = useState(1);
   const [door, setDoor] = useState(null);
+  const [nearSpot, setNearSpot] = useState(null); // the end of a pier you're standing at
+  const [fishing, setFishing] = useState(null);
+  const fishingRef = useRef(null);
+  fishingRef.current = fishing;
   const [chat, setChat] = useState([]);
   const [chatOn, setChatOn] = useState({ on: false });
   const [chatOpen, setChatOpen] = useState(() => window.innerWidth > 900);
@@ -47,6 +52,7 @@ export default function Plaza() {
   const world = useRef({ people: new Map(), me: null, cam: null, scale: 3, night: false, mark: null });
   const sock = useRef(null);
   world.current.night = night;
+  if (typeof window !== "undefined") window.__plaza = world.current; // read-only peek, for browser tests
 
   useEffect(() => {
     let dead = false;
@@ -100,6 +106,14 @@ export default function Plaza() {
         } else if (m.t === "emote") {
           const o = W.people.get(m.id);
           if (o) emote(o, m.e);
+        } else if (m.t === "fish") {
+          const o = W.people.get(m.id);
+          if (!o || o === W.me) return;
+          o.fish = m.s === "off" ? null : { s: m.s, side: m.side, fx: m.fx, fy: m.fy };
+          if (o.fish) { o.dir = m.side; o.path = []; }
+        } else if (m.t === "catch") {
+          const o = W.people.get(m.id);
+          if (o && o !== W.me) o.say = { text: `🎣 ${m.f}`, t: 4 };
         } else if (m.t === "say") {
           setChat((c) => [...c, m.m].slice(-50));
           if (!openRef.current) setUnread((n) => n + 1);
@@ -158,6 +172,16 @@ export default function Plaza() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [chat, chatOpen]);
 
+  function startFishing(i) {
+    const W = world.current;
+    const [x, y] = map.fishing[i];
+    W.me.x = x; W.me.y = y; W.me.path = []; W.me.walking = false;
+    send({ t: "move", x, y, tx: x, ty: y });
+    W.fishing = true;
+    setFishing({ i, side: i === 0 ? "left" : "right" });
+    stage.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }
+
   function react(e) {
     const W = world.current;
     if (!W.me) return;
@@ -170,7 +194,7 @@ export default function Plaza() {
     if (!map) return;
     const W = world.current, cv = canvas.current, box = stage.current;
     const ctx = cv.getContext("2d");
-    let raf = 0, last = performance.now(), doorShown = null;
+    let raf = 0, last = performance.now(), doorShown = null, spotShown = -1;
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -196,6 +220,9 @@ export default function Plaza() {
       // the door you're standing at
       const d = W.me && map.doors.find((d) => W.me.x > d.x - 6 && W.me.x < d.x + d.w + 6 && W.me.y > d.y - 6 && W.me.y < d.y + d.h + 16);
       if (d !== doorShown) { doorShown = d; setDoor(d || null); }
+      // the end of a pier
+      const i = W.me && !W.me.walking ? map.fishing.findIndex(([fx, fy]) => Math.hypot(W.me.x - fx, W.me.y - fy) < 18) : -1;
+      if (i !== spotShown) { spotShown = i; setNearSpot(i < 0 ? null : i); }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -204,7 +231,7 @@ export default function Plaza() {
 
   function onTap(ev) {
     const W = world.current;
-    if (!W.me || !W.cam) return;
+    if (!W.me || !W.cam || fishingRef.current) return;
     const r = canvas.current.getBoundingClientRect();
     const k = W.scale / W.dpr;
     let x = W.cam.x + (ev.clientX - r.left) / k, y = W.cam.y + (ev.clientY - r.top) / k;
@@ -256,18 +283,28 @@ export default function Plaza() {
           </div>
         </div>
         {note && <p className="pz-status">{note}</p>}
-        {door && (
+        {nearSpot !== null && !fishing && !door && (
+          <div className="pz-door">
+            <span className="pz-door-icon" aria-hidden>🎣</span>
+            <b>Final del muelle</b>
+            <button type="button" className="ct-buy" onClick={() => startFishing(nearSpot)}>Pescar</button>
+          </div>
+        )}
+        {fishing && (
+          <Fishing key={fishing.i} me={world.current.me} spot={fishing} night={night} send={send} onExit={() => { world.current.fishing = false; setFishing(null); }} />
+        )}
+        {door && !fishing && (
           <div className="pz-door">
             <span className="pz-door-icon" aria-hidden>{door.icon}</span>
             <b>{door.label}</b>
             {door.to ? <button type="button" className="ct-buy" onClick={() => navigate(door.to)}>Entrar</button> : <span className="ct-muted">Muy pronto</span>}
           </div>
         )}
-        <div className="pz-emotes" role="toolbar" aria-label="Reacciones">
+        <div className="pz-emotes" role="toolbar" aria-label="Reacciones" hidden={!!fishing}>
           <button type="button" onClick={() => react("wave")} title="Saludar">👋</button>
           {EMOTES.map((e) => <button type="button" key={e} onClick={() => react(e)}>{e}</button>)}
         </div>
-        {map && !door && <p className="ct-hint pz-hint">Toca el suelo para caminar</p>}
+        {map && !door && nearSpot === null && !fishing && <p className="ct-hint pz-hint">Toca el suelo para caminar</p>}
         {chatOn.on && chatOpen && (
           <section className="pz-chat" aria-label="Chat de la Plaza">
             <header>
@@ -309,7 +346,9 @@ function draw(ctx, cv, W, map) {
   // the camera follows me, and stays inside the map (or centers it if the screen is bigger)
   const fx = W.me ? W.me.x : mw / 2, fy = W.me ? W.me.y - 20 : mh / 2;
   const cx = vw >= mw ? (mw - vw) / 2 : Math.max(0, Math.min(mw - vw, fx - vw / 2));
-  const cy = vh >= mh ? (mh - vh) / 2 : Math.max(0, Math.min(mh - vh, fy - vh / 2));
+  // fishing at the end of a pier, the camera may go a bit past the bottom of the map so the controls don't cover you
+  const below = W.fishing ? 110 : 0;
+  const cy = vh >= mh + below ? (mh - vh) / 2 : Math.max(0, Math.min(mh - vh + below, fy + below / 2 - vh / 2));
   W.cam = { x: Math.round(cx * S) / S, y: Math.round(cy * S) / S };
   const ox = -W.cam.x, oy = -W.cam.y;
 
@@ -319,6 +358,7 @@ function draw(ctx, cv, W, map) {
   ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(S, 0, 0, S, Math.round(ox * S), Math.round(oy * S));
   ctx.drawImage(look.ground, 0, 0);
+  if (W.fishing) { ctx.fillStyle = look.sea; ctx.fillRect(0, mh, mw, 140); } // more sea below the map
 
   // where I tapped
   if (W.mark) {
@@ -367,11 +407,36 @@ function drawPerson(ctx, p, night, mine) {
     ctx.strokeStyle = "rgba(255, 216, 138, 0.7)"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.ellipse(x, y, 7, 3, 0, 0, Math.PI * 2); ctx.stroke();
   }
+  if (p.fish) rod(ctx, p, x, y);
   const sheet = sheetOf(p.id, p.v);
   if (!sheet.ready) return;
   const [col, row] = frame(p);
   const img = night ? sheet.night : sheet.day;
   ctx.drawImage(img, col * MINI.w, row * MINI.h, MINI.w, MINI.h, x - MINI.feet[0], y - MINI.feet[1], MINI.w, MINI.h);
+}
+
+// The rod in their hands, the line and the float (map pixels). The float bobs, dips when a fish bites.
+function rod(ctx, p, x, y) {
+  const s = p.fish.side === "left" ? -1 : 1, t = performance.now() / 1000;
+  const hx = x + s * 4, hy = y - 11, tx = x + s * 14, ty = y - 25;
+  ctx.strokeStyle = "#6b4423"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+  ctx.strokeStyle = "rgba(235, 235, 245, 0.75)"; ctx.lineWidth = 0.6;
+  ctx.beginPath(); ctx.moveTo(tx, ty);
+  if (p.fish.fx == null) { ctx.lineTo(tx, ty + 9); ctx.stroke(); return; }
+  const bite = p.fish.s === "bite", reel = p.fish.s === "reel";
+  const fx = p.fish.fx + (reel ? Math.sin(t * 9) * 1.5 : 0);
+  const fy = p.fish.fy + (bite ? 1.5 + Math.sin(t * 22) * 1 : Math.sin(t * 2.4) * 0.7);
+  if (reel) ctx.lineTo(fx, fy); else ctx.quadraticCurveTo((tx + fx) / 2, Math.max(ty, fy) + 6, fx, fy);
+  ctx.stroke();
+  if (reel) { // splashing
+    ctx.strokeStyle = "rgba(220, 240, 255, 0.8)";
+    ctx.beginPath(); ctx.ellipse(fx, fy + 1, 4 + Math.sin(t * 12) * 1.5, 1.6, 0, 0, Math.PI * 2); ctx.stroke();
+    return;
+  }
+  if (bite) { ctx.strokeStyle = "rgba(220, 240, 255, 0.8)"; ctx.beginPath(); ctx.ellipse(fx, fy + 1, 5, 2, 0, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.fillStyle = "#f4f1ea"; ctx.fillRect(Math.round(fx) - 1, Math.round(fy) - 2, 2, 2);
+  ctx.fillStyle = "#e0313b"; ctx.fillRect(Math.round(fx) - 1, Math.round(fy) - 3, 2, 1);
 }
 
 function label(ctx, text, x, y, dpr, mine, pic) {

@@ -75,6 +75,7 @@ class Backend:
         vip=None,
         city=None,
         plaza=None,
+        fishing=None,
     ):
         self.guild = guild
         self.member = member
@@ -88,6 +89,7 @@ class Backend:
         self.vip = vip  # core.web.vip.WebVip
         self.city = city  # core.web.city.WebCity
         self.plaza = plaza  # core.city.chat.PlazaChat (the Plaza's chat, tied to a Discord channel)
+        self.fishing = fishing  # core.city.fishing.Fishing (fishing at the ends of the piers)
 
 
 def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sessions | None = None) -> FastAPI:
@@ -469,6 +471,40 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Me = await CityCall(lambda: City().PlazaMe(Member))
         Me["chat"] = await backend.plaza.Status(Member.guild) if backend.plaza else {"on": False}
         return Me
+
+    def Fishing():
+        if not backend.fishing:
+            raise HTTPException(503, "La pesca no está disponible.")
+        return backend.fishing
+
+    @app.get("/api/plaza/fish")
+    async def FishState(request: Request):
+        Member = await CurrentMember(request)
+        return await Fishing().State(Member.guild.id, Member.id)
+
+    @app.post("/api/plaza/fish/{action}")
+    async def FishAction(request: Request, action: str):
+        Member = await CurrentMember(request)
+        F, G, U = Fishing(), Member.guild.id, Member.id
+        Data = await Body(request)
+        if action == "cast":
+            return await CityCall(lambda: F.Cast(G, U, Data.get("power"), Data.get("night")))
+        if action == "hook":
+            return await CityCall(lambda: F.Hook(G, U, Data.get("cast")))
+        if action == "land":
+            Out = await CityCall(lambda: F.Land(G, U, Data.get("cast"), Data.get("ok") is True))
+            if Out.get("landed") and Out["fish"]["rarity"] in ("epico", "legendario") and backend.plaza:
+                try:
+                    await backend.plaza.Announce(Member.guild.id, f"🎣 ¡{Member.display_name} pescó: {Out['fish']['name']} "
+                                                                  f"({Out['fish']['rarity_name'].lower()}), {Out['size']} cm!")
+                except Exception:
+                    pass  # the catch counts even if the chat can't say it
+            return Out
+        if action == "sell":
+            return await CityCall(lambda: F.Sell(G, U))
+        if action == "upgrade":
+            return await CityCall(lambda: F.Upgrade(G, U))
+        raise HTTPException(404, "No encontrado")
 
     @app.post("/api/plaza/say")
     async def PlazaSay(request: Request):

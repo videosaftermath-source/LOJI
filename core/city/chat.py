@@ -187,6 +187,22 @@ class PlazaChat:
                 raise ChatError("Discord no aceptó el mensaje. Prueba otra vez.", 502)
         return Message
 
+    async def Announce(self, guild_id: int, text: str):
+        """A message from the Plaza itself (a legendary catch...): in the channel and in the Plaza's chat."""
+        Doc = await self.Get(guild_id)
+        if not Doc:
+            return
+        Mid = None
+        if self.bot:
+            try:
+                Sent = await discord.Webhook.partial(Doc["webhook_id"], Doc["webhook_token"], client=self.bot).send(
+                    text, username=WEBHOOK_NAME, allowed_mentions=discord.AllowedMentions.none(), wait=True)
+                Mid = str(Sent.id)
+            except discord.HTTPException as e:
+                logger.warning(f"[Plaza] announce failed: {e}")
+        await self.Push({"t": "say", "id": "plaza", "name": WEBHOOK_NAME, "avatar": None, "text": text[:FROM_DISCORD_MAX],
+                         "from": "plaza", "mid": Mid, "ts": int(time.time() * 1000)})
+
     # ---------------- Discord -> Plaza ----------------
     def IsOurs(self, doc: dict, message) -> bool:
         return message.webhook_id is not None and message.webhook_id == doc.get("webhook_id")
