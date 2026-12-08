@@ -426,6 +426,49 @@ def square():
             stone_lantern(x, 259)
 
 
+
+def mine(cx, y):
+    """La boca de las vías: stairs down into the tunnels under the city, a timber frame with its sign, the rails coming
+    up out of the dark and a mine cart parked by them. Opens Las vías del Sótano (/plaza/vias)."""
+    with on(GROUND):
+        shadow(cx, y - 14, 32, 20, 70)
+        R(cx - 27, y - 33, cx + 27, y + 1, STONE[3]); R(cx - 27, y - 33, cx + 27, y - 32, STONE[4])
+        R(cx - 24, y - 30, cx + 24, y - 2, (16, 12, 18))
+        for i in range(7):  # the steps, darker the deeper they go
+            k = i / 6
+            c = tuple(int(a + (b - a) * k) for a, b in zip((112, 104, 116), (22, 18, 26)))
+            yy = y - 3 - i * 4
+            R(cx - 23, yy - 3, cx + 23, yy, c)
+            R(cx - 23, yy - 3, cx + 23, yy - 2, tuple(min(255, v + 22) for v in c))
+        # the rails, up the stairs and out onto the street
+        for rx in (cx - 7, cx + 6):
+            R(rx, y - 30, rx + 1, y + 20, (150, 150, 164)); R(rx + 1, y - 30, rx + 2, y + 20, (90, 90, 104))
+        for sy in range(y + 2, y + 20, 4):
+            R(cx - 11, sy, cx + 11, sy + 2, WOOD[1])
+        light(cx, y - 18, 34, (255, 150, 70), .55)
+    with prop(cx - 34, y - 74, cx + 34, y - 26, base=y - 30):
+        for px in (cx - 27, cx + 24):  # the timber frame
+            R(px, y - 66, px + 4, y - 30, WOOD[2]); R(px, y - 66, px + 1, y - 30, WOOD[3]); R(px + 3, y - 66, px + 4, y - 30, WOOD[0])
+        R(cx - 31, y - 70, cx + 31, y - 64, WOOD[2]); R(cx - 31, y - 70, cx + 31, y - 69, WOOD[4]); R(cx - 31, y - 65, cx + 31, y - 64, WOOD[0])
+        sign_board(cx - 15, y - 61, cx + 15, y - 49, "隧道")
+    lantern(cx - 25, y - 64, 1); lantern(cx + 26, y - 64, 1)
+    with prop(cx + 30, y - 12, cx + 56, y + 10, base=y + 8, block=(cx + 30, y - 6, cx + 56, y + 9)):
+        with on(GROUND):
+            shadow(cx + 43, y + 8, 14, 3)
+        # a mine cart, seen from above and a little in front
+        R(cx + 31, y - 10, cx + 55, y + 6, DARKWOOD[0])
+        R(cx + 32, y - 9, cx + 54, y + 5, WOOD[2])
+        R(cx + 34, y - 7, cx + 52, y - 1, (30, 24, 28))
+        for gx in range(cx + 35, cx + 52, 4):
+            R(gx, y - 6, gx + 2, y - 3, (60, 56, 64))
+        R(cx + 32, y + 1, cx + 54, y + 2, (40, 40, 48)); R(cx + 32, y - 9, cx + 54, y - 8, (40, 40, 48))
+        for wx in (cx + 33, cx + 51):
+            R(wx, y + 5, wx + 3, y + 9, (22, 22, 28))
+        P(cx + 33, y - 8, GOLD[2]); P(cx + 53, y - 8, GOLD[2])
+    walk(cx - 27, y - 33, cx + 27, y - 4, ok=False)
+    DOORS.append({"x": cx - 22, "y": y - 6, "w": 44, "h": 10, "to": "/plaza/vias", "label": "Las vías del Sótano", "icon": "🛤️"})
+
+
 def wishing_tree(x, y):
     """An old plum tree full of blossom, with red wish ribbons."""
     R(x - 4, y - 34, x + 4, y, WOOD[1]); R(x - 4, y - 34, x - 2, y, WOOD[2]); R(x + 2, y - 30, x + 4, y, WOOD[0])
@@ -952,6 +995,7 @@ def Build():
     LIGHTS.clear(); PROPS.clear(); DOORS.clear(); WALK[:] = False
     street()
     square()
+    mine(352, 262)
     tailor(0, 104)
     noodles(110, 262)
     casino(270, 446)

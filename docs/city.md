@@ -156,6 +156,27 @@ Al final de los dos muelles del puerto puedes pescar («Pescar» cuando llegas a
   nunca con Jade, porque los peces se convierten en monedas.
 - Los demás te ven pescando: la caña, el flotador, la pelea y lo que sacas.
 
+### Las vías del Sótano
+
+En la calle de la Plaza hay una boca de mina (el letrero 隧道). «Entrar» lleva a `/plaza/vias`: bajas en vagoneta por
+los túneles, visto desde detrás, con tu avatar dentro.
+
+- **Curvas:** antes de cada una parpadea un farol rojo con flecha. Inclínate hacia ese lado (← →, o los botones ◀ ▶)
+  hasta que acabe. Sin inclinarte, o hacia el otro lado, vuelcas.
+- **Trucos en las rectas:** saltar (espacio), giro en el aire (← o → mientras saltas), de pie (↑: todo vale x1,5),
+  agacharse (mantén ↓) para pasar bajo las vigas bajas, saludar (Q, nunca en una curva) y, si te inclinas en una
+  recta, vas sobre una rueda. Las linternas que cuelgan sobre la vía se cogen saltando o de pie.
+- **Combo:** cada truco antes de 4 s sube el multiplicador, hasta x3.
+- **Estaciones:** cada tramo (300 traviesas) acaba en una estación: +50 puntos y eliges bajarte (te llevas todo) o
+  seguir, más rápido. Si vuelcas, pierdes la mitad de lo que ganaste desde la última estación.
+- **Monedas:** 1 por cada 10 puntos, hasta 1.500 al día (aparte de la pesca). El servidor comprueba que la
+  puntuación cuadre con lo que duró la partida.
+- **Ranking semanal** (top 10, semana ISO del día de la economía) y tu récord personal. Quien pasa a ser primero de
+  la semana se anuncia en el chat de la Plaza.
+- Código: `core/city/cart.py` (servidor, colecciones `plaza_cart` y `plaza_cart_week`), `web/src/pages/plaza/Cart.jsx`
+  y `track.js` (el túnel sale de una semilla que da el servidor). La boca de mina se dibuja en `core/city/plaza.py`
+  (`mine()`); tras cambiarla, `python -m core.city.plaza`.
+
 ## En Discord
 
 - `/casa [miembro] [cual]`: una foto de tu casa (o la de alguien) tal y como está ahora, con quien esté dentro.
@@ -218,6 +239,6 @@ Al final de los dos muelles del puerto puedes pescar («Pescar» cuando llegas a
 
 1. Avatares: posturas (sentado en sofás y sillas, de lado).
 2. Un comando en Discord que te manda una imagen de tu casa tal y como está ahora.
-3. La Plaza: personajes que pasean, mascotas y un minijuego de vagonetas en un túnel (en su propio escenario).
+3. La Plaza: personajes que pasean y mascotas.
 4. Subastas y compraventa de parcelas.
 5. Funciones del Consejo Supremo, el Emperador y el Museo.
