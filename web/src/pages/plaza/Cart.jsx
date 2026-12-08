@@ -403,7 +403,8 @@ function draw(ctx, w, h, G, me) {
   const xs = [0];
   let dx = -here.curve * frac * CURVE_K;
   for (let i = 0; i <= DRAW; i++) { xs.push(xs[i] + dx); dx += (G.track[base + i]?.curve || 0) * CURVE_K; }
-  const dzOf = (i) => i - frac + NEAR;
+  // never at or behind the camera: the nearest ring would turn inside out and cover the screen
+  const dzOf = (i) => Math.max(0.3, i - frac + NEAR);
   const xAt = (i) => { const a = Math.floor(i), t = i - a; return xs[a] + ((xs[a + 1] ?? xs[a]) - xs[a]) * t; };
   const P = (x, y, i) => { const s = F / dzOf(i); return [cx + (x + xAt(i) * 10) * s, hy + (CAM_H - y) * s]; };
 
