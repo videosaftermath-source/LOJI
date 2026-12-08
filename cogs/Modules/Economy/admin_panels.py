@@ -671,7 +671,7 @@ async def SpeciesEmbed(guild: discord.Guild) -> discord.Embed:
                     break
                 Text += ("\n" if Text else "") + Line
             embed.add_field(name=f"{Info['stars']} {Info['label']} ({len(Lines)}/{MAX_SPECIES_PER_RARITY})", value=Text, inline=False)
-    embed.set_footer(text=f"{len(All)}/{MAX_SPECIES} · 🔒 = exclusiva · ⏸️ = pausada (no sale en el gacha) · Regala con /eco-admin regalar-mascota")
+    embed.set_footer(text=f"{len(All)}/{MAX_SPECIES} · 🔒 = exclusiva · ⏸️ = pausada (no sale en el gacha) · Regala con /eco-gm regalar-mascota")
     return embed
 
 
@@ -1032,7 +1032,7 @@ class BannerPanel(Panel):
     async def AddPets(self, interaction: discord.Interaction, _):
         Species = [S for S in await Eco().pets.AllSpecies(interaction.guild.id) if S.get("enabled")]
         if not Species:
-            return await Fail(interaction, "No hay especies activas. Créalas en `/eco-admin mascotas`.")
+            return await Fail(interaction, "No hay especies activas. Créalas en `/eco-gm mascotas`.")
         View = Panel(self.author)
         ById = {S["species_id"]: S for S in Species}
         for Select in RaritySelects(Species, "Añadir", multiple=True):

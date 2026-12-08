@@ -448,17 +448,24 @@ class EconomyAdmin(commands.Cog):
         Quests = await Eco().quests.List(ctx.guild.id)
         await ctx.send(embed=await QuestsEmbed(ctx.guild), view=QuestsPanel(ctx.author, Quests), ephemeral=True)
 
-    @eco_admin.command(name="mascotas", description="Crear y editar las especies de mascotas")
-    @Permissions("Admin")
+    # The economy game master (a role chosen in /config → Permisos) runs the gacha and
+    # the pets without being an admin. No default_permissions, so the role can see it.
+    @commands.hybrid_group(name="eco-gm", description="Game Master de economía: gacha y mascotas")
+    @commands.guild_only()
+    async def eco_gm(self, ctx: commands.Context):
+        pass
+
+    @eco_gm.command(name="mascotas", description="Crear y editar las especies de mascotas")
+    @Permissions("EcoMaster")
     async def mascotas(self, ctx: commands.Context):
         from cogs.Modules.Economy.admin_panels import SpeciesEmbed, SpeciesPanel
 
         All = await Eco().pets.AllSpecies(ctx.guild.id)
         await ctx.send(embed=await SpeciesEmbed(ctx.guild), view=SpeciesPanel(ctx.author, All), ephemeral=True)
 
-    @eco_admin.command(name="regalar-mascota", description="Regalarle una mascota a alguien (para pruebas o premios)")
+    @eco_gm.command(name="regalar-mascota", description="Regalarle una mascota a alguien (para pruebas o premios)")
     @app_commands.describe(usuario="A quién", especie="Qué especie")
-    @Permissions("Admin")
+    @Permissions("EcoMaster")
     async def regalar_mascota(self, ctx: commands.Context, usuario: discord.Member, especie: str):
         Config = await EcoConfig().Get(ctx.guild.id)
         try:
@@ -481,8 +488,8 @@ class EconomyAdmin(commands.Cog):
             if current.lower() in S["name"].lower()
         ][:25]
 
-    @eco_admin.command(name="gacha", description="Crear y editar los banners del gacha")
-    @Permissions("Admin")
+    @eco_gm.command(name="gacha", description="Crear y editar los banners del gacha")
+    @Permissions("EcoMaster")
     async def gacha(self, ctx: commands.Context):
         from cogs.Modules.Economy.admin_panels import BannersEmbed, BannersPanel
 

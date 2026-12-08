@@ -53,38 +53,12 @@ class ConfigMenu(discord.ui.Select):
         if selection == "Permissions":
             from cogs.Configuration.Components.Permissions import (
                 PermissionsEmbed,
-                PermissionsUpdate,
-            )
-            from cogs.Configuration.Components.AdvancedPermissions import (
-                PermissionsDropdown,
+                PermissionsItems,
             )
 
             embed = await PermissionsEmbed(interaction, Config, embed)
-            view.add_item(
-                PermissionsUpdate(
-                    interaction.user,
-                    "staffrole",
-                    [
-                        role
-                        for role in interaction.guild.roles
-                        if role.id in Config.get("Permissions", {}).get("staffrole", [])
-                        or None
-                    ],
-                )
-            )
-            view.add_item(
-                PermissionsUpdate(
-                    interaction.user,
-                    "adminrole",
-                    [
-                        role
-                        for role in interaction.guild.roles
-                        if role.id in Config.get("Permissions", {}).get("adminrole", [])
-                        or None
-                    ],
-                )
-            )
-            view.add_item(PermissionsDropdown(interaction.user))
+            for Item in PermissionsItems(interaction.user, interaction.guild, Config):
+                view.add_item(Item)
         elif selection == "Edit Profile":
             from cogs.Configuration.Components.WLite import WLiteOption, WLiteEmbed
 
@@ -365,7 +339,7 @@ def Options(Config: dict = None):
         discord.SelectOption(label="Módulos", value="Modules", emoji=f"{Emojis.modules}",
                              description="Activa o desactiva cada sistema del bot"),
         discord.SelectOption(label="Permisos", value="Permissions", emoji=f"{Emojis.settings_page}",
-                             description="Qué roles son staff y administración para el bot"),
+                             description="Roles de staff, administración y Game Master de economía"),
         discord.SelectOption(label="Jerarquía", value="Hierarchy", emoji=f"{Emojis.hierarchy}",
                              description="El orden de rangos para ascensos y sanciones"),
         discord.SelectOption(label="Perfil del bot", value="Edit Profile", emoji=f"{Emojis.pen}",
