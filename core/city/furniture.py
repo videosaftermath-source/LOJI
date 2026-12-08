@@ -313,10 +313,19 @@ def neon_sofa(m, w=3, c=(110, 70, 180)):
 
 
 def pod_bed(m):
-    m.box(1, 1, 1, 2 * T - 1, 3 * T - 1, 5, (30, 28, 44))
-    m.box(2, 2, 5, 2 * T - 2, 3 * T - 2, 6, (70, 60, 120))
+    # a light shell with a hood over the head end, so it reads on the dark penthouse floor (day and night)
+    SHELL, EDGE = (214, 218, 234), (150, 156, 182)
+    m.box(1, 1, 1, 2 * T - 1, 3 * T - 1, 4, SHELL)
+    m.box(1, 1, 1, 2 * T - 1, 3 * T - 1, 2, EDGE)
+    m.box(2, 2, 4, 2 * T - 2, 3 * T - 2, 5, (120, 104, 214))
+    m.box(2, 10, 5, 2 * T - 2, 3 * T - 2, 6, (80, 140, 236))
+    m.box(3, 3, 5, 2 * T - 3, 7, 7, (240, 240, 252))
+    for x0 in (1, 2 * T - 3):
+        m.box(x0, 1, 4, x0 + 2, 10, 12, SHELL)
+    m.box(1, 1, 4, 2 * T - 1, 3, 12, SHELL)
+    m.box(1, 1, 12, 2 * T - 1, 10, 13, SHELL)
+    m.box(1, 9, 11, 2 * T - 1, 10, 12, CYAN, glow="neon")
     m.box(1, 3 * T - 1, 1, 2 * T - 1, 3 * T, 2, CYAN, glow="neon")
-    m.box(3, 3, 6, 2 * T - 3, 7, 8, (200, 200, 230))
 
 
 def led_tree(m, seed=2):
