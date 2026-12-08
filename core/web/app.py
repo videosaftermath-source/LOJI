@@ -76,6 +76,7 @@ class Backend:
         city=None,
         plaza=None,
         fishing=None,
+        cart=None,
     ):
         self.guild = guild
         self.member = member
@@ -90,6 +91,7 @@ class Backend:
         self.city = city  # core.web.city.WebCity
         self.plaza = plaza  # core.city.chat.PlazaChat (the Plaza's chat, tied to a Discord channel)
         self.fishing = fishing  # core.city.fishing.Fishing (fishing at the ends of the piers)
+        self.cart = cart  # core.city.cart.Cart (las vías del Sótano, the mine cart ride)
 
 
 def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sessions | None = None) -> FastAPI:
@@ -504,6 +506,36 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
             return await CityCall(lambda: F.Sell(G, U))
         if action == "upgrade":
             return await CityCall(lambda: F.Upgrade(G, U))
+        raise HTTPException(404, "No encontrado")
+
+    def Cart():
+        if not backend.cart:
+            raise HTTPException(503, "Las vías no están disponibles.")
+        return backend.cart
+
+    @app.get("/api/plaza/cart")
+    async def CartState(request: Request):
+        Member = await CurrentMember(request)
+        return await Cart().State(Member.guild.id, Member.id)
+
+    @app.post("/api/plaza/cart/{action}")
+    async def CartAction(request: Request, action: str):
+        Member = await CurrentMember(request)
+        C, G, U = Cart(), Member.guild.id, Member.id
+        Data = await Body(request)
+        if action == "start":
+            return await CityCall(lambda: C.Start(G, U))
+        if action == "finish":
+            Avatar = getattr(getattr(Member, "display_avatar", None), "url", None)
+            Out = await CityCall(lambda: C.Finish(G, U, Data.get("run"), Data.get("score"), Data.get("stations"),
+                                                  name=Member.display_name, avatar=Avatar))
+            if Out.get("top_of_week") and backend.plaza:
+                try:
+                    await backend.plaza.Announce(G, f"🛤️ ¡{Member.display_name} va primero esta semana en las vías del Sótano: "
+                                                    f"{Out['score']:,} puntos!".replace(",", "."))
+                except Exception:
+                    pass
+            return Out
         raise HTTPException(404, "No encontrado")
 
     @app.post("/api/plaza/say")
