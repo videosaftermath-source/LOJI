@@ -134,6 +134,25 @@ tiendas, unas terrazas de madera y el puerto. Ves a todos los que están dentro 
 - Si abres la Plaza en otra ventana, la primera se cierra. Caben 60 personas a la vez.
 - Si la conexión falla, sigues paseando solo y la página vuelve a intentarlo.
 
+### La pesca
+
+Al final de los dos muelles del puerto puedes pescar («Pescar» cuando llegas al final).
+
+1. **Lanzar:** mantén pulsado (o la barra espaciadora) y suelta. Cuanto más lejos, más hondo: más fácil que salga
+   un pez raro.
+2. **Esperar:** cuando pique sale «❗ ¡Pica!». Toca a tiempo: si tiras antes, el pez se asusta.
+3. **Pelear:** mantén pulsado para subir la zona verde y suelta para bajarla. Si el pez está dentro, se llena la
+   barra de la derecha; si se escapa, baja. Cada pez se mueve a su manera.
+4. El pez va a tu **cesta** (máximo 30). En 🧺 los vendes por monedas.
+
+- 20 peces, de común a legendario. Algunos solo salen de día o de noche (según el ☀/☾ que tengas puesto).
+- Los épicos y legendarios se anuncian en el chat de la Plaza (y en Discord, si está unido).
+- **Caña:** una para todos. Nivel 2 por 1.000 monedas, nivel 3 por 1.500. Cada nivel agranda la zona verde, hace que
+  piquen antes y sube lo que puedes vender al día: 1.500, 2.000 y 2.500 monedas. Lo que no cabe se queda en la cesta
+  para el día siguiente (el día es el de la economía, `activity.utc_offset`). Las cañas solo se pagan con monedas,
+  nunca con Jade, porque los peces se convierten en monedas.
+- Los demás te ven pescando: la caña, el flotador, la pelea y lo que sacas.
+
 ## En Discord
 
 - `/casa [miembro] [cual]`: una foto de tu casa (o la de alguien) tal y como está ahora, con quien esté dentro.
@@ -182,6 +201,11 @@ tiendas, unas terrazas de madera y el puerto. Ves a todos los que están dentro 
   `/api/plaza/me` y `/api/plaza/mini/{id}.png`. Lo «en vivo» es un Durable Object de Cloudflare (`web/worker/plaza.js`,
   ruta `/api/plaza/live`, WebSocket): el Worker pregunta al bot quién eres y el objeto reenvía a los demás hacia dónde
   caminas y tus reacciones. Cada navegador calcula el camino (A*, `web/src/pages/plaza/engine.js`).
+- La pesca: `core/city/fishing.py` (peces, cañas, lanzar / picar / pelear / vender, colección `plaza_fishing`) y
+  `core/city/fish_art.py` (los dibujos, `python -m core.city.fish_art` → `web/public/plaza/fish.png`). El servidor
+  elige el pez y cuándo pica; la página solo sabe cómo pelea, y el servidor comprueba que la pelea durase lo que
+  ese pez pide. Rutas `GET /api/plaza/fish` y `POST /api/plaza/fish/{cast,hook,land,sell,upgrade}`. La página:
+  `web/src/pages/plaza/Fishing.jsx`.
 - El chat de la Plaza: `core/city/chat.py` (filtro, webhook, colección `plaza_chat`) y `cogs/Modules/plaza.py`
   (`/plaza chat`, mensajes y borrados del canal). La web escribe con `POST /api/plaza/say`: el bot lo revisa y lo
   manda al webhook, y el Worker se lo pasa a la sala en vivo. Lo que pasa en el canal llega a la sala con
@@ -191,6 +215,6 @@ tiendas, unas terrazas de madera y el puerto. Ves a todos los que están dentro 
 
 1. Avatares: posturas (sentado en sofás y sillas, de lado).
 2. Un comando en Discord que te manda una imagen de tu casa tal y como está ahora.
-3. La Plaza: personajes que pasean, mascotas, pesca en los muelles y un minijuego de vagonetas en un túnel.
+3. La Plaza: personajes que pasean, mascotas y un minijuego de vagonetas en un túnel (en su propio escenario).
 4. Subastas y compraventa de parcelas.
 5. Funciones del Consejo Supremo, el Emperador y el Museo.

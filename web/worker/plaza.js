@@ -6,6 +6,7 @@
 // Messages (JSON), browser -> Plaza:
 //   {t: "move", x, y, tx, ty}  where you are and where you're walking to (each browser finds the path itself)
 //   {t: "emote", e}           a reaction from EMOTES, or "wave"
+//   {t: "fish", s, side, fx, fy}  fishing at a pier's end (s: idle, wait, bite, reel, off); {t: "catch", f} what you caught
 // Plaza -> browser:
 //   {t: "hi", me, people, chat}  on arrival: everyone who's here, and the last chat messages
 //   {t: "join", p} {t: "leave", id} {t: "move", id, x, y, tx, ty} {t: "emote", id, e}
@@ -18,6 +19,7 @@ const EMOTES = new Set(["wave", "❤️", "😂", "😮", "👍", "🎉", "😢"
 const SIZE = [1024, 640];
 const MAX_PEOPLE = 60;
 const BURST = 12; // messages allowed per 4 seconds per person
+const FISH_STATES = new Set(["idle", "wait", "bite", "reel", "off"]);
 const HISTORY = 50; // chat messages kept for whoever arrives
 
 const num = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : null);
@@ -116,6 +118,16 @@ export class Plaza {
     } else if (m?.t === "emote" && EMOTES.has(m.e)) {
       ws.serializeAttachment(me);
       this.broadcast({ t: "emote", id: me.id, e: m.e }, ws);
+    } else if (m?.t === "fish" && FISH_STATES.has(m.s)) {
+      // fishing at the end of a pier: others see the rod, the float and the fight
+      const side = m.side === "left" ? "left" : "right";
+      const fx = num(m.fx, SIZE[0]), fy = num(m.fy, SIZE[1]);
+      me.fish = m.s === "off" ? null : { s: m.s, side, fx, fy };
+      ws.serializeAttachment(me);
+      this.broadcast({ t: "fish", id: me.id, s: m.s, side, fx, fy }, ws);
+    } else if (m?.t === "catch" && typeof m.f === "string") {
+      ws.serializeAttachment(me);
+      this.broadcast({ t: "catch", id: me.id, f: m.f.slice(0, 48) }, ws);
     } else if (m?.t === "ping") {
       ws.serializeAttachment(me);
       this.send(ws, { t: "pong" });
@@ -142,7 +154,7 @@ export class Plaza {
 }
 
 function Public(p) {
-  return { id: p.id, name: p.name, v: p.v, avatar: p.avatar, x: p.x, y: p.y, tx: p.tx, ty: p.ty };
+  return { id: p.id, name: p.name, v: p.v, avatar: p.avatar, x: p.x, y: p.y, tx: p.tx, ty: p.ty, fish: p.fish || null };
 }
 
 // Only Discord's picture server (the page draws these pictures).
