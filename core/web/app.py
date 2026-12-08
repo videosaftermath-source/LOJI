@@ -7,6 +7,7 @@ Routes:
   POST /api/auth/start      -> {url}: where to log in on Discord (the website goes there itself)
   GET  /api/auth/callback   -> (old) Discord sent you back here; we open your session
   POST /api/auth/finish     -> {code, state}: the /entrar page hands over what Discord sent; we open your session
+  POST /api/me/tutorial     -> {name: "web" | "ciudad"}: that guide of Xiao Yue has been seen
   POST /api/auth/logout
   GET  /api/me              -> your profile (coins, points, rank, staff/admin)
   GET  /api/members/{id}    -> someone's profile (same data as /api/me, without their access)
@@ -56,6 +57,8 @@ COOKIE = "loji_session"
 FRESH = timedelta(hours=72)  # admin actions need a login this recent
 RELOGIN = "Por seguridad, vuelve a iniciar sesión para hacer cambios (cada 72 horas)."
 STATE = "loji_state"
+TUTORIALS = "web_tutorials"
+GUIDES = ("web", "ciudad")  # Xiao Yue's guides: the website and the city
 SECRET_HEADER = "x-loji-secret"
 
 
@@ -206,7 +209,20 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Member = await CurrentMember(request)
         Guild = backend.guild()
         Data = await P.Build(db, Guild, Member, await backend.config(), await backend.levels(), backend.badges)
+        Seen = await db[TUTORIALS].find_one({"_id": f"{Member.guild.id}:{Member.id}"}) or {}
+        Data["tutorials"] = sorted(Seen.get("seen") or {})
         return await WithHouse(Data, Member)
+
+    @app.post("/api/me/tutorial")
+    async def TutorialSeen(request: Request):
+        """Xiao Yue's guides: once one is finished (or skipped) it doesn't open by itself again, on any device."""
+        Member = await CurrentMember(request)
+        Name = str((await Body(request)).get("name") or "")
+        if Name not in GUIDES:
+            raise HTTPException(400, "Esa guía no existe")
+        await db[TUTORIALS].update_one({"_id": f"{Member.guild.id}:{Member.id}"},
+                                       {"$set": {f"seen.{Name}": datetime.now(timezone.utc)}}, upsert=True)
+        return {"ok": True}
 
     async def WithHouse(data: dict, member) -> dict:
         if backend.city:

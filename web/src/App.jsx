@@ -8,6 +8,8 @@ import Disclosure from "./components/Disclosure.jsx";
 import Money from "./components/Money.jsx";
 import SoundToggle from "./components/SoundToggle.jsx";
 import Petals from "./components/Petals.jsx";
+import Guide from "./components/Guide.jsx";
+import { GUIDES } from "./components/guides.js";
 import { useSmoothScroll } from "./smooth.js";
 import Home from "./pages/Home.jsx";
 import Profile from "./pages/Profile.jsx";
@@ -110,6 +112,20 @@ export default function App() {
     setMe((m) => (m ? { ...m, coins: { ...m.coins, balance } } : m));
   }, []);
 
+  // Xiao Yue's guides: the web's the first time you come in, the city's the first time you open /ciudad; «?» calls her back
+  const [guide, setGuide] = useState(null);
+  const seen = me?.tutorials || [];
+  useEffect(() => {
+    if (!me || guide) return;
+    if (!seen.includes("web")) setGuide("web");
+    else if (location.pathname === "/ciudad" && !seen.includes("ciudad")) setGuide("ciudad");
+  }, [me, guide, location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  const guideDone = useCallback((name) => {
+    setGuide(null);
+    setMe((m) => (m && !(m.tutorials || []).includes(name) ? { ...m, tutorials: [...(m.tutorials || []), name] } : m));
+    api("/me/tutorial", { method: "POST", body: { name } }).catch(() => {});
+  }, []);
+
   const logout = async () => {
     await api("/auth/logout", { method: "POST" }).catch(() => {});
     setMe(null);
@@ -136,6 +152,7 @@ export default function App() {
                 {me.avatar && <img className="avatar xs" src={me.avatar} alt="" />}
                 <span className="me-name">{me.name}</span>
               </Link>
+              <button className="icon-btn guide-help" onClick={() => setGuide(location.pathname === "/ciudad" ? "ciudad" : "web")} title="Ayuda de Xiao Yue" aria-label="Ayuda">?</button>
               <SoundToggle />
               <button className="icon-btn" onClick={logout} title="Salir" aria-label="Salir">
                 <Icon.logout className="ico" />
@@ -188,6 +205,7 @@ export default function App() {
           </footer>
         </main>
       </div>
+      {me && guide && <Guide key={guide} steps={GUIDES[guide](me)} onDone={() => guideDone(guide)} />}
     </MeContext.Provider>
   );
 }

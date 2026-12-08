@@ -288,3 +288,16 @@ def test_an_old_login_state_expires(monkeypatch):
     Now = T.time()
     monkeypatch.setattr(T, "time", lambda: Now + 3600)
     assert other.post("/api/auth/finish", json={"code": "good", "state": State}).json() == {"error": "login"}
+
+
+def test_xiao_yues_guides_are_remembered():
+    client, _, _ = Setup(user_id=10)
+    Login(client)
+    assert client.get("/api/me").json()["tutorials"] == []
+    assert client.post("/api/me/tutorial", json={"name": "web"}).json() == {"ok": True}
+    assert client.post("/api/me/tutorial", json={"name": "web"}).status_code == 200  # twice is fine
+    assert client.post("/api/me/tutorial", json={"name": "ciudad"}).status_code == 200
+    assert client.get("/api/me").json()["tutorials"] == ["ciudad", "web"]
+    assert client.post("/api/me/tutorial", json={"name": "otra"}).status_code == 400
+    other, _, _ = Setup(user_id=11)
+    assert other.post("/api/me/tutorial", json={"name": "web"}).status_code == 401
