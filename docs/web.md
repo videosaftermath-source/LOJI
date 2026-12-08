@@ -191,6 +191,9 @@ Cada sección tiene su canción, en bucle y a volumen bajo:
 | Entrada (sin sesión) | Paz eterna |
 | Perfil | La canción de cuna del campesino |
 | Ciudad | Al azar: Zen, Festival de la luna o Linternas en el cielo |
+| Plaza | Al azar: Linternas en el cielo o Festival de la luna |
+| Puesto de ramen | Ramen Rush Hour |
+| Las vías del Sótano | High Heat Noodle Rush |
 | Casas | Juramento del jardín de los melocotones |
 | Avatar | Flores de loto |
 | Casino | Al azar: Tres reyes o Dinastía |
@@ -200,8 +203,9 @@ Cada sección tiene su canción, en bucle y a volumen bajo:
 | Staff | Las formas de razonar |
 
 - La música empieza con el primer toque o clic, porque los navegadores no dejan sonar una página sola.
-- El botón de sonido de arriba la apaga, junto con los sonidos del casino.
+- El botón de sonido de arriba la apaga, junto con los efectos de sonido (casino, vías, ramen; todos sintetizados en `web/src/sound.js`).
 - Mientras suena el tocadiscos de una casa, la música de fondo se calla.
 - Las canciones están en `web/music/*.m4a` y se guardan en Workers KV (binding `MUSIC`), porque no caben dentro del Worker.
+- Las canciones se pasan a AAC 80 kbps y a un volumen parecido (unos −17 a −20 LUFS; las de los minijuegos, −20 para que se oigan los efectos), p. ej. con `ffmpeg -af loudnorm=I=-20:TP=-2`.
 - Si cambias una canción, súbela con `npm run music:upload` (dentro de `web/`).
 - Qué canción va en cada sección se decide en `web/src/music.js`.

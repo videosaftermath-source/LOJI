@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api.js";
+import { ramenSfx } from "../../sound.js";
 import { BOWL_MIN, BOWLS, BROTHS, INGREDIENTS, MISTAKES, NAMES, SHORT, coins, count, crossTime, recipe, tipOf } from "./ramen.js";
 import "../staff/staff.css";
 import "../city/city.css";
@@ -139,6 +140,7 @@ export default function Ramen() {
     try {
       const r = await api("/plaza/ramen/start", { method: "POST", body: {} });
       game.current = newShift(r.seed, r.shift);
+      ramenSfx.start();
       setHud(hudOf(game.current));
       setPhase("play");
       // on a phone the kitchen, the order and the buttons together; on a big screen the kitchen in the middle
@@ -289,6 +291,7 @@ function add(G, name, fly) {
   const B = G.bowl;
   if (B.x < 18 || G.t - B.born < BOWL_MIN) { popup(G, "Espera al cuenco", B.x < 18 ? 40 : B.x, BY - 40, "#ffd88a"); return; }
   if (fly) G.fly.push({ name, ...SOURCE[name], t: 0 });
+  (BROTHS.includes(name) ? ramenSfx.pour : ramenSfx.drop)();
   if (count(B.items, name) >= count(B.order.items, name)) {
     const extra = count(B.order.items, name) > 0;
     B.items.push(name);
@@ -302,13 +305,15 @@ function add(G, name, fly) {
 function serve(G) {
   const got = 5 + tipOf(G.streak);
   G.log += "O"; G.made += 1; G.streak += 1;
+  ramenSfx.serve(got - 5);
   popup(G, got > 5 ? `+${got} (propina)` : `+${got}`, G.bowl.x, BY - 30, "#ffd34d");
   G.leaving.push({ ...G.bowl, how: "served", t: 0 });
   next(G);
 }
 
-function miss(G, why) {
+function miss(G, why, fell = false) {
   G.log += "X"; G.miss += 1; G.streak = 0;
+  (fell ? ramenSfx.spill : ramenSfx.miss)();
   popup(G, why, Math.max(60, Math.min(W - 60, G.bowl.x)), BY - 30, "#ff6b5b");
   G.leaving.push({ ...G.bowl, how: "spill", t: 0 });
   next(G);
@@ -329,7 +334,7 @@ function step(G, dt) {
   if (!G.over) {
     G.belt += v * dt;
     G.bowl.x += v * dt;
-    if (G.bowl.x > END) miss(G, "¡Se te pasó el cuenco!");
+    if (G.bowl.x > END) miss(G, "¡Se te pasó el cuenco!", true);
   }
   for (const L of G.leaving) { L.t += dt; if (L.how === "served") L.x += 300 * dt; }
   G.leaving = G.leaving.filter((L) => (L.how === "served" ? L.x < W + 60 : L.t < 0.7));
