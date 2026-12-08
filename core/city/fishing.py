@@ -43,28 +43,29 @@ RARITY = {  # weight in shallow water, weight in deep water, and how the fight f
 }
 
 # id: (name, rarity, price, size cm (min, max), when ("" any, "noche", "dia"), shape, difficulty 1-5, way it moves)
-# Prices are small on purpose: about 2-3 hours of fishing fill the daily limit of the first rod.
+# Prices: commons 3-6, legendaries 50-65. At a normal pace (about 200 fish an hour) the first rod's daily limit
+# fills in roughly 40 minutes, the third rod's in about an hour.
 FISH = {
-    "sardina": ("Sardina", "comun", 1, (12, 22), "", "fish", 1, "suave"),
-    "caballa": ("Caballa", "comun", 1, (20, 40), "", "fish", 1, "suave"),
-    "carpa-gris": ("Carpa gris", "comun", 2, (25, 55), "", "fish", 2, "suave"),
-    "gobio": ("Gobio", "comun", 1, (8, 15), "", "fish", 1, "saltos"),
-    "calamar": ("Calamar", "comun", 2, (15, 35), "noche", "squid", 2, "saltos"),
-    "dorada": ("Dorada", "poco", 3, (20, 45), "", "fish", 2, "suave"),
-    "lubina": ("Lubina", "poco", 3, (30, 70), "", "fish", 3, "suave"),
-    "pez-globo": ("Pez globo", "poco", 3, (10, 30), "", "round", 2, "flota"),
-    "anguila": ("Anguila", "poco", 4, (40, 100), "noche", "eel", 3, "nerviosa"),
-    "cangrejo-azul": ("Cangrejo azul", "poco", 3, (8, 20), "dia", "crab", 2, "hunde"),
-    "carpa-koi": ("Carpa koi", "raro", 5, (40, 80), "", "fish", 3, "suave"),
-    "pez-luna": ("Pez luna", "raro", 5, (60, 180), "dia", "round", 3, "flota"),
-    "atun-rojo": ("Atún rojo", "raro", 6, (80, 220), "", "fish", 4, "nerviosa"),
-    "medusa-luz": ("Medusa de luz", "raro", 5, (15, 50), "noche", "jelly", 2, "flota"),
-    "koi-dorada": ("Koi dorada", "epico", 10, (50, 90), "", "fish", 4, "saltos"),
-    "pez-linterna": ("Pez linterna", "epico", 10, (20, 45), "noche", "fish", 4, "nerviosa"),
-    "pez-remo": ("Pez remo", "epico", 11, (150, 400), "", "eel", 4, "hunde"),
-    "raya-estrellada": ("Raya estrellada", "epico", 9, (60, 160), "dia", "flat", 3, "saltos"),
-    "pez-dragon": ("Pez dragón", "legendario", 27, (90, 160), "", "eel", 5, "nerviosa"),
-    "koi-celestial": ("Koi celestial", "legendario", 32, (70, 120), "noche", "fish", 5, "saltos"),
+    "sardina": ("Sardina", "comun", 3, (12, 22), "", "fish", 1, "suave"),
+    "caballa": ("Caballa", "comun", 4, (20, 40), "", "fish", 1, "suave"),
+    "carpa-gris": ("Carpa gris", "comun", 5, (25, 55), "", "fish", 2, "suave"),
+    "gobio": ("Gobio", "comun", 3, (8, 15), "", "fish", 1, "saltos"),
+    "calamar": ("Calamar", "comun", 6, (15, 35), "noche", "squid", 2, "saltos"),
+    "dorada": ("Dorada", "poco", 11, (20, 45), "", "fish", 2, "suave"),
+    "lubina": ("Lubina", "poco", 13, (30, 70), "", "fish", 3, "suave"),
+    "pez-globo": ("Pez globo", "poco", 10, (10, 30), "", "round", 2, "flota"),
+    "anguila": ("Anguila", "poco", 15, (40, 100), "noche", "eel", 3, "nerviosa"),
+    "cangrejo-azul": ("Cangrejo azul", "poco", 12, (8, 20), "dia", "crab", 2, "hunde"),
+    "carpa-koi": ("Carpa koi", "raro", 22, (40, 80), "", "fish", 3, "suave"),
+    "pez-luna": ("Pez luna", "raro", 25, (60, 180), "dia", "round", 3, "flota"),
+    "atun-rojo": ("Atún rojo", "raro", 30, (80, 220), "", "fish", 4, "nerviosa"),
+    "medusa-luz": ("Medusa de luz", "raro", 20, (15, 50), "noche", "jelly", 2, "flota"),
+    "koi-dorada": ("Koi dorada", "epico", 40, (50, 90), "", "fish", 4, "saltos"),
+    "pez-linterna": ("Pez linterna", "epico", 42, (20, 45), "noche", "fish", 4, "nerviosa"),
+    "pez-remo": ("Pez remo", "epico", 45, (150, 400), "", "eel", 4, "hunde"),
+    "raya-estrellada": ("Raya estrellada", "epico", 35, (60, 160), "dia", "flat", 3, "saltos"),
+    "pez-dragon": ("Pez dragón", "legendario", 55, (90, 160), "", "eel", 5, "nerviosa"),
+    "koi-celestial": ("Koi celestial", "legendario", 65, (70, 120), "noche", "fish", 5, "saltos"),
 }
 ORDER = list(FISH)  # the sprites in web/public/plaza/fish.png follow this order
 
