@@ -34,6 +34,7 @@ export default function Plaza() {
   const [door, setDoor] = useState(null);
   const [nearSpot, setNearSpot] = useState(null); // the end of a pier you're standing at
   const [fishing, setFishing] = useState(null);
+  const [emotesOpen, setEmotesOpen] = useState(false);
   const fishingRef = useRef(null);
   fishingRef.current = fishing;
   const [chat, setChat] = useState([]);
@@ -301,9 +302,15 @@ export default function Plaza() {
             {door.to ? <button type="button" className="ct-buy" onClick={() => navigate(door.to)}>Entrar</button> : <span className="ct-muted">Muy pronto</span>}
           </div>
         )}
-        <div className="pz-emotes" role="toolbar" aria-label="Reacciones" hidden={!!fishing}>
-          <button type="button" onClick={() => react("wave")} title="Saludar">👋</button>
-          {EMOTES.map((e) => <button type="button" key={e} onClick={() => react(e)}>{e}</button>)}
+        <div className="pz-react" hidden={!!fishing}>
+          {emotesOpen && (
+            <div className="pz-emotes" id="pz-emotes" role="toolbar" aria-label="Reacciones">
+              <button type="button" onClick={() => { react("wave"); setEmotesOpen(false); }} title="Saludar">👋</button>
+              {EMOTES.map((e) => <button type="button" key={e} onClick={() => { react(e); setEmotesOpen(false); }}>{e}</button>)}
+            </div>
+          )}
+          <button type="button" className={`pz-react-btn${emotesOpen ? " on" : ""}`} aria-expanded={emotesOpen} aria-controls="pz-emotes"
+            aria-label="Reacciones" title="Reacciones" onClick={() => setEmotesOpen((o) => !o)}>{emotesOpen ? "✕" : "😊"}</button>
         </div>
         {map && !door && nearSpot === null && !fishing && <p className="ct-hint pz-hint">Toca el suelo para caminar</p>}
         {chatOn.on && chatOpen && (
