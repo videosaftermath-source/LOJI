@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useMe } from "../../App.jsx";
 import { api, formatNumber } from "../../api.js";
 import Money from "../../components/Money.jsx";
+import { PayWith, Price, have, usePay } from "./pay.jsx";
 import { loadAvatarSprites, paint } from "./avatar.js";
 import "../staff/staff.css";
 import "./city.css";
@@ -17,6 +18,8 @@ export default function AvatarPage() {
   const [tab, setTab] = useState("you");
   const [trying, setTrying] = useState(null); // an item from the shop, on the preview
   const [busy, setBusy] = useState(false);
+  const [payChoice, setPay] = usePay();
+  const pay = data?.jade == null ? "monedas" : payChoice; // a bot without jade yet: coins only
   const [notice, setNotice] = useState(null);
 
   const load = useCallback(async () => {
@@ -47,9 +50,9 @@ export default function AvatarPage() {
   const buy = async (c) => {
     setBusy(true); setNotice(null);
     try {
-      const r = await api("/city/avatar/buy", { method: "POST", body: { item: c.id } });
+      const r = await api("/city/avatar/buy", { method: "POST", body: { item: c.id, pay } });
       setBalance?.(r.balance);
-      setData((d) => ({ ...d, balance: r.balance, owned: [...d.owned, c.id] }));
+      setData((d) => ({ ...d, balance: r.balance, jade: r.jade, owned: [...d.owned, c.id] }));
       setTrying(null);
       await save(c.slot === "outfit" ? { outfit: c.id } : { [c.slot]: c.id });
       setNotice({ ok: true, text: `¡${c.name} es tuyo! Ya lo llevas puesto.` });
@@ -69,7 +72,7 @@ export default function AvatarPage() {
           <h1 className="sx-title">Tu avatar</h1>
           <p className="ct-muted">Así te ven en tu casa y en las casas que visitas. Cambiar el cuerpo, la piel, los ojos y el pelo es gratis.</p>
         </div>
-        <span className="sx-stat">Tu saldo <Money value={data.balance} currency={data.currency} /></span>
+        <PayWith pay={pay} setPay={setPay} wallet={data} currency={data.currency} />
       </header>
 
       <div className="av-main">
@@ -81,8 +84,8 @@ export default function AvatarPage() {
               {owned.has(tryC.id) ? (
                 <button className="ct-buy" disabled={busy} onClick={() => { save(tryC.slot === "outfit" ? { outfit: tryC.id } : { [tryC.slot]: tryC.id }); setTrying(null); }}>Ponérmelo</button>
               ) : (
-                <button className="ct-buy" disabled={busy || data.balance < tryC.price || (tryC.line === "vibe" && !data.booster)} onClick={() => buy(tryC)}>
-                  Comprar · <Money value={tryC.price} currency={data.currency} />
+                <button className="ct-buy" disabled={busy || have(data, pay) < tryC.price || (tryC.line === "vibe" && !data.booster)} onClick={() => buy(tryC)}>
+                  Comprar · <Price value={tryC.price} pay={pay} currency={data.currency} />
                 </button>
               )}
               <button className="ct-ghost" onClick={() => setTrying(null)}>Quitar</button>
@@ -134,7 +137,7 @@ export default function AvatarPage() {
                       <button className={trying === c.id ? "on" : ""} onClick={() => setTrying(trying === c.id ? null : c.id)} disabled={locked}>
                         <Mini av={av} look={wear(data.look, c.id)} crop={c.slot !== "outfit"} />
                         <b>{c.name}</b>
-                        <span>{owned.has(c.id) ? "Ya es tuyo" : <><Money value={c.price} currency={data.currency} />{data.balance < c.price && " · te falta"}</>}</span>
+                        <span>{owned.has(c.id) ? "Ya es tuyo" : <><Price value={c.price} pay={pay} currency={data.currency} />{have(data, pay) < c.price && " · te falta"}</>}</span>
                       </button>
                     </li>
                   ))}

@@ -215,3 +215,17 @@
 .hm-songs b { color: var(--gold); width: 20px; text-align: center; }
 .hm-jukebox textarea { width: 100%; box-sizing: border-box; background: rgba(0, 0, 0, 0.25); color: var(--sx-ink); border: 1px solid var(--sx-edge-2); border-radius: 10px; padding: 10px; font: inherit; font-size: 0.85rem; resize: vertical; margin-bottom: 8px; }
 .hm-jukebox .hm-row { display: flex; gap: 8px; }
+
+/* Paying with coins or jade */
+.paywith { display: inline-flex; align-items: center; gap: 6px; padding: 4px; border: 1px solid var(--sx-line, rgba(255,255,255,.12)); border-radius: 999px; background: rgba(0,0,0,.25); font-size: 14px; }
+.paywith-label { color: var(--sx-dim); padding: 0 6px 0 8px; }
+.paywith button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--sx-dim); cursor: pointer; font: inherit; }
+.paywith button:hover { color: var(--sx-ink); }
+.paywith button.on { background: rgba(214, 170, 76, .16); border-color: rgba(214, 170, 76, .55); color: var(--sx-ink); }
+.paywith button.on.is-jade { background: rgba(120, 200, 60, .14); border-color: rgba(140, 214, 70, .6); }
+.paywith button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.paywith-name { font-size: 12px; letter-spacing: .02em; }
+.money.jade .num { color: #a6e35a; }
+img.emoji.jade-icon { width: auto; height: 1.3em; image-rendering: pixelated; vertical-align: -0.2em; }
+@media (max-width: 640px) { .paywith-label { display: none; } }
+.ct-buy .money.jade .num, .ct-danger .money.jade .num { color: inherit; }

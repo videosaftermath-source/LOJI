@@ -20,6 +20,7 @@ from core.economy.rewards import Aware, FormatAmount
 from core.economy.tax import FormatBrackets
 from core.economy.registry import Eco
 from core.economy.reset import ResetUser
+from core.economy import jade as Jade
 from core.economy.service import EconomyError, Economy, InsufficientFunds
 
 PANEL_TIMEOUT = 600
@@ -309,6 +310,35 @@ class EconomyAdmin(commands.Cog):
             f"{Emojis.tick} Le quitaste {FormatAmount(cantidad, Config)} a {usuario.mention}. Le quedan {FormatAmount(Updated['balance'], Config)}.",
             ephemeral=True,
         )
+
+    @eco_admin.command(name="jade-dar", description="Darle Jade a alguien (lo que compró con dinero real)")
+    @app_commands.describe(usuario="A quién", cantidad="Cuánto Jade", motivo="Por qué: por ejemplo el número del pago (queda en el registro)")
+    @Permissions("Admin")
+    async def jade_dar(self, ctx: commands.Context, usuario: discord.Member, cantidad: commands.Range[int, 1], motivo: str = "Sin motivo"):
+        Now = await Jade.For(Economy()).Add(ctx.guild.id, usuario.id, cantidad, f"Admin {ctx.author.id}: {motivo}", kind="admin")
+        await ctx.send(f"{Emojis.tick} Le diste {Jade.Format(cantidad)} a {usuario.mention}. Ahora tiene {Jade.Format(Now)}.", ephemeral=True)
+
+    @eco_admin.command(name="jade-quitar", description="Quitarle Jade a alguien (por ejemplo, si devolvieron el pago)")
+    @app_commands.describe(usuario="A quién", cantidad="Cuánto Jade", motivo="Por qué (queda en el registro)")
+    @Permissions("Admin")
+    async def jade_quitar(self, ctx: commands.Context, usuario: discord.Member, cantidad: commands.Range[int, 1], motivo: str = "Sin motivo"):
+        try:
+            Now = await Jade.For(Economy()).Remove(ctx.guild.id, usuario.id, cantidad, f"Admin {ctx.author.id}: {motivo}", kind="admin")
+        except InsufficientFunds as e:
+            return await ctx.send(f"{Emojis.no} {usuario.mention} solo tiene {Jade.Format(e.balance)}.", ephemeral=True)
+        await ctx.send(f"{Emojis.tick} Le quitaste {Jade.Format(cantidad)} a {usuario.mention}. Le queda {Jade.Format(Now)}.", ephemeral=True)
+
+    @eco_admin.command(name="jade-ver", description="Cuánto Jade tiene alguien y sus últimos movimientos")
+    @app_commands.describe(usuario="De quién")
+    @Permissions("Admin")
+    async def jade_ver(self, ctx: commands.Context, usuario: discord.Member):
+        Service = Jade.For(Economy())
+        Have = await Service.Balance(ctx.guild.id, usuario.id)
+        Last = await Service.ledger.find({"guild_id": ctx.guild.id, "user_id": usuario.id}).sort("ts", -1).limit(10).to_list(length=10)
+        Lines = [f"`{'+' if E['amount'] > 0 else ''}{E['amount']:,}`".replace(",", ".") + f" · {E['reason']} · {Fmt(Aware(E['ts']), 'R')}" for E in Last]
+        embed = discord.Embed(title=f"Jade de {usuario.display_name}", description=f"Tiene {Jade.Format(Have)}.\n\n" + ("\n".join(Lines) or "Sin movimientos."),
+                              color=0x40C496)
+        await ctx.send(embed=embed, ephemeral=True)
 
     @eco_admin.command(name="cancelar-marcha", description="Anula la partida de La Larga Marcha de alguien (no cobra nada)")
     @app_commands.describe(usuario="De quién", devolver="¿Le devuelves la entrada?", motivo="Por qué (queda en el registro)")

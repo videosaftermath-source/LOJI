@@ -9,6 +9,7 @@ Everyone's avatar: how it looks and the clothes they own (collection city_avatar
 
 from core.city import avatar as AV
 from core.city import rules as R
+from core.economy import jade as J
 from core.economy.service import InsufficientFunds
 
 AVATARS = "city_avatars"
@@ -95,7 +96,7 @@ class Wardrobe:
         await self.col.update_one({"_id": Doc["_id"]}, {"$set": {"look": Look}})
         return {"look": Look}
 
-    async def Buy(self, guild_id: int, user_id: int, item: str, booster: bool) -> dict:
+    async def Buy(self, guild_id: int, user_id: int, item: str, booster: bool, pay: str = "monedas") -> dict:
         if item not in AV.ITEMS or AV.ITEMS[item][3] == "inicial":
             raise R.CityError("Esa prenda no está a la venta.", 404)
         Name, Slot, Price, Line = AV.ITEMS[item][:4]
@@ -106,11 +107,11 @@ class Wardrobe:
             if await self.col.count_documents({"_id": Doc["_id"], "owned": item}):
                 raise R.CityError("Ya la tienes.", 409)
             try:
-                Account = await self.eco.Remove(guild_id, user_id, Price, f"Ciudad: {Name}", ref=item)
+                Wallets = await J.Charge(self.eco, pay, guild_id, user_id, Price, f"Ciudad: {Name}", ref=item)
             except InsufficientFunds as e:
-                raise R.CityError(f"No te alcanza: cuesta {Price:,} y tienes {e.balance:,}.".replace(",", "."), 402)
+                raise R.CityError(J.Short(Price, e, pay), 402)
             await self.col.update_one({"_id": Doc["_id"]}, {"$addToSet": {"owned": item}})
-        return {"item": item, "balance": int(Account["balance"])}
+        return {"item": item, "pay": pay, **Wallets}
 
 
 def Catalog() -> list[dict]:

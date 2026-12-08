@@ -154,7 +154,7 @@ def test_leave_gives_half_back():
     Rich(db, 1)
     Run(C.Buy(Member(1), "xicheng-3", Who(Member(1), Sections()), {}))
     Out = Run(C.Leave(Member(1), "xicheng-3", {}))
-    assert Out == {"refund": 1500, "balance": 18_500}
+    assert Out == {"refund": 1500, "pay": "monedas", "balance": 18_500, "jade": 0}
     with pytest.raises(R.CityError):
         Run(C.Leave(Member(1), "xicheng-3", {}))
 
@@ -315,7 +315,7 @@ def test_website_map_buy_and_leave():
     assert D["barrios"]["xicheng"] == {"price": 3000, "rent": 1500, "locked": None}
     R_ = client.post("/api/city/buy", json={"plot": "fengtai-4"})
     assert R_.status_code == 200, R_.text
-    assert R_.json() == {"plot": "fengtai-4", "name": "Fengtai #4", "price": 3000, "balance": 17_000}
+    assert R_.json() == {"plot": "fengtai-4", "name": "Fengtai #4", "price": 3000, "balance": 17_000, "jade": 0}
     D = client.get("/api/city").json()
     Mine = next(X for X in D["plots"] if X["id"] == "fengtai-4")
     assert Mine["mine"] and Mine["owner"]["name"] == "user1" and not D["me"]["has_home"]  # a booster: room for a 2nd house
