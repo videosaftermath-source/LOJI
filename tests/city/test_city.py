@@ -298,8 +298,9 @@ def Web(user_id=1, booster=False, share=None):
 
     city = share.city if share else WebCity(City(db, Eco_), lambda: guild, sections, eco, homes=Homes(db, Eco_), wardrobe=Wardrobe(db, Eco_),
                    visits=Visits(db), titles=FakeTitles)
-    app = CreateApp(WebSettings(SECRET, "cid", "csecret", "https://loji.test", G), db,
-                    Backend(lambda: guild, member, cfg, lv, city=city), OAuth(user_id))
+    backend = Backend(lambda: guild, member, cfg, lv, city=city)
+    app = CreateApp(WebSettings(SECRET, "cid", "csecret", "https://loji.test", G), db, backend, OAuth(user_id))
+    app.state.backend = backend
     client = TestClient(app, base_url="https://loji.test", headers={SECRET_HEADER: SECRET})
     Login(client)
     client.city, client.db_, client.guild_ = city, db, guild

@@ -118,7 +118,8 @@ class MinHeap {
 
 // ---------------- people ----------------
 export function person(p) {
-  return { id: p.id, name: p.name, v: p.v, x: p.x, y: p.y, path: [], dir: "down", phase: 0, walking: false, emote: null, wave: 0 };
+  return { id: p.id, name: p.name, v: p.v, avatar: p.avatar, x: p.x, y: p.y, path: [], dir: "down", phase: 0, walking: false,
+    emote: null, wave: 0, say: null };
 }
 
 // Walk someone towards (tx, ty).
@@ -172,4 +173,42 @@ export function sheetOf(id, v) {
     sheets.set(k, s);
   }
   return sheets.get(k);
+}
+
+// ---------------- Discord pictures ----------------
+const pics = new Map();
+
+// Someone's Discord picture, for the little circle next to their name (null until it has loaded).
+export function picOf(url) {
+  if (!url) return null;
+  if (!pics.has(url)) {
+    const img = new Image();
+    const p = { img, ready: false };
+    img.onload = () => { p.ready = true; };
+    img.referrerPolicy = "no-referrer";
+    img.src = url;
+    pics.set(url, p);
+  }
+  const p = pics.get(url);
+  return p.ready ? p.img : null;
+}
+
+// Breaks text into lines that fit `max` pixels (long words are cut).
+export function wrap(ctx, text, max, lines = 4) {
+  const out = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    let w = word;
+    while (ctx.measureText(w).width > max) {
+      let n = w.length - 1;
+      while (n > 1 && ctx.measureText(w.slice(0, n)).width > max) n--;
+      if (line) { out.push(line); line = ""; }
+      out.push(w.slice(0, n)); w = w.slice(n);
+    }
+    const next = line ? `${line} ${w}` : w;
+    if (ctx.measureText(next).width > max && line) { out.push(line); line = w; } else line = next;
+  }
+  if (line) out.push(line);
+  if (out.length > lines) { out.length = lines; out[lines - 1] = out[lines - 1].replace(/.?$/, "…"); }
+  return out;
 }

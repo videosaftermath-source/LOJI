@@ -121,7 +121,15 @@ tiendas, unas terrazas de madera y el puerto. Ves a todos los que están dentro 
 
 - Toca el suelo para caminar. Si tocas una tienda, vas hasta su puerta: la Sastrería abre tu avatar, la Casa de la
   Suerte el casino y el Templo de la Fortuna el gacha. La Casa de té llegará pronto.
-- No hay chat a propósito (para hablar ya está Discord): solo saludar 👋 y reacciones (❤️ 😂 😮 👍 🎉 😢 🔥 ✨).
+- Saludar 👋 y reacciones (❤️ 😂 😮 👍 🎉 😢 🔥 ✨). Junto a cada nombre sale la foto de perfil de Discord.
+- **Chat unido a Discord** (si el staff lo enciende): lo que escribes en la Plaza sale en un canal de Discord con tu
+  nombre y tu foto (con la etiqueta APP, como todos los webhooks), y lo que se escribe en ese canal sale en la Plaza.
+  En la Plaza se ve como bocadillo encima de quien habla y en el panel 💬, con los últimos 50 mensajes.
+  - Sin enlaces, sin contenido NSFW (filtro básico; los insultos los modera el staff a mano), 200 caracteres y un
+    mensaje cada 3 segundos. Quien está en *timeout* en Discord no puede escribir. Nadie puede mencionar ni hacer ping.
+  - Borrar un mensaje en el canal lo quita también del panel de la Plaza.
+  - `/plaza chat #canal` (administración) lo une; `/plaza chat` sin canal lo apaga. LOJI necesita el permiso
+    **Gestionar webhooks** en ese canal.
 - Tu mini avatar sale de tu avatar de la ciudad: si te cambias de ropa, en la Plaza también.
 - Si abres la Plaza en otra ventana, la primera se cierra. Caben 60 personas a la vez.
 - Si la conexión falla, sigues paseando solo y la página vuelve a intentarlo.
@@ -174,6 +182,10 @@ tiendas, unas terrazas de madera y el puerto. Ves a todos los que están dentro 
   `/api/plaza/me` y `/api/plaza/mini/{id}.png`. Lo «en vivo» es un Durable Object de Cloudflare (`web/worker/plaza.js`,
   ruta `/api/plaza/live`, WebSocket): el Worker pregunta al bot quién eres y el objeto reenvía a los demás hacia dónde
   caminas y tus reacciones. Cada navegador calcula el camino (A*, `web/src/pages/plaza/engine.js`).
+- El chat de la Plaza: `core/city/chat.py` (filtro, webhook, colección `plaza_chat`) y `cogs/Modules/plaza.py`
+  (`/plaza chat`, mensajes y borrados del canal). La web escribe con `POST /api/plaza/say`: el bot lo revisa y lo
+  manda al webhook, y el Worker se lo pasa a la sala en vivo. Lo que pasa en el canal llega a la sala con
+  `POST {WEB_PUBLIC_URL}/api/plaza/discord`, firmado con `WEB_SECRET`. La sala guarda los últimos 50 mensajes.
 
 ## Lo que viene
 
