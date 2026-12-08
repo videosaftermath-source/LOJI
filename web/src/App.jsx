@@ -28,6 +28,7 @@ import Vip from "./pages/vip/Vip.jsx";
 import City from "./pages/city/City.jsx";
 import CityHome from "./pages/city/Home.jsx";
 import CityAvatar from "./pages/city/Avatar.jsx";
+import Plaza from "./pages/plaza/Plaza.jsx";
 
 const MeContext = createContext(null);
 export const useMe = () => useContext(MeContext);
@@ -44,6 +45,7 @@ function Nav({ me }) {
     ["/gacha", "Gacha", Icon.gacha],
     ["/ranking", "Ranking", Icon.ranking],
     ["/ciudad", "Ciudad", Icon.city],
+    ["/plaza", "Plaza", Icon.plaza],
     ["/vip", "VIP", Icon.vip],
   ];
   if (me.access.staff) items.push(["/staff", "Staff", Icon.staff]);
@@ -171,6 +173,7 @@ export default function App() {
               <Route path="/ciudad" element={<City />} />
               <Route path="/ciudad/casa/:home" element={<CityHome />} />
               <Route path="/ciudad/avatar" element={<CityAvatar />} />
+              <Route path="/plaza" element={<Plaza />} />
               <Route path="/staff" element={me.access.staff ? <Staff /> : <Soon title="Solo staff" text="Esta sección es para el staff del servidor." />} />
               <Route path="*" element={<Soon title="No encontrado" text="Esta página no existe." />} />
             </Routes>

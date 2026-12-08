@@ -150,6 +150,7 @@ Para **apagar la web**, borra `WEB_SECRET` del `.env` y reinicia. El bot sigue f
 
 - API: `core/web/` (FastAPI). Se arranca desde `cogs/Modules/web.py` dentro del proceso del bot, así comparte los *locks* de la economía. Tests: `tests/web/`.
 - Frontend: `web/` (React + Vite). Worker: `web/worker/index.js`, que reenvía `/api/*` al bot mediante el binding `LOJI_API` (Workers VPC) o `LOJI_API_URL`.
+- La Plaza en vivo usa un Durable Object (`Plaza`, binding `PLAZA`, en `web/wrangler.jsonc` con su migración `plaza-1`); Cloudflare lo crea solo al publicar. `/api/plaza/live` es un WebSocket que no pasa por el bot.
 - Prueba local: arranca la API en el puerto 8080; crea `web/.dev.vars` con `WEB_SECRET=...`; ejecuta `npx wrangler dev` con una config que use `"vars": {"LOJI_API_URL": "http://127.0.0.1:8080"}` en lugar de `vpc_services`.
 
 ## Qué hay ya
