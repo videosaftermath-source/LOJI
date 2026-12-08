@@ -126,7 +126,8 @@ Tenno y Consejo Supremo: botón **➕ Nueva tarea** para crearlas sin pasar por 
 > 🏷️ **Vanity y tag**: roles, beneficios y anuncio para quien lleva la vanity en su estado o el tag del servidor
 > Y lo de Birb: módulos, permisos, tickets, feedback...
 
-**`/eco-admin`**: `dar` · `quitar` · `tienda` · `codigos` · `misiones` · `mascotas` · `regalar-mascota` · `gacha` · `stats` · `hacienda` · `desbloquear` · `reiniciar` · `cancelar-marcha`
+**`/eco-admin`**: `dar` · `quitar` · `tienda` · `codigos` · `misiones` · `stats` · `hacienda` · `desbloquear` · `reiniciar` · `cancelar-marcha`
+**`/eco-gm`** (administración o Game Master de economía, en `/config` → Permisos): `gacha` · `mascotas` · `regalar-mascota`
 **`/staff perfil sincronizar`** · **`/staff perfil fecha`**: perfiles de staff.
 **`/anuncio`** y **`/embed`**: mensajes con el diseño de LOJI.
 Precios recomendados y balance: docs/economia.md

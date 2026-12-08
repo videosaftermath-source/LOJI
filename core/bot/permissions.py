@@ -19,7 +19,10 @@ blacklist = db["blacklists"]
 Configuration = db["Config"]
 
 
-def Permissions(permissions: Literal["Admin", "Staff"]):
+ECO_MASTER = "Game Master de economía"
+
+
+def Permissions(permissions: Literal["Admin", "Staff", "EcoMaster"]):
     async def predicate(interaction: discord.Interaction) -> bool:
         I = CommandType(interaction)
         Config = await Configuration.find_one({"_id": I.guild.id})
@@ -40,6 +43,9 @@ def Permissions(permissions: Literal["Admin", "Staff"]):
                         return True
                     else:
                         raise MissingAdvancedPermissions()
+        if permissions == "EcoMaster" and RequireEcoMaster(Config, I.author):
+            return True
+
         if not Config.get("Permissions"):
             raise MissingPermissionSetup("All")
 
@@ -54,7 +60,7 @@ def Permissions(permissions: Literal["Admin", "Staff"]):
             if RequireStaff(Config, I.author):
                 return True
 
-        raise MissingPermission(permissions)
+        raise MissingPermission(ECO_MASTER if permissions == "EcoMaster" else permissions)
 
     def decorator(func):
         func = app_commands.check(predicate)(func)
@@ -86,6 +92,16 @@ def RequireStaff(Config: dict, author: discord.Member):
         if any(role.id in StaffIDs for role in author.roles):
             return True
     return False
+
+
+def RequireEcoMaster(Config: dict, author: discord.Member):
+    """The economy game master runs the gacha and the pets; admins can too."""
+    Ids = Config.get("Permissions", {}).get("ecomaster") or []
+    if not isinstance(Ids, list):
+        Ids = [Ids]
+    if any(role.id in Ids for role in getattr(author, "roles", [])):
+        return True
+    return RequireAdmin(Config, author)
 
 
 def RequireAdmin(Config: dict, author: discord.Member):
