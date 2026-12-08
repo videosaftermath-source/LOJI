@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api.js";
+import { cartSfx, rumble } from "../../sound.js";
 import { MINI, sheetOf } from "./engine.js";
 import { AIR, COMBO_GAP, MULT_MAX, POINTS, SECTION, SPIN, STAND, WAVE, section, speedOf } from "./track.js";
 import "../staff/staff.css";
@@ -77,11 +78,12 @@ export default function Cart() {
       if (G.stopped && phaseRef.current === "ride") setPhase("station");
       if (G.dead && G.crashT > 1.3 && !G.reported) { G.reported = true; finish(false); }
       draw(cv.getContext("2d"), cv.width, cv.height, G, me);
+      rumble(G.demo || G.dead || G.stopped || phaseRef.current !== "ride" ? 0 : Math.min(1, G.v / 12));
       if (now - hudAt > 100 && !G.demo) { hudAt = now; setHud(hudOf(G)); }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); rumble(0); };
   }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------------- keys ----------------
@@ -106,14 +108,14 @@ export default function Cart() {
     const G = game.current, H = held.current;
     if (a === "left" || a === "right") {
       H[a] = on;
-      if (on && G.air > 0 && !G.spin && !G.dead) G.spin = { dir: a === "left" ? -1 : 1, t: 0 }; // a spin, in the air
+      if (on && G.air > 0 && !G.spin && !G.dead) { G.spin = { dir: a === "left" ? -1 : 1, t: 0 }; cartSfx.spin(); } // a spin, in the air
       return;
     }
     if (a === "duck") { H.duck = on; if (on) G.stand = false; return; }
     if (!on || G.dead || G.stopped || G.demo) return;
-    if (a === "jump" && G.air <= 0 && !H.duck) { G.air = AIR; G.spin = null; }
+    if (a === "jump" && G.air <= 0 && !H.duck) { G.air = AIR; G.spin = null; cartSfx.jump(); }
     if (a === "stand" && G.air <= 0) G.stand = !G.stand;
-    if (a === "wave" && G.wave <= 0 && G.air <= 0) { G.wave = WAVE; trick(G, POINTS.wave, "¡Saludo!"); }
+    if (a === "wave" && G.wave <= 0 && G.air <= 0) { G.wave = WAVE; cartSfx.wave(); trick(G, POINTS.wave, "¡Saludo!"); }
   }
 
   async function start() {
@@ -293,12 +295,14 @@ function trick(G, points, label) {
   const got = points * multOf(G) * (G.stand ? STAND : 1);
   G.score += got;
   G.popups.push({ text: `${label} +${Math.round(got)}`, t: 0 });
+  if (!G.demo) cartSfx.trick(G.combo);
 }
 
 function crash(G, why) {
   if (G.dead || G.demo) return;
   G.dead = why;
   G.crashT = 0;
+  cartSfx.crash();
   G.crashDir = G.lean || (G.track[Math.floor(G.z)]?.turn ? -G.track[Math.floor(G.z)].turn : 1);
 }
 
@@ -319,7 +323,10 @@ function step(G, dt, H) {
   let stopAt = -1; // the next station stop
   for (let i = Math.max(Math.floor(G.z), (G.stopAt ?? -1) + 1); i < G.track.length; i++) if (G.track[i].stop) { stopAt = i; break; }
   let v = Math.min(base, G.v + 3 * dt);
-  if (!G.demo && stopAt > G.z && stopAt - G.z < 14) v = Math.min(v, Math.max(1.2, (stopAt - G.z) * 0.9));
+  if (!G.demo && stopAt > G.z && stopAt - G.z < 14) {
+    v = Math.min(v, Math.max(1.2, (stopAt - G.z) * 0.9));
+    if (G.braked !== stopAt) { G.braked = stopAt; cartSfx.brake(); }
+  }
   G.v = v;
   const z0 = G.z;
   G.z += G.v * dt;
@@ -334,6 +341,7 @@ function step(G, dt, H) {
     G.air -= dt;
     if (G.air <= 0) {
       G.air = 0;
+      if (!G.demo) cartSfx.land();
       if (G.spin && G.spin.t < SPIN) return crash(G, "spin");
       if (!G.demo) trick(G, G.spin ? POINTS.spin : POINTS.jump, G.spin ? "¡Giro!" : "Salto");
       G.spin = null;
@@ -345,9 +353,14 @@ function step(G, dt, H) {
   for (let i = Math.floor(z0) + 1; i <= Math.floor(G.z); i++) {
     const s = G.track[i];
     if (!s) continue;
-    if (s.lantern && !s.got && (G.air > 0 || G.stand)) { s.got = true; if (!G.demo) trick(G, POINTS.lantern, "Linterna"); }
+    if (!G.demo) {
+      if (i % 2 === 0) cartSfx.clack(G.v / 12);
+      if (s.warn) cartSfx.warn();
+    }
+    if (s.lantern && !s.got && (G.air > 0 || G.stand)) { s.got = true; if (!G.demo) { cartSfx.lantern(); trick(G, POINTS.lantern, "Linterna"); } }
     if (s.beam && !G.demo) {
       if (!G.duck) return crash(G, "beam");
+      cartSfx.duck();
       trick(G, POINTS.duck, "¡Por debajo!");
     }
   }
@@ -370,6 +383,7 @@ function step(G, dt, H) {
   if (!G.demo && stopAt >= 0 && G.z >= stopAt - 0.05) {
     G.z = stopAt; G.v = 0; G.stopped = true; G.stopAt = stopAt; G.stations += 1;
     G.score += POINTS.station; G.banked = G.score; G.combo = 0; G.stand = false;
+    cartSfx.station();
   }
   if (G.demo && G.z > 4000) G.z = 0;
 }

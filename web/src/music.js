@@ -10,6 +10,8 @@ const FADE = 900; // ms
 const SECTIONS = [
   [/^\/ciudad\/casa\//, ["jardin-de-los-melocotones"]],
   [/^\/ciudad\/avatar/, ["flores-de-loto"]],
+  [/^\/plaza\/ramen/, ["ramen-rush-hour"]],
+  [/^\/plaza\/vias/, ["high-heat-noodle-rush"]],
   [/^\/plaza/, ["linternas", "festival-de-la-luna"]],
   [/^\/ciudad/, ["zen", "festival-de-la-luna", "linternas"]],
   [/^\/casino/, ["tres-reyes", "dinastia"]],

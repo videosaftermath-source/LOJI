@@ -185,6 +185,133 @@ export const sfx = {
   },
 };
 
+// ---------------- Las vías del Sótano ----------------
+let rumbleNode = null; // the cart rolling on the rails: looping noise, louder and brighter with speed
+
+// level 0..1 (0 = stopped). Call it every frame; it follows the sound switch.
+export function rumble(level) {
+  const on = level > 0 && soundOn();
+  if (!on && !rumbleNode) return;
+  const a = on ? audio() : ctx;
+  if (!a) return;
+  if (!rumbleNode) {
+    const len = a.sampleRate * 2;
+    const buf = a.createBuffer(1, len, a.sampleRate);
+    const d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { last = (last + 0.04 * (Math.random() * 2 - 1)) / 1.04; d[i] = last * 6; } // brown noise
+    const src = a.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    const f = a.createBiquadFilter();
+    f.type = "lowpass"; f.frequency.value = 200;
+    const g = a.createGain();
+    g.gain.value = 0;
+    src.connect(f).connect(g).connect(master);
+    src.start();
+    rumbleNode = { src, f, g };
+  }
+  const t = a.currentTime;
+  rumbleNode.g.gain.setTargetAtTime(on ? 0.05 + 0.13 * level : 0, t, 0.08);
+  rumbleNode.f.frequency.setTargetAtTime(160 + 380 * level, t, 0.1);
+}
+
+export const cartSfx = {
+  clack(speed = 0.5) { // a sleeper under the wheels
+    if (!ready()) return;
+    noise({ dur: 0.03, vol: 0.05 + 0.05 * speed, freq: 1400, q: 3 });
+  },
+  jump() {
+    if (!ready()) return;
+    noise({ dur: 0.22, vol: 0.12, freq: 500, sweep: 2200, q: 0.8 });
+    tone({ freq: 260, type: "triangle", dur: 0.16, vol: 0.08, slide: 520 });
+  },
+  land() {
+    if (!ready()) return;
+    tone({ freq: 110, type: "triangle", dur: 0.14, vol: 0.18, slide: 60 });
+    noise({ dur: 0.08, vol: 0.2, freq: 900, q: 1.2 });
+    noise({ start: 0.05, dur: 0.04, vol: 0.12, freq: 3000, q: 4 });
+  },
+  spin() {
+    if (!ready()) return;
+    noise({ dur: 0.45, vol: 0.13, freq: 800, sweep: 3600, q: 1.5 });
+  },
+  trick(combo = 1) { // a little blip, higher as the combo grows
+    if (!ready()) return;
+    const f = 520 * Math.pow(1.0595, Math.min(14, (combo - 1) * 2));
+    tone({ freq: f, type: "square", dur: 0.07, vol: 0.05 });
+    tone({ freq: f * 1.5, type: "triangle", start: 0.05, dur: 0.1, vol: 0.06 });
+  },
+  lantern() {
+    if (!ready()) return;
+    [0, 0.07].forEach((s, i) => tone({ freq: [1568, 2093][i], type: "triangle", start: s, dur: 0.25, vol: 0.1 }));
+  },
+  duck() {
+    if (!ready()) return;
+    noise({ dur: 0.25, vol: 0.12, freq: 1800, sweep: 400, q: 1 });
+  },
+  wave() {
+    if (!ready()) return;
+    tone({ freq: 880, type: "sine", dur: 0.12, vol: 0.06, slide: 1320 });
+  },
+  warn() { // the warning lantern before a curve
+    if (!ready()) return;
+    tone({ freq: 1200, type: "square", dur: 0.05, vol: 0.035 });
+    tone({ freq: 1200, type: "square", start: 0.1, dur: 0.05, vol: 0.035 });
+  },
+  crash() {
+    if (!ready()) return;
+    noise({ dur: 0.7, vol: 0.32, freq: 700, q: 0.6, type: "lowpass", sweep: 120 });
+    tone({ freq: 140, type: "sawtooth", dur: 0.5, vol: 0.1, slide: 45 });
+    [0.08, 0.2, 0.33].forEach((s) => noise({ start: s, dur: 0.06, vol: 0.18, freq: 2400 + Math.random() * 1500, q: 5 }));
+  },
+  brake() {
+    if (!ready()) return;
+    noise({ dur: 0.9, vol: 0.06, freq: 5200, q: 12, sweep: 3600 });
+  },
+  station() { // the station bell
+    if (!ready()) return;
+    [0, 0.35].forEach((s) => {
+      tone({ freq: 1318.5, type: "sine", start: s, dur: 0.8, vol: 0.12 });
+      tone({ freq: 3296, type: "sine", start: s, dur: 0.4, vol: 0.03 });
+    });
+  },
+};
+
+// ---------------- El puesto de ramen ----------------
+export const ramenSfx = {
+  pour() { // broth into the bowl
+    if (!ready()) return;
+    noise({ dur: 0.35, vol: 0.12, freq: 900, sweep: 350, q: 1.2, type: "lowpass" });
+    [0.05, 0.13, 0.22].forEach((s, i) => tone({ freq: 380 + i * 90, type: "sine", start: s, dur: 0.07, vol: 0.06, slide: 700 + i * 120 }));
+  },
+  drop() { // a topping lands in the bowl
+    if (!ready()) return;
+    tone({ freq: 300 + Math.random() * 80, type: "sine", dur: 0.09, vol: 0.12, slide: 520 });
+    noise({ dur: 0.03, vol: 0.06, freq: 2600, q: 3 });
+  },
+  serve(tip = 0) {
+    if (!ready()) return;
+    tone({ freq: NOTES.E5 * 2, type: "triangle", dur: 0.18, vol: 0.12 });
+    tone({ freq: NOTES.G5 * 2, type: "triangle", start: 0.09, dur: 0.3, vol: 0.12 });
+    coins(0.12, tip > 0 ? 3 + tip / 2 : 2);
+  },
+  miss() {
+    if (!ready()) return;
+    tone({ freq: 196, type: "square", dur: 0.18, vol: 0.06 });
+    tone({ freq: 147, type: "square", start: 0.14, dur: 0.28, vol: 0.06 });
+    noise({ dur: 0.12, vol: 0.12, freq: 500, q: 1 });
+  },
+  spill() { // the bowl falls off the end of the belt
+    if (!ready()) return;
+    noise({ start: 0.1, dur: 0.35, vol: 0.18, freq: 1200, q: 0.8, sweep: 300 });
+    tone({ freq: 700, type: "triangle", start: 0.1, dur: 0.12, vol: 0.08, slide: 300 });
+  },
+  start() { // the shift opens: a little bell
+    if (!ready()) return;
+    ["G5", "C6"].forEach((n, i) => tone({ freq: NOTES[n], type: "triangle", start: i * 0.12, dur: 0.35, vol: 0.13 }));
+  },
+};
+
 function coins(start, count) {
   for (let i = 0; i < count; i++) {
     const s = start + i * 0.06 + Math.random() * 0.03;
