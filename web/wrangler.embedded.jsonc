@@ -5,7 +5,11 @@
   "compatibility_date": "2026-12-01",
   // Conexión con el bot a través del Cloudflare Tunnel (Workers VPC). Pon aquí el ID del "VPC Service".
   // La música de fondo (web/music), subida con `npm run music:upload`.
-  "kv_namespaces": [{ "binding": "MUSIC", "id": "7460cf49ac2946f28537cae35509f3b7" }],
+  // FILES: the same namespace, for the site's art (keys "file:/city/…"; worker/files.mjs), so the Worker stays small.
+  "kv_namespaces": [
+    { "binding": "MUSIC", "id": "7460cf49ac2946f28537cae35509f3b7" },
+    { "binding": "FILES", "id": "7460cf49ac2946f28537cae35509f3b7" }
+  ],
   // La Plaza en vivo: una sala (Durable Object) donde todos ven a todos caminar (worker/plaza.js).
   "durable_objects": { "bindings": [{ "name": "PLAZA", "class_name": "Plaza" }] },
   "migrations": [{ "tag": "plaza-1", "new_sqlite_classes": ["Plaza"] }],

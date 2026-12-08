@@ -93,6 +93,8 @@ Es una contraseña larga que comparten el bot y Cloudflare. Sirve para que el bo
 Cada vez que se cambie algo en `main`, Cloudflare vuelve a publicar la web solo.
 
 > **Publicar sin GitHub:** `npm run deploy` (desde `web/`) sube la web con `wrangler`. Si la subida de archivos falla (por ejemplo, detrás de un proxy que cambia la cabecera `Authorization`), `npm run deploy:embedded` mete la web dentro del propio Worker y no necesita esa subida.
+>
+> Con `deploy:embedded`, el código, las fuentes y `index.html` van dentro del Worker. Las imágenes (mapa, Plaza, banners, NPCs) van a Workers KV, con el binding `FILES` y claves `file:/ruta`. Así el Worker no se acerca al límite de 3 MB del plan gratis (ahora ocupa unos 0,5 MB). `deploy:embedded` las sube él solo y solo sube las que cambiaron, porque el plan gratis permite 1.000 escrituras al día. Para subirlas a mano, usa `npm run files:upload`. Qué va a KV y qué no lo decide `web/worker/files.mjs`. **A partir de ahora, el arte nuevo (escenarios, NPCs, mascotas) va también a KV**: basta con ponerlo en `web/public/`.
 
 ## Paso 6 — HeavenCloud: el `.env` del bot
 
@@ -150,7 +152,10 @@ Para **apagar la web**, borra `WEB_SECRET` del `.env` y reinicia. El bot sigue f
 
 - API: `core/web/` (FastAPI). Se arranca desde `cogs/Modules/web.py` dentro del proceso del bot, así comparte los *locks* de la economía. Tests: `tests/web/`.
 - Frontend: `web/` (React + Vite). Worker: `web/worker/index.js`, que reenvía `/api/*` al bot mediante el binding `LOJI_API` (Workers VPC) o `LOJI_API_URL`.
-- La Plaza en vivo usa un Durable Object (`Plaza`, binding `PLAZA`, en `web/wrangler.jsonc` con su migración `plaza-1`); Cloudflare lo crea solo al publicar. `/api/plaza/live` es un WebSocket que no pasa por el bot.
+- La Plaza en vivo usa un Durable Object (`Plaza`, binding `PLAZA`, en `web/wrangler.jsonc` con su migración `plaza-1`); Cloudflare lo crea solo al publicar. `/api/plaza/live` es un WebSocket que no pasa por el bot. Para gastar poco del plan gratis:
+  - el «ping» que mantiene viva la conexión (cada 30 s) lo contesta Cloudflare sin despertar la sala;
+  - una pestaña de la Plaza escondida se desconecta al minuto y se vuelve a conectar al volver a ella;
+  - al pescar algo, la caña se baja con el mismo mensaje de la captura.
 - Prueba local: arranca la API en el puerto 8080; crea `web/.dev.vars` con `WEB_SECRET=...`; ejecuta `npx wrangler dev` con una config que use `"vars": {"LOJI_API_URL": "http://127.0.0.1:8080"}` en lugar de `vpc_services`.
 
 ## Qué hay ya
