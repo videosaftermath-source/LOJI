@@ -226,6 +226,19 @@ pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings doble
   manda al webhook, y el Worker se lo pasa a la sala en vivo. Lo que pasa en el canal llega a la sala con
   `POST {WEB_PUBLIC_URL}/api/plaza/discord`, firmado con `WEB_SECRET`. La sala guarda los últimos 50 mensajes.
 
+## Xiao Yue (小月), la guía
+
+Una chica de la ciudad que te enseña la web la primera vez que entras (perfil, casino, gacha, ranking, ciudad) y la
+ciudad la primera vez que abres `/ciudad` (barrios, compra, renta, casa, avatar, la Plaza). Aparece abajo a la
+izquierda con un bocadillo y marca con un aro dorado aquello de lo que habla. Se puede **Saltar**; acabada o saltada,
+no vuelve sola (el bot lo guarda en `web_tutorials`, así que vale en cualquier dispositivo). El botón **?** de arriba
+la llama otra vez: en `/ciudad` explica la ciudad; en el resto, la web.
+
+- Textos y pasos: `web/src/components/guides.js`; el componente: `web/src/components/Guide.jsx`.
+- Sus retratos (`web/public/npc/xiaoyue/*.webp`, uno por cara) salen de
+  [Female Character Sprite de Sutemo](https://sutemo.itch.io/female-character) con `tools/xiaoyue.py`: coletas,
+  el pijama teñido de rojo y dorado y una flor. El PSD no se sube al repositorio; se descarga y se pasa su ruta.
+
 ## Lo que viene
 
 1. Medallas.
@@ -234,5 +247,4 @@ pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings doble
 4. Dos escenarios nuevos: el Jardín y la zona del té.
 5. NPCs con sprite que pasean por la Plaza (y mascotas).
 6. Avatares: posturas (sentado en sofás y sillas, de lado).
-7. Un comando en Discord que te manda una imagen de tu casa tal y como está ahora.
-8. Funciones del Consejo Supremo, el Emperador y el Museo.
+7. Funciones del Consejo Supremo, el Emperador y el Museo.
