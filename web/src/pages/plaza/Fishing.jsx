@@ -6,7 +6,7 @@ import { api, formatNumber } from "../../api.js";
 //   and keep the fish inside) -> result (the fish goes to your basket).
 // The page tells the others what you're doing (send {t: "fish"}), so they see your rod and your catch.
 
-const FIGHT_MIN = { 1: 2.0, 2: 3.0, 3: 4.0, 4: 5.0, 5: 6.5 }; // same as the server: a perfect fight lasts a bit more
+const FIGHT_MIN = { 1: 1.5, 2: 2.0, 3: 2.5, 4: 3.0, 5: 3.5 }; // same as the server: a perfect fight lasts a bit more
 const FISH_W = 32, FISH_H = 16;
 const RARITY_COLOR = { comun: "#c9c2bb", poco: "#7fd88a", raro: "#6cb8ff", epico: "#c08bff", legendario: "#ffc94d" };
 
@@ -79,6 +79,7 @@ export default function Fishing({ me, spot, night, send, onExit, onBalance }) {
     cancelAnimationFrame(charge.current.raf);
     const p = charge.current.p;
     charge.current = null;
+    setPower(0);
     const dist = 22 + p * 70;
     const fx = Math.round(me.x + (side === "left" ? -dist : dist)), fy = Math.round(me.y + 2);
     setPhase("waiting");
@@ -103,13 +104,7 @@ export default function Fishing({ me, spot, night, send, onExit, onBalance }) {
   // ---------------- bite: tap in time ----------------
   async function hook() {
     if (!cast.current || busy) return;
-    if (phase === "waiting") { // too early
-      setBusy(true);
-      try { await api("/plaza/fish/hook", { method: "POST", body: { cast: cast.current.cast } }); } catch { /* same answer */ }
-      setBusy(false);
-      return miss("Tiraste antes de tiempo y el pez se asustó.");
-    }
-    if (phase !== "bite") return;
+    if (phase !== "bite") return; // tapping while you wait does nothing: no rush
     clear(); setBusy(true);
     try {
       const h = await api("/plaza/fish/hook", { method: "POST", body: { cast: cast.current.cast } });
@@ -123,8 +118,8 @@ export default function Fishing({ me, spot, night, send, onExit, onBalance }) {
     const zone = state?.rod?.zone || 0.26;
     const R = rng(h.seed);
     const d = h.difficulty;
-    const fill = 0.7 / (FIGHT_MIN[d] + 1.2);
-    const F = { zone, pos: 0.1, vel: 0, fish: 0.5, target: 0.5, nextMove: 0, progress: 0.3, hold: false, t: 0, d, moves: h.moves, R, rarity: h.rarity, fill, done: false };
+    const fill = 0.65 / (FIGHT_MIN[d] + 1.0);
+    const F = { zone, pos: 0.1, vel: 0, fish: 0.5, target: 0.5, nextMove: 0.8, progress: 0.35, hold: false, t: 0, d, moves: h.moves, R, rarity: h.rarity, fill, done: false };
     fight.current = F;
     setPhase("fight"); show("reel");
     let last = performance.now();
@@ -267,7 +262,7 @@ export default function Fishing({ me, spot, night, send, onExit, onBalance }) {
             {phase === "charge" ? "¡Suelta para lanzar!" : "Mantén pulsado para lanzar"}
           </button>
         )}
-        {phase === "waiting" && <button type="button" className="pz-cast" onClick={hook}>Esperando… (toca cuando pique)</button>}
+        {phase === "waiting" && <div className="pz-cast pz-waiting" role="status">Esperando a que pique…</div>}
         {phase === "bite" && <button type="button" className="pz-cast pz-bite" onPointerDown={hook}>❗ ¡Pica! ¡Toca ya!</button>}
         {phase === "waiting" && <button type="button" className="pz-tool" onClick={reelIn} title="Recoger el sedal">↩</button>}
         {(phase === "idle" || phase === "result") && (
@@ -289,8 +284,8 @@ export default function Fishing({ me, spot, night, send, onExit, onBalance }) {
 function stepFight(F, dt) {
   F.t += dt;
   // your zone: lifted while you hold, falls when you let go, bounces off the ends
-  F.vel += (F.hold ? 2.9 : -2.4) * dt;
-  F.vel = Math.max(-1.3, Math.min(1.3, F.vel));
+  F.vel += (F.hold ? 2.0 : -1.6) * dt;
+  F.vel = Math.max(-0.9, Math.min(0.9, F.vel));
   F.pos += F.vel * dt;
   if (F.pos < 0) { F.pos = 0; F.vel = Math.abs(F.vel) * 0.35; }
   if (F.pos > 1 - F.zone) { F.pos = 1 - F.zone; F.vel = -Math.abs(F.vel) * 0.25; }
@@ -299,16 +294,16 @@ function stepFight(F, dt) {
     const r = F.R();
     const bias = F.moves === "flota" ? 0.25 : F.moves === "hunde" ? -0.25 : 0;
     F.target = Math.max(0.03, Math.min(0.97, F.R() * 0.9 + 0.05 + bias * r));
-    const calm = F.moves === "nerviosa" ? 0.35 : F.moves === "saltos" ? 0.6 : 0.9;
-    F.nextMove = F.t + calm * (0.6 + F.R() * 1.2) / (0.6 + F.d * 0.15);
+    const calm = F.moves === "nerviosa" ? 0.7 : F.moves === "saltos" ? 0.9 : 1.3;
+    F.nextMove = F.t + calm * (1.0 + F.R() * 1.6) / (0.7 + F.d * 0.1);
     F.jump = F.moves === "saltos" && F.R() < 0.5;
   }
-  const speed = (F.jump ? 2.6 : 0.5) + F.d * 0.16;
+  const speed = (F.jump ? 0.9 : 0.22) + F.d * 0.06; // calm fish: this is meant to be cozy
   const dx = F.target - F.fish;
   F.fish += Math.sign(dx) * Math.min(Math.abs(dx), speed * dt);
   const inside = F.fish >= F.pos && F.fish <= F.pos + F.zone;
   F.inside = inside;
-  F.progress += inside ? F.fill * dt : -(0.11 + F.d * 0.025) * dt;
+  F.progress += inside ? F.fill * dt : -(0.06 + F.d * 0.012) * dt;
   F.progress = Math.min(1, F.progress);
 }
 

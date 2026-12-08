@@ -29,9 +29,9 @@ BASKET_MAX = 30
 
 # level: (price to reach it, daily coin limit, share of the fight bar your zone covers, wait for a bite (s), bite window (s))
 RODS = {
-    1: {"price": 0, "cap": 1500, "zone": 0.26, "wait": (3.0, 9.0), "window": 1.1, "name": "Caña de bambú"},
-    2: {"price": 1000, "cap": 2000, "zone": 0.31, "wait": (2.5, 7.0), "window": 1.3, "name": "Caña de roble"},
-    3: {"price": 1500, "cap": 2500, "zone": 0.36, "wait": (2.0, 5.0), "window": 1.5, "name": "Caña de laca roja"},
+    1: {"price": 0, "cap": 1500, "zone": 0.32, "wait": (1.5, 4.5), "window": 1.8, "name": "Caña de bambú"},
+    2: {"price": 1000, "cap": 2000, "zone": 0.37, "wait": (1.2, 3.5), "window": 2.0, "name": "Caña de roble"},
+    3: {"price": 1500, "cap": 2500, "zone": 0.42, "wait": (1.0, 2.5), "window": 2.2, "name": "Caña de laca roja"},
 }
 
 RARITY = {  # weight in shallow water, weight in deep water, and how the fight feels
@@ -69,7 +69,7 @@ ORDER = list(FISH)  # the sprites in web/public/plaza/fish.png follow this order
 
 HOOK_EARLY = 0.15   # seconds of slack for a tap a bit before the bite (network)
 HOOK_LATE = 0.9     # extra seconds after the window, for the network too
-FIGHT_MIN = {1: 2.0, 2: 3.0, 3: 4.0, 4: 5.0, 5: 6.5}  # the shortest honest fight, by difficulty
+FIGHT_MIN = {1: 1.5, 2: 2.0, 3: 2.5, 4: 3.0, 5: 3.5}  # the shortest honest fight, by difficulty
 FIGHT_MAX = 90.0
 CAST_MAX_AGE = 60.0
 
