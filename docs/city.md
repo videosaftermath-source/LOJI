@@ -140,12 +140,15 @@ Al final de los dos muelles del puerto puedes pescar («Pescar» cuando llegas a
 
 1. **Lanzar:** mantén pulsado (o la barra espaciadora) y suelta. Cuanto más lejos, más hondo: más fácil que salga
    un pez raro.
-2. **Esperar:** cuando pique sale «❗ ¡Pica!». Toca a tiempo: si tiras antes, el pez se asusta.
+2. **Esperar:** cuando pique sale «❗ ¡Pica!». Toca a tiempo (tocar antes no hace nada: no hay prisa).
 3. **Pelear:** mantén pulsado para subir la zona verde y suelta para bajarla. Si el pez está dentro, se llena la
    barra de la derecha; si se escapa, baja. Cada pez se mueve a su manera.
 4. El pez va a tu **cesta** (máximo 30). En 🧺 los vendes por monedas.
 
-- 20 peces, de común a legendario. Algunos solo salen de día o de noche (según el ☀/☾ que tengas puesto).
+- 20 peces, de común (1–2 monedas) a legendario (27–32). Llenar el límite del día con la primera caña lleva unas
+  2–3 horas de pesca: es para quedarse un rato.
+- Los épicos y legendarios pelean algo más fuerte que el resto.
+- Algunos peces solo salen de día o de noche (según el ☀/☾ que tengas puesto).
 - Los épicos y legendarios se anuncian en el chat de la Plaza (y en Discord, si está unido).
 - **Caña:** una para todos. Nivel 2 por 1.000 monedas, nivel 3 por 1.500. Cada nivel agranda la zona verde, hace que
   piquen antes y sube lo que puedes vender al día: 1.500, 2.000 y 2.500 monedas. Lo que no cabe se queda en la cesta

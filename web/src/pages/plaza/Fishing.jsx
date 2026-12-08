@@ -6,6 +6,10 @@ import { api, formatNumber } from "../../api.js";
 //   and keep the fish inside) -> result (the fish goes to your basket).
 // The page tells the others what you're doing (send {t: "fish"}), so they see your rod and your catch.
 
+// Common, uncommon and rare fish are cozy; epic and legendary ones keep half of the old bite (0 = cozy, 1 = the old fight).
+const HARD = { epico: 0.5, legendario: 0.5 };
+const mix = (F, cozy, hard) => cozy + F.hard * (hard - cozy);
+const FIGHT_MIN_OLD = { 1: 2.0, 2: 3.0, 3: 4.0, 4: 5.0, 5: 6.5 };
 const FIGHT_MIN = { 1: 1.5, 2: 2.0, 3: 2.5, 4: 3.0, 5: 3.5 }; // same as the server: a perfect fight lasts a bit more
 const FISH_W = 32, FISH_H = 16;
 const RARITY_COLOR = { comun: "#c9c2bb", poco: "#7fd88a", raro: "#6cb8ff", epico: "#c08bff", legendario: "#ffc94d" };
@@ -118,8 +122,9 @@ export default function Fishing({ me, spot, night, send, onExit, onBalance }) {
     const zone = state?.rod?.zone || 0.26;
     const R = rng(h.seed);
     const d = h.difficulty;
-    const fill = 0.65 / (FIGHT_MIN[d] + 1.0);
-    const F = { zone, pos: 0.1, vel: 0, fish: 0.5, target: 0.5, nextMove: 0.8, progress: 0.35, hold: false, t: 0, d, moves: h.moves, R, rarity: h.rarity, fill, done: false };
+    const H = { hard: HARD[h.rarity] || 0 };
+    const fill = mix(H, 0.65 / (FIGHT_MIN[d] + 1.0), 0.7 / (FIGHT_MIN_OLD[d] + 1.2));
+    const F = { hard: H.hard, zone: zone - mix(H, 0, 0.06), pos: 0.1, vel: 0, fish: 0.5, target: 0.5, nextMove: mix(H, 0.8, 0), progress: mix(H, 0.35, 0.3), hold: false, t: 0, d, moves: h.moves, R, rarity: h.rarity, fill, done: false };
     fight.current = F;
     setPhase("fight"); show("reel");
     let last = performance.now();
@@ -284,8 +289,9 @@ export default function Fishing({ me, spot, night, send, onExit, onBalance }) {
 function stepFight(F, dt) {
   F.t += dt;
   // your zone: lifted while you hold, falls when you let go, bounces off the ends
-  F.vel += (F.hold ? 2.0 : -1.6) * dt;
-  F.vel = Math.max(-0.9, Math.min(0.9, F.vel));
+  F.vel += (F.hold ? mix(F, 2.0, 2.9) : -mix(F, 1.6, 2.4)) * dt;
+  const top = mix(F, 0.9, 1.3);
+  F.vel = Math.max(-top, Math.min(top, F.vel));
   F.pos += F.vel * dt;
   if (F.pos < 0) { F.pos = 0; F.vel = Math.abs(F.vel) * 0.35; }
   if (F.pos > 1 - F.zone) { F.pos = 1 - F.zone; F.vel = -Math.abs(F.vel) * 0.25; }
@@ -294,16 +300,17 @@ function stepFight(F, dt) {
     const r = F.R();
     const bias = F.moves === "flota" ? 0.25 : F.moves === "hunde" ? -0.25 : 0;
     F.target = Math.max(0.03, Math.min(0.97, F.R() * 0.9 + 0.05 + bias * r));
-    const calm = F.moves === "nerviosa" ? 0.7 : F.moves === "saltos" ? 0.9 : 1.3;
-    F.nextMove = F.t + calm * (1.0 + F.R() * 1.6) / (0.7 + F.d * 0.1);
+    const k = F.moves === "nerviosa" ? 0 : F.moves === "saltos" ? 1 : 2;
+    const calm = mix(F, [0.7, 0.9, 1.3][k], [0.35, 0.6, 0.9][k]);
+    F.nextMove = F.t + calm * mix(F, 1.0 + F.R() * 1.6, 0.6 + F.R() * 1.2) / mix(F, 0.7 + F.d * 0.1, 0.6 + F.d * 0.15);
     F.jump = F.moves === "saltos" && F.R() < 0.5;
   }
-  const speed = (F.jump ? 0.9 : 0.22) + F.d * 0.06; // calm fish: this is meant to be cozy
+  const speed = mix(F, (F.jump ? 0.9 : 0.22) + F.d * 0.06, (F.jump ? 2.6 : 0.5) + F.d * 0.16); // calm fish: this is meant to be cozy
   const dx = F.target - F.fish;
   F.fish += Math.sign(dx) * Math.min(Math.abs(dx), speed * dt);
   const inside = F.fish >= F.pos && F.fish <= F.pos + F.zone;
   F.inside = inside;
-  F.progress += inside ? F.fill * dt : -(0.06 + F.d * 0.012) * dt;
+  F.progress += inside ? F.fill * dt : -mix(F, 0.06 + F.d * 0.012, 0.11 + F.d * 0.025) * dt;
   F.progress = Math.min(1, F.progress);
 }
 
