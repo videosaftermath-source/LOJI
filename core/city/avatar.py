@@ -131,11 +131,16 @@ def body_layer(body, skin):
     U = underwear(body)
     Uc = pal(UNDER[body])
     out = {}
+    edge = lambda q: any((q[0] + dx, q[1] + dy) not in P for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
     for p, c in P.items():
         kind, i = tone(c)
+        x, y = p
         if p in U and kind in ("skin", "line"):
-            out[p] = Uc["1"] if kind == "line" or i >= 4 else Uc["2"] if i >= 2 else Uc["3"] if i == 1 else Uc["4"]
+            # flat cloth: none of the base's drawing shows through, only the outline at the edge
+            out[p] = Uc["1"] if kind == "line" or edge(p) else (Uc["4"] if x < C - 4 else Uc["3"]) if body == "b" else (Uc["3"] if x < C - 4 else Uc["2"])
         elif kind == "skin":
+            if body == "a" and 33 <= y <= 37 and 18 <= x <= 30:
+                i = min(i, 2)  # a smooth chest
             out[p] = S[i]
         else:
             out[p] = c
@@ -144,10 +149,9 @@ def body_layer(body, skin):
             if (x, 47) in out and tone(P[(x, 47)])[0] == "skin":
                 out[(x, 47)] = mix(Uc["3"], (255, 255, 255), 0.55)
     else:
-        for x in range(18, 31):  # a little bow and lace on top of the bra
+        for x in range(18, 31):  # lace on top of the bra
             if (x, 31) in out and tone(P[(x, 31)])[0] == "skin":
                 out[(x, 31)] = Uc["4"]
-        out[(C, 35)] = (220, 120, 150)
     return out
 
 
