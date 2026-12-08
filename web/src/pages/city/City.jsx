@@ -46,7 +46,8 @@ export default function City() {
   const [hover, setHover] = useState(null); // {kind, id, x, y}
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [pay, setPay] = usePay();
+  const [payChoice, setPay] = usePay();
+  const pay = city?.me?.jade == null ? "monedas" : payChoice; // a bot without jade yet: coins only
   const [notice, setNotice] = useState(null);
   const canvas = useRef(null);
   const wrap = useRef(null);

@@ -35,6 +35,7 @@ export function Price({ value, pay, currency }) {
 
 // The switch: «Pagar con  [🪙 1.200]  [💎 300 Jade]».
 export function PayWith({ pay, setPay, wallet, currency }) {
+  if (wallet?.jade == null) return <span className="sx-stat">Tu saldo <Money value={wallet?.balance || 0} currency={currency} /></span>;
   return (
     <div className="paywith" role="radiogroup" aria-label="Pagar con">
       <span className="paywith-label">Pagar con</span>

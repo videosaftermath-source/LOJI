@@ -25,7 +25,8 @@ export default function Home() {
   const [selected, setSelected] = useState(null);
   const [hover, setHover] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [pay, setPay] = usePay();
+  const [payChoice, setPay] = usePay();
+  const pay = data?.jade == null ? "monedas" : payChoice; // a bot without jade yet: coins only
   const [notice, setNotice] = useState(null);
   const [zoomed, setZoomed] = useState(null); // the Cuadro opened big
   const [pictures, setPictures] = useState({});

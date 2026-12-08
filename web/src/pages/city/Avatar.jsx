@@ -18,7 +18,8 @@ export default function AvatarPage() {
   const [tab, setTab] = useState("you");
   const [trying, setTrying] = useState(null); // an item from the shop, on the preview
   const [busy, setBusy] = useState(false);
-  const [pay, setPay] = usePay();
+  const [payChoice, setPay] = usePay();
+  const pay = data?.jade == null ? "monedas" : payChoice; // a bot without jade yet: coins only
   const [notice, setNotice] = useState(null);
 
   const load = useCallback(async () => {
