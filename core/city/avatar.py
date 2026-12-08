@@ -890,7 +890,28 @@ def Sprite(name: str) -> dict:
             return H
         # under a hat only what it covers goes: a ponytail or pigtails come out under its sides, never above them
         side = a in ("coleta", "coletas")
-        return {p: c for p, c in H.items() if p[1] >= BRIM or side and p[1] >= BRIM - 4 and not C - 11 <= p[0] <= C + 11}
+        Out = {p: c for p, c in H.items() if p[1] >= BRIM or side and p[1] >= BRIM - 4 and not C - 11 <= p[0] <= C + 11}
+        if side:  # the cut top of each tail rounded off, with an outline, as if it came out from under the hat
+            line = mix(pal(HAIR_COLORS[b])["1"], (0, 0, 0), 0.2)
+            for sgn in (1, -1):
+                tail = {p for p in Out if p[1] < BRIM + 2 and sgn * (p[0] - C) > 11}
+                if not tail:
+                    continue
+                top = min(y for _, y in tail)
+                for y in (top, top + 1):
+                    xs = sorted(x for x, yy in tail if yy == y)
+                    if not xs:
+                        continue
+                    far = xs[-1] if sgn > 0 else xs[0]  # the outer side gets rounded off
+                    for x in xs:
+                        if y == top and (x == far or abs(x - far) == 1):
+                            Out.pop((x, y), None)
+                        elif y == top + 1 and x == far:
+                            Out.pop((x, y), None)
+                for (x, y) in list(Out):
+                    if (x, y) in tail and ((x, y - 1) not in Out or (x + sgn, y) not in Out) and y <= top + 2:
+                        Out[(x, y)] = line
+        return Out
     if kind == "body":
         return body_layer(a, b)
     if kind == "eyes":
