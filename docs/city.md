@@ -200,8 +200,11 @@ pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings doble
 - `cogs/Modules/city.py`, `core/web/city.py` y las rutas `/api/city`, `/api/city/buy`, `/api/city/leave`,
   `/api/city/home/{casa}` (+ `/upgrade`, `/buy`, `/place`, `/store`) y `/api/city/picture/{mueble}`.
 - Las parcelas con dueño están en la colección `city_plots`.
-- `core/city/avatar.py`: los avatares (bases de Rory Mitchell, 2006-2010, de uso libre, en `core/city/assets/avatar`),
-  peinados, ropa y precios. Si cambias algo, vuelve a generar los dibujos con `python -m core.city.avatar`
+- `core/city/avatar.py`: los avatares (cuerpos de la Charbase de TheRealFusion, cedidos para LOJI, en
+  `core/city/assets/avatar/fusion_*.png`; con ropa interior propia), peinados, ropa y precios. La línea «urbana» son
+  10 conjuntos (cabeza o cara, arriba, abajo, calzado) dibujados aquí, sobre la sombra del cuerpo. Los gorros y
+  sombreros (`hats` en el atlas) cortan el pelo por arriba; las gafas van sobre el pelo. Cabeza y cara se pueden
+  quitar y van encima de un conjunto. Si cambias algo, vuelve a generar los dibujos con `python -m core.city.avatar`
   (`web/public/city/avatar`). `core/city/wardrobe.py`: el look y el armario de cada uno (colección `city_avatars`);
   rutas `/api/city/avatar` y `/api/city/avatar/{look,buy}`.
 - `core/city/visits.py`: quién está en cada casa (`city_presence`), abierta / amigos / cerrada y la lista del
