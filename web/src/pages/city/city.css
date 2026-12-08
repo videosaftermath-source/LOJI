@@ -186,7 +186,8 @@
 .av-swatch.on { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(242, 193, 78, 0.25); }
 .av-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
 .av-grid button.on { border-color: var(--gold); }
-.av-mini { width: 80px; height: 120px; image-rendering: pixelated; }
+.av-mini { width: 96px; height: 166px; image-rendering: pixelated; }
+.av-mini.av-crop { height: 104px; }
 .av-line-lujo h3 { color: #f2c14e; }
 .av-line-vibe h3 { color: #5ff0ff; }
 .av-link { padding: 0 16px; }

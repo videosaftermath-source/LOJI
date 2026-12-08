@@ -101,3 +101,20 @@ def test_website_avatar_and_the_owner_in_the_house():
     client.post("/api/city/buy", json={"plot": "guomao-1"})
     H = client.get("/api/city/home/guomao-1").json()
     assert H["looks"]["1"]["hair_color"] == "azul"
+
+
+def test_hats_and_glasses_go_over_an_outfit_and_come_off():
+    db, W = Setup()
+    Run(W.Get(G, 1))
+    Run(W.Buy(G, 1, "smoking-noir", False))
+    Run(W.Buy(G, 1, "nieve-head", False))
+    Run(W.SetLook(G, 1, {"outfit": "smoking-noir"}, False))
+    L = Run(W.SetLook(G, 1, {"head": "nieve-head"}, False))["look"]
+    assert L["head"] == "nieve-head" and L["outfit"] == "smoking-noir"
+    assert "hair:" in AV.Layers(L)[-2] and AV.Layers(L)[-2].endswith(":gorro")  # the hair is cut under the hat
+    try:
+        Run(W.SetLook(G, 1, {"face": "nieve-head"}, False))
+        assert False
+    except Exception as e:
+        assert e.status == 400
+    assert Run(W.SetLook(G, 1, {"head": None}, False))["look"]["head"] is None

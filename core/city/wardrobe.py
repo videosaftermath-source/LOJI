@@ -80,7 +80,7 @@ class Wardrobe:
                 continue
             Item = body[S] or None
             if Item is None:
-                if S != "outfit":
+                if S not in ("outfit", "head", "face"):
                     raise R.CityError("No puedes salir sin ropa.", 400)
                 Look[S] = None
                 continue

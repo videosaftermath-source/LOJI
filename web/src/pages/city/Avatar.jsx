@@ -8,7 +8,10 @@ import { loadAvatarSprites, paint } from "./avatar.js";
 import "../staff/staff.css";
 import "./city.css";
 
-const SLOT_NAMES = { top: "Arriba", bottom: "Abajo", shoes: "Calzado", outfit: "Conjunto" };
+const SLOT_NAMES = { outfit: "Conjunto", head: "Cabeza", face: "Cara", top: "Arriba", bottom: "Abajo", shoes: "Calzado" };
+const EXTRA = ["head", "face"]; // they go over anything, an outfit too, and can come off
+// what a piece changes in a look
+const change = (slot, id) => (slot === "outfit" ? { outfit: id } : EXTRA.includes(slot) ? { [slot]: id } : { outfit: null, [slot]: id });
 
 export default function AvatarPage() {
   const { setBalance } = useMe();
@@ -29,7 +32,7 @@ export default function AvatarPage() {
   const wear = (look, id) => {
     const c = items[id];
     if (!c) return look;
-    return c.slot === "outfit" ? { ...look, outfit: id } : { ...look, outfit: null, [c.slot]: id };
+    return { ...look, ...change(c.slot, id) };
   };
   const preview = data && (trying ? wear(data.look, trying) : data.look);
 
@@ -52,7 +55,7 @@ export default function AvatarPage() {
       setBalance?.(r.balance);
       setData((d) => ({ ...d, balance: r.balance, owned: [...d.owned, c.id] }));
       setTrying(null);
-      await save(c.slot === "outfit" ? { outfit: c.id } : { [c.slot]: c.id });
+      await save(change(c.slot, c.id));
       setNotice({ ok: true, text: `¡${c.name} es tuyo! Ya lo llevas puesto.` });
     } catch (e) { setNotice({ ok: false, text: e.message }); } finally { setBusy(false); }
   };
@@ -80,7 +83,7 @@ export default function AvatarPage() {
             <div className="av-try">
               <span>Probando <b>{tryC.name}</b></span>
               {owned.has(tryC.id) ? (
-                <button className="ct-buy" disabled={busy} onClick={() => { save(tryC.slot === "outfit" ? { outfit: tryC.id } : { [tryC.slot]: tryC.id }); setTrying(null); }}>Ponérmelo</button>
+                <button className="ct-buy" disabled={busy} onClick={() => { save(change(tryC.slot, tryC.id)); setTrying(null); }}>Ponérmelo</button>
               ) : (
                 <button className="ct-buy" disabled={busy || have(data) < tryC.price || (tryC.line === "vibe" && !data.booster)} onClick={() => buy(tryC)}>
                   Comprar · <Price value={tryC.price} currency={data.currency} />
@@ -133,7 +136,7 @@ export default function AvatarPage() {
                   {list.map((c) => (
                     <li key={c.id}>
                       <button className={trying === c.id ? "on" : ""} onClick={() => setTrying(trying === c.id ? null : c.id)} disabled={locked}>
-                        <Mini av={av} look={wear(data.look, c.id)} crop={c.slot !== "outfit"} />
+                        <Mini av={av} look={wear(data.look, c.id)} crop={c.slot !== "outfit"} head={EXTRA.includes(c.slot)} />
                         <b>{c.name}</b>
                         <span>{owned.has(c.id) ? "Ya es tuyo" : <><Price value={c.price} currency={data.currency} />{have(data) < c.price && " · te falta"}</>}</span>
                       </button>
@@ -146,19 +149,22 @@ export default function AvatarPage() {
 
           {tab === "closet" && (
             <div className="hm-group">
-              {["outfit", "top", "bottom", "shoes"].map((slot) => {
+              {Object.keys(SLOT_NAMES).map((slot) => {
                 const list = data.owned.filter((id) => (items[id]?.slot || slotOf(id)) === slot);
                 if (!list.length) return null;
                 return (
                   <div key={slot} className="hm-group">
-                    <h3>{SLOT_NAMES[slot]}</h3>
+                    <h3>
+                      {SLOT_NAMES[slot]}
+                      {EXTRA.includes(slot) && data.look[slot] && <button className="ct-ghost av-off" disabled={busy} onClick={() => save({ [slot]: null })}>Quitármelo</button>}
+                    </h3>
                     <ul className="hm-grid av-grid">
                       {list.map((id) => {
-                        const on = slot === "outfit" ? data.look.outfit === id : !data.look.outfit && data.look[slot] === id;
+                        const on = slot === "outfit" || EXTRA.includes(slot) ? data.look[slot] === id : !data.look.outfit && data.look[slot] === id;
                         return (
                           <li key={id}>
-                            <button className={on ? "on" : ""} disabled={busy || on} onClick={() => save(slot === "outfit" ? { outfit: id } : { [slot]: id })}>
-                              <Mini av={av} look={slot === "outfit" ? { ...data.look, outfit: id } : { ...data.look, outfit: null, [slot]: id }} crop={slot !== "outfit"} />
+                            <button className={on ? "on" : ""} disabled={busy || on} onClick={() => save(change(slot, id))}>
+                              <Mini av={av} look={{ ...data.look, ...change(slot, id) }} crop={slot !== "outfit"} head={EXTRA.includes(slot)} />
                               <b>{items[id]?.name || "Básico"}</b>
                               <span>{on ? "Lo llevas puesto" : "Ponérmelo"}</span>
                             </button>
@@ -208,7 +214,7 @@ function Mini({ av, look, crop, head }) {
     paint(tmp, av, look);
     g.clearRect(0, 0, c.width, c.height);
     g.imageSmoothingEnabled = false;
-    g.drawImage(tmp, 4, 2, 28, 28, 0, 0, c.width, c.height);
+    g.drawImage(tmp, 6, 0, 36, 36, 0, 0, c.width, c.height);
   }, [av, look, crop, head]);
-  return head ? <canvas ref={ref} width={56} height={56} className="av-head" /> : <canvas ref={ref} width={80} height={120} className="av-mini" />;
+  return head ? <canvas ref={ref} width={56} height={56} className="av-head" /> : <canvas ref={ref} width={96} height={crop ? 104 : 166} className={crop ? "av-mini av-crop" : "av-mini"} />;
 }

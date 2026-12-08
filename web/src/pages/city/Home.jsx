@@ -405,7 +405,7 @@ function Face({ av, look, fallback }) {
     const g = c.getContext("2d");
     g.clearRect(0, 0, c.width, c.height);
     g.imageSmoothingEnabled = false;
-    g.drawImage(tmp, 4, 4, 28, 28, 0, 0, c.width, c.height);
+    g.drawImage(tmp, 6, 0, 36, 36, 0, 0, c.width, c.height);
   }, [av, look]);
   if (!look) return fallback ? <img className="hm-face" src={fallback} alt="" /> : <span className="hm-face" />;
   return <canvas ref={ref} width={56} height={56} className="hm-face" />;
