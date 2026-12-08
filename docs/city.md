@@ -145,7 +145,7 @@ Al final de los dos muelles del puerto puedes pescar («Pescar» cuando llegas a
    barra de la derecha; si se escapa, baja. Cada pez se mueve a su manera.
 4. El pez va a tu **cesta** (máximo 30). En 🧺 los vendes por monedas.
 
-- 20 peces, de común (3–6 monedas) a legendario (100–110). A buen ritmo, el límite del día se llena en unos
+- 20 peces, de común (3–6 monedas) a legendario (50–65). A buen ritmo, el límite del día se llena en unos
   40 minutos con la primera caña y en algo más de una hora con la tercera.
 - Los épicos y legendarios pelean algo más fuerte que el resto.
 - Algunos peces solo salen de día o de noche (según el ☀/☾ que tengas puesto).
