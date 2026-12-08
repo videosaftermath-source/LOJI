@@ -111,6 +111,7 @@ class Web(commands.Cog):
         from core.city.chat import Chat as PlazaChat
         from core.city.fishing import Fishing
         from core.city.cart import Cart
+        from core.city.ramen import Ramen
 
         CityHomes = Homes(Db, CityService().eco)
         await CityHomes.Setup()
@@ -124,7 +125,7 @@ class Web(commands.Cog):
         App = CreateApp(
             Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip, City,
                     plaza=PlazaChat(Db, Bot), fishing=Fishing(Db, CityService().eco, EconomyConfig),
-                    cart=Cart(Db, CityService().eco, EconomyConfig)),
+                    cart=Cart(Db, CityService().eco, EconomyConfig), ramen=Ramen(Db, CityService().eco, EconomyConfig)),
             DiscordOAuth(Settings.client_id, Settings.client_secret, Settings.redirect_uri),
         )
         await App.state.sessions.Setup()

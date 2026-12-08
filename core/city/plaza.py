@@ -571,6 +571,7 @@ def tailor(x0, x1):
 
 
 def noodles(x0, x1):
+    """The noodle stall (面汤): a bowl on the sign, a cook at the counter. Opens the ramen stall (/plaza/ramen)."""
     with on(GROUND):
         planks_v(x0, 22, x1, 150, DARKWOOD + [DARKWOOD[3]])
         planks_h(x0 - 4, 40, x1 + 4, 48, WOOD)
@@ -628,6 +629,8 @@ def noodles(x0, x1):
                 shadow(x, 163, 6, 2)
             ellipse(x, 153, 5, 2, WOOD[3]); ellipse(x, 152, 5, 2, WOOD[4])
             R(x - 4, 154, x - 3, 162, WOOD[1]); R(x + 3, 154, x + 4, 162, WOOD[1]); R(x - 3, 158, x + 3, 159, WOOD[1])
+    cx = (x0 + x1) // 2
+    DOORS.append({"x": cx - 24, "y": 150, "w": 48, "h": 14, "to": "/plaza/ramen", "label": "Puesto de ramen", "icon": "🍜"})
 
 
 def casino(x0, x1):

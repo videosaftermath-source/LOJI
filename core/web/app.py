@@ -77,6 +77,7 @@ class Backend:
         plaza=None,
         fishing=None,
         cart=None,
+        ramen=None,
     ):
         self.guild = guild
         self.member = member
@@ -92,6 +93,7 @@ class Backend:
         self.plaza = plaza  # core.city.chat.PlazaChat (the Plaza's chat, tied to a Discord channel)
         self.fishing = fishing  # core.city.fishing.Fishing (fishing at the ends of the piers)
         self.cart = cart  # core.city.cart.Cart (las vías del Sótano, the mine cart ride)
+        self.ramen = ramen  # core.city.ramen.Ramen (el puesto de ramen)
 
 
 def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sessions | None = None) -> FastAPI:
@@ -536,6 +538,26 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
                 except Exception:
                     pass
             return Out
+        raise HTTPException(404, "No encontrado")
+
+    def Ramen():
+        if not backend.ramen:
+            raise HTTPException(503, "El puesto de ramen no está disponible.")
+        return backend.ramen
+
+    @app.get("/api/plaza/ramen")
+    async def RamenState(request: Request):
+        Member = await CurrentMember(request)
+        return await Ramen().State(Member.guild.id, Member.id)
+
+    @app.post("/api/plaza/ramen/{action}")
+    async def RamenAction(request: Request, action: str):
+        Member = await CurrentMember(request)
+        Data = await Body(request)
+        if action == "start":
+            return await CityCall(lambda: Ramen().Start(Member.guild.id, Member.id))
+        if action == "finish":
+            return await CityCall(lambda: Ramen().Finish(Member.guild.id, Member.id, Data.get("shift"), Data.get("log")))
         raise HTTPException(404, "No encontrado")
 
     @app.post("/api/plaza/say")
