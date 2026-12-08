@@ -292,7 +292,7 @@ export default function Home() {
               <div className="hm-row">
                 {cat[sel.item]?.kind !== "wall" && <button className="ct-ghost" disabled={busy} onClick={() => act("place", { id: sel.id, x: sel.x, y: sel.y, rot: (sel.rot + 1) % 2 })}>Girar</button>}
                 <button className="ct-ghost" disabled={busy} onClick={() => startPlacing(sel)}>Mover</button>
-                <button className="ct-ghost" disabled={busy} onClick={() => act("store", { id: sel.id }).then(() => setSelected(null))}>Guardar</button>
+                <button className="ct-ghost" disabled={busy} title="Lo quita de la casa y lo deja en «Guardado» para colocarlo otra vez" onClick={() => act("store", { id: sel.id }).then(() => setSelected(null))}>Quitar</button>
                 {sel.item === "cuadro" && (
                   <label className="ct-buy hm-upload">
                     {sel.picture ? "Cambiar imagen" : "Subir imagen"}
