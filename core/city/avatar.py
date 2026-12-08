@@ -891,26 +891,23 @@ def Sprite(name: str) -> dict:
         # under a hat only what it covers goes: a ponytail or pigtails come out under its sides, never above them
         side = a in ("coleta", "coletas")
         Out = {p: c for p, c in H.items() if p[1] >= BRIM or side and p[1] >= BRIM - 4 and not C - 11 <= p[0] <= C + 11}
-        if side:  # the cut top of each tail rounded off, with an outline, as if it came out from under the hat
+        if side:  # each tail comes out from under the hat thin (half its width), then widens as it falls
             line = mix(pal(HAIR_COLORS[b])["1"], (0, 0, 0), 0.2)
             for sgn in (1, -1):
-                tail = {p for p in Out if p[1] < BRIM + 2 and sgn * (p[0] - C) > 11}
+                tail = {p for p in Out if sgn * (p[0] - C) > 11}
                 if not tail:
                     continue
                 top = min(y for _, y in tail)
-                for y in (top, top + 1):
-                    xs = sorted(x for x, yy in tail if yy == y)
+                for y in range(top, top + 8):
+                    xs = sorted((x for x, yy in tail if yy == y), key=lambda x: sgn * x)  # inner (near the head) first
                     if not xs:
                         continue
-                    far = xs[-1] if sgn > 0 else xs[0]  # the outer side gets rounded off
-                    for x in xs:
-                        if y == top and (x == far or abs(x - far) == 1):
-                            Out.pop((x, y), None)
-                        elif y == top + 1 and x == far:
-                            Out.pop((x, y), None)
-                for (x, y) in list(Out):
-                    if (x, y) in tail and ((x, y - 1) not in Out or (x + sgn, y) not in Out) and y <= top + 2:
-                        Out[(x, y)] = line
+                    keep = max(2, round(len(xs) * (0.5 + 0.5 * (y - top) / 8)))
+                    for x in xs[keep:]:
+                        Out.pop((x, y), None)
+                    Out[(xs[keep - 1], y)] = line  # the new outer edge
+                for x in {x for x, y in tail if y == top and (x, y) in Out}:
+                    Out[(x, top)] = line  # and a top edge
         return Out
     if kind == "body":
         return body_layer(a, b)
