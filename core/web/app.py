@@ -213,7 +213,7 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Data = await P.Build(db, Guild, Member, await backend.config(), await backend.levels(), backend.badges)
         Seen = await db[TUTORIALS].find_one({"_id": f"{Member.guild.id}:{Member.id}"}) or {}
         Data["tutorials"] = sorted(Seen.get("seen") or {})
-        return await WithHouse(Data, Member)
+        return await WithHouse(Data, Member, mine=True)
 
     @app.post("/api/me/tutorial")
     async def TutorialSeen(request: Request):
@@ -226,9 +226,13 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
                                        {"$set": {f"seen.{Name}": datetime.now(timezone.utc)}}, upsert=True)
         return {"ok": True}
 
-    async def WithHouse(data: dict, member) -> dict:
+    async def WithHouse(data: dict, member, mine: bool = False) -> dict:
         if backend.city:
             data["house"] = await backend.city.House(member.guild.id, member.id)
+            try:
+                data["figure"] = await backend.city.Figure(member, mine)  # their city avatar and pet
+            except Exception:
+                logger.exception("[Web] Could not read the city avatar")
         if backend.medals:
             try:
                 data["medals"] = await backend.medals.Page(member)
@@ -520,7 +524,7 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     @app.post("/api/city/avatar/{action}")
     async def CityAvatarAction(request: Request, action: str):
         Member = await CurrentMember(request)
-        if action not in ("look", "buy", "sell"):
+        if action not in ("look", "buy", "sell", "profile"):
             raise HTTPException(404, "No encontrado")
         Data = await Body(request)
         return await CityCall(lambda: City().AvatarAction(Member, action, Data))

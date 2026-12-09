@@ -315,7 +315,25 @@ class WebCity:
             return await self.Wardrobe().Buy(G, U, str(body.get("item") or ""), Booster)
         if action == "sell":
             return await self.Wardrobe().Sell(G, U, str(body.get("item") or ""))
+        if action == "profile":
+            return {"shown": await self.Wardrobe().SetShown(G, U, bool(body.get("show")))}
         raise R.CityError("No encontrado", 404)
+
+    async def Figure(self, member, mine: bool) -> dict | None:
+        """The avatar and pet for someone's profile page. Hidden ones only reach their owner (to show them again)."""
+        if not self.wardrobe:
+            return None
+        G, U = member.guild.id, member.id
+        Doc = await self.wardrobe.col.find_one({"_id": self.wardrobe.Key(G, U)})
+        if not Doc:
+            return None
+        Shown = Doc.get("profile") is not False
+        if not Shown and not mine:
+            return None
+        Booster, Vip = await self.PetStatus(member)
+        Look = Doc["look"] if Booster else self.wardrobe.Basics(Doc)
+        Pet = await self.companions.Out(G, U, Booster, Vip) if self.companions else None
+        return {"look": Look, "pet": Pet, "shown": Shown}
 
     # ---------------- the Plaza ----------------
     async def PlazaMe(self, viewer) -> dict:

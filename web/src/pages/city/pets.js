@@ -31,9 +31,10 @@ export function drawPet(g, id, size, x, y, { walking = false, t = 0, flip = fals
   const P = atlas?.pets?.[id];
   if (!P) return;
   const list = P[size][walking ? "walk" : "idle"];
-  const [sx, sy, w, h] = list[Math.floor(t * (walking ? 10 : 4)) % list.length];
+  const n = list.length, i = Math.floor(Math.max(0, t) * (walking ? 10 : 4)) % n; // t can come a hair below 0
+  const [sx, sy, w, h] = list[i];
   // one drawing only: it hops while it walks
-  const hop = walking && list.length === 1 ? -Math.abs(Math.sin(t * 11)) * (size === "mini" ? 2 : 4) : 0;
+  const hop = walking && n === 1 ? -Math.abs(Math.sin(t * 11)) * (size === "mini" ? 2 : 4) : 0;
   const dw = w * scale, dh = h * scale;
   g.save();
   g.translate(Math.round(x), Math.round(y + hop));

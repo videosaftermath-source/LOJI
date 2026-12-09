@@ -93,7 +93,8 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 - La primera que compras sale contigo. Luego eliges cuál te acompaña («Que me acompañe») o ninguna
   («Dejarla en casa»).
 - Te sigue por la Plaza (pisa tus pasos, así que no atraviesa paredes) y está a tu lado en las casas.
-  Más adelante saldrá también en el perfil.
+- Tu avatar y tu mascota salen en tu perfil: en la web (sobre el banner) y en la tarjeta de `/perfil` de Discord.
+  Se puede ocultar desde tu perfil en la web («Ocultarlo»); deja de salir en los dos sitios.
 
 ## Visitas y tocadiscos
 
@@ -250,6 +251,9 @@ pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings doble
   (`pets`). Los dibujos (`web/public/pets/sheet.png` + `atlas.json`, versión grande y mini) salen de
   `python -m tools.companions <carpeta>` con los diseños originales, que **no** están en el repo (su licencia
   prohíbe repartirlos sueltos). La web: `web/src/pages/city/pets.js` (dibujar y seguir) y `Pets.jsx` (la tienda).
+- En el perfil: `core/city/figure.py` dibuja el avatar con su mascota para `/perfil` (`core/rank_card.py`); la web
+  lo recibe en `figure` de `/api/me` y `/api/members/{id}`. Ocultarlo: `POST /api/city/avatar/profile {show}`
+  (campo `profile` en `city_avatars`).
 - La pesca: `core/city/fishing.py` (peces, cañas, lanzar / picar / pelear / vender, colección `plaza_fishing`) y
   `core/city/fish_art.py` (los dibujos, `python -m core.city.fish_art` → `web/public/plaza/fish.png`). El servidor
   elige el pez y cuándo pica; la página solo sabe cómo pelea, y el servidor comprueba que la pelea durase lo que

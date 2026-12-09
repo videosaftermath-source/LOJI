@@ -341,8 +341,9 @@ def Wrap(text: str, font, width: float, lines: int = 2) -> list[str]:
 def DrawProfile(background: Image.Image, avatar: bytes | None, name: str, bio: str | None, role_name: str | None,
                 role_color: tuple | None, rank: int | None, points: int, next_name: str | None, next_points: int | None,
                 karma: int | None, coins: int | None, badges: list[tuple[str, tuple]], server: str,
-                medals: list | None = None) -> bytes:
-    """The profile card as WEBP bytes: banner on top, avatar over its edge, name, role, badges, bio and stats."""
+                medals: list | None = None, figure: Image.Image | None = None) -> bytes:
+    """The profile card as WEBP bytes: banner on top, avatar over its edge, name, role, badges, bio and stats.
+    figure: their city avatar with its pet (core/city/figure.py), standing on the right of the banner."""
     Accent = role_color or (187, 168, 150)
     Card = Image.new("RGBA", (PW, PH), BODY + (255,))
     Top = 540
@@ -369,10 +370,22 @@ def DrawProfile(background: Image.Image, avatar: bytes | None, name: str, bio: s
     if Face is None:
         Face = Image.new("RGBA", (Side, Side), Accent + (255,))
     Card.paste(Face, (Ax, Ay), Rounded((Side, Side), 48))
+    # Their city avatar and pet, standing over the stats (the name and the badges stop before it).
+    Right = PW - 60
+    if figure is not None:
+        Fig = figure.convert("RGBA")
+        if Fig.height > 420:
+            Fig = Fig.resize((Fig.width * 420 // Fig.height, 420), Image.NEAREST)
+        Fx, Fy = PW - 70 - Fig.width, 700 - Fig.height
+        Shadow = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
+        ImageDraw.Draw(Shadow).ellipse((Fx - 10, 684, Fx + Fig.width + 10, 712), fill=(0, 0, 0, 120))
+        Card.alpha_composite(Shadow.filter(ImageFilter.GaussianBlur(6)))
+        Card.alpha_composite(Fig, (Fx, Fy))
+        Right = Fx - 24
     # Name, role and position.
     X = Ax + Side + 50
     NameFont = Font(64)
-    DrawText(Card, (X, 548), Fit(Clean(name), NameFont, PW - X - 60), NameFont, (255, 255, 255, 255))
+    DrawText(Card, (X, 548), Fit(Clean(name), NameFont, Right - X), NameFont, (255, 255, 255, 255))
     Line = 636
     PillFont = Font(26, "semi")
     Role = Fit(Clean(role_name) if role_name else "Sin rango aún", PillFont, 320)
@@ -384,7 +397,7 @@ def DrawProfile(background: Image.Image, avatar: bytes | None, name: str, bio: s
     for Text, Color in badges:
         Text = Clean(Text)
         Width = TextWidth(Text, SmallFont) + 32
-        if Cursor + Width > PW - 60:
+        if Cursor + Width > Right:
             break
         Overlay(Card, lambda D, Cx=Cursor, Wd=Width, Co=Color: D.rounded_rectangle((Cx, Line + 4, Cx + Wd, Line + 42), radius=19,
                                                                                   fill=Co + (70,), outline=Co + (200,), width=2))
