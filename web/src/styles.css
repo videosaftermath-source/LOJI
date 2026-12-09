@@ -145,6 +145,11 @@ main { min-width: 0; padding: 28px 28px 40px; }
 /* ---------- profile ---------- */
 .profile .banner { position: relative; aspect-ratio: 5 / 2; max-height: 320px; width: 100%; border-radius: 22px; overflow: hidden; background: linear-gradient(135deg, var(--panel-3), var(--panel)); border: 1px solid var(--line); }
 .profile .banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.profile-figure { position: absolute; right: 3%; bottom: 4%; height: 82%; aspect-ratio: 110 / 88; image-rendering: pixelated;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .55)); pointer-events: none; }
+.figure-switch { margin-top: 6px; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--gold); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.link-btn:disabled { opacity: .5; cursor: default; }
 .banner-fade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(14, 11, 13, 0.85)); }
 .profile-id { display: flex; align-items: flex-end; gap: 20px; margin: -64px 0 0 28px; position: relative; }
 .profile-id .who { padding-bottom: 8px; display: grid; gap: 10px; min-width: 0; }
@@ -365,6 +370,19 @@ table.recent { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .shell { position: relative; z-index: 1; }
 .fx-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
 .icon-btn.sound.on { color: var(--gold, #f2c14e); }
+.sound-box { position: relative; display: inline-flex; }
+.sound-panel { position: absolute; top: calc(100% + 8px); right: -6px; z-index: 80; min-width: 190px; padding: 6px; display: grid; gap: 2px;
+  background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .7);
+  transform-origin: top right; animation: sound-in .14s ease-out; }
+@keyframes sound-in { from { opacity: 0; transform: scale(.96) translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .sound-panel { animation: none; } }
+.sound-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; padding: 10px 12px; border-radius: 10px;
+  background: transparent; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+@media (hover: hover) { .sound-row:hover { background: var(--panel-3); } }
+.sound-knob { position: relative; width: 38px; height: 22px; border-radius: 999px; background: var(--line-2); transition: background .15s; flex: none; }
+.sound-knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sound-row.on .sound-knob { background: var(--gold); }
+.sound-row.on .sound-knob::after { transform: translateX(16px); }
 
 /* Casino hero with the server's banner */
 .casino-hero {

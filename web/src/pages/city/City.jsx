@@ -99,6 +99,7 @@ export default function City() {
   useEffect(() => {
     if (!city) return;
     const resize = () => {
+      if (!wrap.current || !canvas.current) return; // the map isn't on screen right now
       const r = wrap.current.getBoundingClientRect();
       size.current = { w: r.width, h: r.height };
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -118,16 +119,17 @@ export default function City() {
       }
     }
     const ro = new ResizeObserver(resize);
-    ro.observe(wrap.current);
+    if (wrap.current) ro.observe(wrap.current);
     return () => ro.disconnect();
-  }, [city, overview]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [city, overview, !!error]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Draw loop
   useEffect(() => {
     if (!city) return;
     let raf;
-    const g = canvas.current.getContext("2d");
     const frame = (now) => {
+      if (!canvas.current || !size.current?.w) { raf = requestAnimationFrame(frame); return; } // not on screen right now
+      const g = canvas.current.getContext("2d");
       const f = fly.current;
       if (f) {
         const t = Math.min(1, (now - f.t0) / f.ms), e = ease(t);

@@ -159,3 +159,45 @@ def test_without_companions_the_rest_still_works():
     client, db = Web()
     assert client.get("/api/city/pets").status_code == 503
     assert client.get("/api/plaza/me").json()["pet"] is None
+
+
+# ---------------- on the profile ----------------
+def test_profile_shows_the_avatar_and_its_pet_and_can_hide_them():
+    client, db = Site()
+    Rich(db, 1, 8000)
+    assert client.get("/api/me").json()["figure"] is None  # no avatar yet
+    client.get("/api/city/avatar")  # makes it
+    F = client.get("/api/me").json()["figure"]
+    assert F["shown"] and F["pet"] is None and F["look"]["body"] in ("a", "b")
+    client.post("/api/city/pets/buy", json={"pet": "koala"})
+    assert client.get("/api/me").json()["figure"]["pet"] == "koala"
+    assert client.post("/api/city/avatar/profile", json={"show": False}).json() == {"shown": False}
+    assert client.get("/api/me").json()["figure"]["shown"] is False  # I still see it, to turn it back on
+    Other, _ = Web(user_id=2, share=client)
+    assert Other.get("/api/members/1").json()["figure"] is None  # the others don't
+    client.post("/api/city/avatar/profile", json={"show": True})
+    assert Other.get("/api/members/1").json()["figure"]["pet"] == "koala"
+
+
+def test_the_perfil_card_draws_the_figure():
+    import io
+
+    from core import rank_card as RC
+    from core.city import figure as FG
+
+    db, P = Pets()
+    M = Member(1)
+    assert Run(FG.Load(db, M, Sections())) is None
+    Look = {"body": "a", "skin": "clara", "eyes": "azul", "hair": "corto", "hair_color": "negro", "top": "camiseta-negra",
+            "bottom": "vaqueros", "shoes": "zapatillas-blancas", "outfit": None, "head": None, "face": None}
+    db.db["city_avatars"].insert_one({"_id": f"{G}:1", "guild_id": G, "user_id": 1, "look": Look, "owned": []})
+    db.db[C.COLLECTION].insert_one({"_id": f"{G}:1", "active": "dino"})  # a booster pet, and they aren't one
+    Alone = Run(FG.Load(db, M, Sections()))
+    db.db[C.COLLECTION].update_one({"_id": f"{G}:1"}, {"$set": {"active": "koala"}})
+    With = Run(FG.Load(db, M, Sections()))
+    assert With.width > Alone.width and With.height == Alone.height
+    db.db["city_avatars"].update_one({"_id": f"{G}:1"}, {"$set": {"profile": False}})
+    assert Run(FG.Load(db, M, Sections())) is None
+    Card = RC.DrawProfile(RC.BannerImage(RC.DEFAULT_BANNER), None, "Alguien con un nombre larguísimo de verdad", None, None, None,
+                          None, 0, None, None, 0, 0, [("Staff", (230, 126, 34))] * 8, "Sótano", [], With)
+    assert Image.open(io.BytesIO(Card)).size == (RC.PW, RC.PH)

@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useMe } from "../App.jsx";
 import { api, formatNumber } from "../api.js";
 import Money from "../components/Money.jsx";
 import Showcase from "../components/Medals.jsx";
+import { drawAvatar, loadAvatarSprites } from "./city/avatar.js";
+import { drawPet, loadPets, petAtlas } from "./city/pets.js";
 
 function Since(iso) {
   if (!iso) return "—";
@@ -40,6 +42,7 @@ export default function Profile() {
       <div className="banner">
         {bannerOk && p.banner && <img src={p.banner} alt="" onError={() => setBannerOk(false)} />}
         <div className="banner-fade" />
+        {p.figure?.shown && <Figure look={p.figure.look} pet={p.figure.pet} />}
       </div>
 
       <div className="profile-id">
@@ -116,6 +119,8 @@ export default function Profile() {
           onSaved={(featured) => setMe?.((m) => ({ ...m, medals: { ...m.medals, featured, list: m.medals.list.map((x) => ({ ...x, featured: featured.includes(x.id) })) } }))} />
       )}
 
+      {mine && p.figure && <FigureSwitch shown={p.figure.shown} onChange={(shown) => setMe?.((m) => ({ ...m, figure: { ...m.figure, shown } }))} />}
+
       {mine ? (
         <p className="muted small hint">
           Personaliza tu perfil desde Discord: <code>/tarjeta fondo</code> · <code>/tarjeta bio</code> · <code>/tarjeta subir</code> · <code>/medallas</code>
@@ -124,5 +129,49 @@ export default function Profile() {
         <p className="small hint"><Link to="/ranking">← Volver al ranking</Link></p>
       )}
     </section>
+  );
+}
+
+// Their city avatar with its pet, standing on the right of the banner (the /perfil card in Discord has it too).
+function Figure({ look, pet }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    let raf, dead = false;
+    Promise.all([loadAvatarSprites(), pet ? loadPets().catch(() => null) : null]).then(([av]) => {
+      const c = ref.current;
+      if (dead || !c) return;
+      const g = c.getContext("2d");
+      const P = pet && petAtlas()?.pets?.[pet];
+      const start = performance.now();
+      const frame = (now) => {
+        g.clearRect(0, 0, c.width, c.height);
+        g.imageSmoothingEnabled = false;
+        drawAvatar(g, av, look, 30, c.height - 2, 1);
+        if (P) {
+          const [, , w, h] = P.big.idle[0];
+          const k = Math.min(1, 40 / h, 56 / w);
+          drawPet(g, pet, "big", 78, c.height - 2, { t: (now - start) / 1000, flip: true, scale: k });
+        }
+        if (P && P.big.idle.length > 1) raf = requestAnimationFrame(frame); // only the ones that move
+      };
+      raf = requestAnimationFrame(frame);
+    }).catch(() => {});
+    return () => { dead = true; cancelAnimationFrame(raf); };
+  }, [look, pet]);
+  return <canvas ref={ref} className="profile-figure" width={110} height={88} aria-label="Su avatar de la ciudad" />;
+}
+
+// Only on your own profile, and only here: whether your avatar shows (here and in /perfil).
+function FigureSwitch({ shown, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const flip = async () => {
+    setBusy(true);
+    try { const r = await api("/city/avatar/profile", { method: "POST", body: { show: !shown } }); onChange(r.shown); } catch { /* stays as it was */ } finally { setBusy(false); }
+  };
+  return (
+    <p className="muted small hint figure-switch">
+      {shown ? "Tu avatar de la ciudad y tu mascota salen en tu perfil (aquí y en /perfil)." : "Tu avatar de la ciudad no sale en tu perfil."}{" "}
+      <button className="link-btn" disabled={busy} onClick={flip}>{shown ? "Ocultarlo" : "Mostrarlo"}</button>
+    </p>
   );
 }

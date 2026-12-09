@@ -1,7 +1,7 @@
-// Background music: one song per section of the website, looping, quiet. On by default; the sound switch in the top bar
-// turns it off (and on) together with the casino's sounds. The songs live in Workers KV (see worker/index.js).
+// Background music: one song per section of the website, looping, quiet. On by default; «Música» in the sound panel
+// of the top bar turns it off (and on), apart from the sound effects. The songs live in Workers KV (see worker/index.js).
 // Browsers don't let a page start sound by itself: the music begins with the first tap, click or key.
-import { onSoundChange, soundOn } from "./sound.js";
+import { musicOn, onSoundChange } from "./sound.js";
 
 const VOLUME = 0.22;
 const FADE = 900; // ms
@@ -79,9 +79,9 @@ function stop(d) {
 }
 
 function apply() {
-  const on = soundOn() && !held && !document.hidden && wanted;
+  const on = musicOn() && !held && !document.hidden && wanted;
   if (!on) {
-    if (current) { level(current.deck, 0, FADE / 2); setTimeout(() => current && !(soundOn() && !held && !document.hidden) && current.deck.el.pause(), FADE / 2 + 50); }
+    if (current) { level(current.deck, 0, FADE / 2); setTimeout(() => current && !(musicOn() && !held && !document.hidden) && current.deck.el.pause(), FADE / 2 + 50); }
     return;
   }
   if (ctx?.state === "suspended") ctx.resume().catch(() => {});

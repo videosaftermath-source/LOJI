@@ -59,6 +59,12 @@ class Wardrobe:
             Look["outfit"] = None
         return Look
 
+    async def SetShown(self, guild_id: int, user_id: int, on: bool) -> bool:
+        """Whether the avatar (and its pet) shows on the member's profile, on the website and in /perfil."""
+        await self.Get(guild_id, user_id)
+        await self.col.update_one({"_id": self.Key(guild_id, user_id)}, {"$set": {"profile": bool(on)}})
+        return bool(on)
+
     async def Looks(self, guild_id: int, user_ids) -> dict:
         """{user_id: look} of those who have an avatar."""
         Ids = [self.Key(guild_id, int(U)) for U in user_ids if U]

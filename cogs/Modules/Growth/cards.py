@@ -161,11 +161,18 @@ async def ProfileFile(member: discord.Member) -> tuple[discord.File, int | None]
     except Exception:
         logger.exception("[Cards] Could not draw the medals")
         Medals = []
+    try:
+        from core.city import figure as FG
+
+        Figure = await FG.Load(Db(), member, await Store().Get(Guild.id))
+    except Exception:
+        logger.exception("[Cards] Could not draw the city avatar")
+        Figure = None
     Data = await asyncio.to_thread(
         R.DrawProfile, await Background(member, Card), Avatar, member.display_name, Card.get("bio"),
         Current.name if Current else None, Color, Rank, Points, NextRole.name if NextRole else None,
         int(Next["xp"]) if NextRole else None, int(Card.get("karma") or 0), int(Account["balance"]) if Account else None,
-        await Badges(member, Era), S.get("display_name") or Guild.name, Medals,
+        await Badges(member, Era), S.get("display_name") or Guild.name, Medals, Figure,
     )
     return discord.File(io.BytesIO(Data), filename="perfil.webp"), (Current.colour.value if Color else None)
 
