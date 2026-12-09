@@ -122,10 +122,17 @@ class Web(commands.Cog):
         City = WebCity(CityService(), Guild, Store().Get, EconomyConfig, homes=CityHomes, pictures=Pictures(Bot, Guild),
                        wardrobe=CityWardrobe, visits=CityVisits)
 
+        from cogs.Modules.Growth import medals as MG
+        from core.web.medals import WebMedals
+
+        Medals = WebMedals(MG.Service(), Levels, MG.IsBooster, MG.StaffMedals)
+        City.medals = MG.Service()
+        City.medal_page = Medals
+
         App = CreateApp(
             Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip, City,
                     plaza=PlazaChat(Db, Bot), fishing=Fishing(Db, CityService().eco, EconomyConfig),
-                    cart=Cart(Db, CityService().eco, EconomyConfig), ramen=Ramen(Db, CityService().eco, EconomyConfig)),
+                    cart=Cart(Db, CityService().eco, EconomyConfig), ramen=Ramen(Db, CityService().eco, EconomyConfig), medals=Medals),
             DiscordOAuth(Settings.client_id, Settings.client_secret, Settings.redirect_uri),
         )
         await App.state.sessions.Setup()

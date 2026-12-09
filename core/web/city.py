@@ -30,6 +30,8 @@ class WebCity:
         self.wardrobe = wardrobe  # core.city.wardrobe.Wardrobe: the avatars
         self.visits = visits  # core.city.visits.Visits: who is in each house, and the record players
         self.titles = titles or YoutubeTitles  # async (ids) -> {id: title}
+        self.medals = None  # core.medals.Medals: counts the days you walk into the Plaza
+        self.medal_page = None  # core.web.medals.WebMedals: what a "Vitrina de medallas" shows
         self.guild = guild
         self.sections = sections
         self.eco_config = eco_config
@@ -152,6 +154,8 @@ class WebCity:
                "visitors": [await self.Person(U) for U in Visitors], "privacy": House["privacy"],
                "privacies": VS.PRIVACY, "jukebox": any(I["item"] == "tocadiscos" for I in H["items"]),
                "playlist": House["playlist"]}
+        if any(I["item"] == "vitrina-medallas" for I in H["items"]):
+            Out["vitrina"] = await self.Vitrina(Owner)
         if H["barrio"]:
             Price = HM.UpgradePrice(S, H["barrio"], H["level"])
             if Price is not None:
@@ -164,6 +168,18 @@ class WebCity:
             Out["balance"] = await self.city.eco.Balance(G, viewer.id)
             Out["friends"] = [str(F) for F in await self.visits.Friends(G, viewer.id)] if self.visits else []
         return Out
+
+    async def Vitrina(self, owner) -> list:
+        """The owner's featured medals, for a "Vitrina de medallas" in their house."""
+        M = self.guild().get_member(int(owner)) if self.medal_page and self.guild() else None
+        if not M:
+            return []
+        try:
+            P = await self.medal_page.Page(M)
+        except Exception:
+            return []
+        ById = {m["id"]: m for m in P["list"] if m["tier"]} | {s["id"]: s for s in P["staff"]}
+        return [ById[I] for I in P["featured"] if I in ById]
 
     async def Looks(self, guild_id: int, ids) -> dict:
         Ids = [U for U in ids if U]
@@ -264,6 +280,14 @@ class WebCity:
         """Who walks into the Plaza: the live room (a Durable Object in the website's Worker) asks this when you connect."""
         G = viewer.guild.id
         Doc = await self.Wardrobe().Get(G, viewer.id, await self.Booster(viewer))
+        if self.medals:
+            try:
+                from core.economy.activity import LocalDay
+
+                Offset = ((await self.eco_config()).get("activity") or {}).get("utc_offset", -5)
+                await self.medals.Walked(G, viewer.id, LocalDay(R.Now(), Offset).isoformat())
+            except Exception:
+                pass
         return {"id": str(viewer.id), "name": viewer.display_name, "avatar": Avatar(viewer), "v": MN.Version(Doc["look"])}
 
     async def Mini(self, viewer, user_id: str) -> bytes:

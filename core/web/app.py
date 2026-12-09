@@ -82,12 +82,14 @@ class Backend:
         fishing=None,
         cart=None,
         ramen=None,
+        medals=None,
     ):
         self.guild = guild
         self.member = member
         self.config = config
         self.levels = levels
         self.badges = badges  # [{"name", "color"}] like /perfil
+        self.medals = medals  # core.web.medals.WebMedals
         self.banner = banner  # JPEG of the member's card banner (chosen, own upload, or the default)
         self.casino = casino  # core.web.casino.WebCasino
         self.gacha = gacha  # core.web.gacha.WebGacha
@@ -227,7 +229,26 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     async def WithHouse(data: dict, member) -> dict:
         if backend.city:
             data["house"] = await backend.city.House(member.guild.id, member.id)
+        if backend.medals:
+            try:
+                data["medals"] = await backend.medals.Page(member)
+            except Exception:
+                logger.exception("[Web] Could not read the medals")
         return data
+
+    @app.post("/api/me/medals")
+    async def FeatureMedals(request: Request):
+        """The medals shown first (on /perfil, the profile and the Vitrina de medallas)."""
+        Member = await CurrentMember(request)
+        if not backend.medals:
+            raise HTTPException(503, "Las medallas no están disponibles")
+        Ids = (await Body(request)).get("featured")
+        if not isinstance(Ids, list):
+            raise HTTPException(400, "Elige una lista de medallas")
+        try:
+            return await backend.medals.Feature(Member, Ids)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
 
     async def Someone(user_id: str):
         if not user_id.isdigit() or len(user_id) > 20:

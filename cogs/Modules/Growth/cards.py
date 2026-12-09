@@ -154,13 +154,48 @@ async def ProfileFile(member: discord.Member) -> tuple[discord.File, int | None]
     except (discord.HTTPException, ValueError):
         Avatar = None
     Color = Current.colour.to_rgb() if Current and Current.colour.value else None
+    try:
+        from cogs.Modules.Growth import medals as MG
+
+        Medals = await MG.FeaturedIcons(member, await MG.Check(member))
+    except Exception:
+        logger.exception("[Cards] Could not draw the medals")
+        Medals = []
     Data = await asyncio.to_thread(
         R.DrawProfile, await Background(member, Card), Avatar, member.display_name, Card.get("bio"),
         Current.name if Current else None, Color, Rank, Points, NextRole.name if NextRole else None,
         int(Next["xp"]) if NextRole else None, int(Card.get("karma") or 0), int(Account["balance"]) if Account else None,
-        await Badges(member, Era), S.get("display_name") or Guild.name,
+        await Badges(member, Era), S.get("display_name") or Guild.name, Medals,
     )
     return discord.File(io.BytesIO(Data), filename="perfil.webp"), (Current.colour.value if Color else None)
+
+
+# ---------------- choosing the featured medals ----------------
+
+
+class MedalPicker(ui.View):
+    def __init__(self, author: discord.Member, options: list):
+        super().__init__(timeout=300)
+        from core import medals as MD
+
+        self.author = author
+        Pick = ui.Select(placeholder="Tus medallas destacadas", min_values=0, max_values=min(MD.FEATURED, len(options)), options=options)
+        Pick.callback = self.Chosen
+        self.pick = Pick
+        self.add_item(Pick)
+
+    async def Chosen(self, interaction: discord.Interaction):
+        from cogs.Modules.Growth import medals as MG
+
+        if interaction.user.id != self.author.id:
+            return await interaction.response.send_message("Esto no es tuyo.", ephemeral=True)
+        Staff = [R_.id for R_ in await MG.StaffMedals(self.author)]
+        try:
+            Done = await MG.Service().SetFeatured(self.author, self.pick.values, Staff)
+        except ValueError as e:
+            return await interaction.response.send_message(str(e), ephemeral=True)
+        await interaction.response.edit_message(
+            content=f"✅ Listo: {len(Done)} medalla{'s' if len(Done) != 1 else ''} en tu `/perfil`." if Done else "Quitadas tus medallas destacadas.", view=None)
 
 
 # ---------------- choosing a server banner ----------------
@@ -292,7 +327,7 @@ class ProfileCards(commands.Cog):
         File, Color = await ProfileFile(Member)
         embed = discord.Embed(color=Color or LOJI_RED)
         embed.set_image(url="attachment://perfil.webp")
-        embed.set_footer(text="Personalízalo: /tarjeta fondo · /tarjeta bio · /tarjeta subir (tag, boosters y VIP)")
+        embed.set_footer(text="Personalízalo: /tarjeta fondo · /tarjeta bio · /tarjeta medallas · Todas tus medallas: /medallas")
         await interaction.followup.send(embed=embed, file=File)
 
     tarjeta = app_commands.Group(name="tarjeta", description="Tu tarjeta y tu perfil: fondo, frase y tu propio banner (tag, boosters y VIP)", guild_only=True)
@@ -304,6 +339,29 @@ class ProfileCards(commands.Cog):
         await Db()[CARDS].update_one({"_id": Key(interaction.guild.id, interaction.user.id)},
                                      {"$set": {"guild_id": interaction.guild.id, "user_id": interaction.user.id, "bio": Bio}}, upsert=True)
         await interaction.response.send_message(f"Listo, tu frase: *{discord.utils.escape_markdown(Bio)}*" if Bio else "Quitada tu frase.", ephemeral=True, allowed_mentions=NONE)
+
+    @tarjeta.command(name="medallas", description="Elige las medallas que salen en tu /perfil (hasta 5)")
+    async def medallas(self, interaction: discord.Interaction):
+        from cogs.Modules.Growth import medals as MG
+        from core import medals as MD
+        from core.staff.medals import CleanName
+
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        Member = interaction.user
+        Result = await MG.Check(Member)
+        Doc = Result["doc"] or {}
+        Options = []
+        for M in MD.Public(Doc, Result["progress"], MG.IsBooster(Member)):
+            if M["tier"]:
+                Tier = "Booster" if M["id"] == "booster" else MD.TIER_NAMES[M["tier"] - 1]
+                Options.append(discord.SelectOption(label=M["name"], description=Tier, value=M["id"], default=M["featured"]))
+        for R_ in await MG.StaffMedals(Member):
+            Options.append(discord.SelectOption(label=CleanName(R_.name)[:100], description="Medalla de staff", value=f"staff:{R_.id}",
+                                                default=f"staff:{R_.id}" in (Doc.get("featured") or [])))
+        if not Options:
+            return await interaction.followup.send("Aún no tienes medallas. Mira cómo conseguirlas con `/medallas`.", ephemeral=True)
+        await interaction.followup.send(f"Elige hasta {MD.FEATURED} medallas para tu `/perfil` (en este orden).",
+                                        view=MedalPicker(Member, Options[:25]), ephemeral=True)
 
     @tarjeta.command(name="fondo", description="Elige el fondo de tu tarjeta")
     async def fondo(self, interaction: discord.Interaction):

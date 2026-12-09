@@ -226,6 +226,26 @@ def shelf(m, w=2, seed=3):
                     m.put(i, 4, z + k, rnd.choice([(180, 60, 60), (60, 100, 160), (220, 190, 90), (80, 140, 90), (230, 230, 220)]))
 
 
+def medal_case(m):
+    """La Vitrina de medallas: a cabinet with medals on red velvet (the website shows the owner's on a click)."""
+    W = 2 * T
+    m.box(1, 1, 1, W - 1, 6, 5, WOOD2)  # the cabinet underneath
+    m.box(2, 5, 2, W - 2, 6, 4, mul(WOOD2, 0.8))
+    m.box(1, 1, 5, W - 1, 2, 23, (120, 22, 30))  # velvet back
+    for x in (1, W - 2):  # posts
+        m.box(x, 1, 5, x + 1, 6, 23, WOOD2)
+    m.box(1, 1, 23, W - 1, 6, 25, WOOD2)  # top
+    for z in (11, 17):  # thin shelves
+        m.box(2, 2, z, W - 2, 6, z + 1, WOOD)
+    Rims = [(242, 193, 78), (214, 220, 228), (200, 124, 62)]
+    for k, z in enumerate((5, 11, 17)):
+        for j, x in enumerate((3, 8)):
+            c = Rims[(j + k) % 3]
+            m.box(x, 2, z + 1, x + 5, 4, z + 6, c)  # a medal standing on the shelf
+            m.box(x + 1, 3, z + 2, x + 4, 4, z + 5, mul(c, 0.82))
+            m.put(x + 2, 3, z + 3, (170, 26, 36))
+
+
 def tv(m):
     m.box(1, 1, 1, 2 * T - 1, 6, 6, DARK)
     m.box(2, 2, 6, 2 * T - 2, 3, 16, (30, 30, 36))
@@ -480,6 +500,7 @@ CATALOG = {
     "alfombra-azul": ("Alfombra azul", 600, "rug", (4, 3), lambda: Make(rug, 4, 3, (90, 120, 160), (60, 80, 120))),
     "cuadro": ("Cuadro", 2500, "wall", (2, 1), lambda: Make(picture)),
     "tocadiscos": ("Tocadiscos", 2500, "floor", (1, 1), lambda: Make(jukebox)),
+    "vitrina-medallas": ("Vitrina de medallas", 2000, "floor", (2, 1), lambda: Make(medal_case)),
     # Chinese
     "biombo": ("Biombo", 1200, "floor", (2, 1), lambda: Make(folding_screen)),
     "jarron": ("Jarrón de porcelana", 800, "floor", (1, 1), lambda: Make(vase)),
@@ -506,7 +527,7 @@ CATALOG = {
 }
 GROUPS = [("Básicos", ["cama", "cama-roja", "mesa", "mesa-comedor", "silla", "silla-verde", "sofa", "sofa-crema", "libreria",
                        "tele", "cocina", "planta", "planta-grande", "lampara", "chimenea", "alfombra-roja", "alfombra-azul",
-                       "cuadro", "tocadiscos"]),
+                       "cuadro", "tocadiscos", "vitrina-medallas"]),
           ("Chino", ["biombo", "jarron", "jarron-pequeno", "farol", "mesa-te", "bonsai", "columna", "trono",
                      "alfombra-imperial", "pergamino"]),
           ("Neón", ["setup-gamer", "arcade", "arcade-verde", "barra", "mesa-holo", "sofa-neon", "cama-capsula",

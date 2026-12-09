@@ -340,7 +340,8 @@ def Wrap(text: str, font, width: float, lines: int = 2) -> list[str]:
 
 def DrawProfile(background: Image.Image, avatar: bytes | None, name: str, bio: str | None, role_name: str | None,
                 role_color: tuple | None, rank: int | None, points: int, next_name: str | None, next_points: int | None,
-                karma: int | None, coins: int | None, badges: list[tuple[str, tuple]], server: str) -> bytes:
+                karma: int | None, coins: int | None, badges: list[tuple[str, tuple]], server: str,
+                medals: list | None = None) -> bytes:
     """The profile card as WEBP bytes: banner on top, avatar over its edge, name, role, badges, bio and stats."""
     Accent = role_color or (187, 168, 150)
     Card = Image.new("RGBA", (PW, PH), BODY + (255,))
@@ -408,7 +409,16 @@ def DrawProfile(background: Image.Image, avatar: bytes | None, name: str, bio: s
         DrawText(Card, (Cx + 20, Cy + 10), Label, Font(22, "semi"), (255, 255, 255, 150), shadow=False)
         DrawText(Card, (Cx + 20, Cy + 38), Fit(Value, Font(34), BoxW - 40), Font(34), (255, 255, 255, 255), shadow=False)
         DrawText(Card, (Cx + BoxW - 20, Cy + 14), Fit(Sub, Font(18, "semi"), 150), Font(18, "semi"), Accent + (230,), shadow=False, anchor_right=True)
-    DrawText(Card, (Ax, PH - 52), Fit(Clean(server), Font(22, "semi"), 600), Font(22, "semi"), (255, 255, 255, 90), shadow=False)
+    # The featured medals (core/medals.py): 48 px icons under the bio, the server's name after them.
+    Foot = Ax
+    for Icon in (medals or [])[:5]:
+        Icon = Icon.convert("RGBA")
+        if Icon.size != (48, 48):
+            Icon = Icon.resize((48, 48), Image.NEAREST if Icon.width <= 48 else Image.LANCZOS)
+        Card.alpha_composite(Icon, (Foot, 832))
+        Foot += 60
+    DrawText(Card, (Foot + (10 if medals else 0), PH - 52 if not medals else 844), Fit(Clean(server), Font(22, "semi"), 600 - (Foot - Ax)),
+             Font(22, "semi"), (255, 255, 255, 90), shadow=False)
     Out = Image.new("RGBA", (PW, PH), (0, 0, 0, 0))
     Out.paste(Card, (0, 0), Rounded((PW, PH), RADIUS))
     Buffer = io.BytesIO()

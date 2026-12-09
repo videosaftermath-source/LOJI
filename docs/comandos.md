@@ -17,6 +17,7 @@ Todo se **configura en `/config`** y todo se **explica en `/ayuda`**.
 | `/tutorial marcha` | Práctica gratis de La Larga Marcha |
 | `/privacidad` | Tus datos y si participas en las recompensas por vanity o tag |
 | `/perfil [miembro]` | Tu perfil en imagen: fondo, avatar, rango, insignias (Era Tatsu, tier VIP, booster, tag, staff), tu frase, puntos, puesto, karma (pronto) y monedas |
+| `/medallas [miembro]` · `/tarjeta medallas` | Todas las medallas con su progreso, y elegir hasta 5 destacadas para `/perfil`, la web y la Vitrina. Ver [medallas.md](medallas.md) |
 | `/karma dar · ver` | Karma (solo positivo): 3 al día (boosters 5, VIP 7), 1 al día a la misma persona, desde el rango Visitante. Sale en `/perfil` |
 | `/leveledroles` | Los roles de rango con los puntos que pide cada uno, tu progreso y los extras activos |
 | `/rank` · `/niveles era-tatsu` · `/tarjeta fondo · bio · subir` | Tu tarjeta de puntos, el ranking, el salón de la fama de Tatsu, elegir fondo, tu frase y subir tu banner (tag, boosters y VIP) |

@@ -196,6 +196,7 @@ class Client(commands.AutoShardedBot):
             "cogs.Modules.Growth.giveaways",
             "cogs.Modules.Growth.levels",
             "cogs.Modules.Growth.cards",
+            "cogs.Modules.Growth.medals",
             "cogs.Modules.Growth.karma",
             "cogs.Modules.Growth.weekly",
             "cogs.Modules.Growth.rankings",
