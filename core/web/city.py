@@ -82,11 +82,11 @@ class WebCity:
             "barrios": {B: {"price": R.Price(S, B), "rent": R.Rent(S, B), "locked": R.WHY.get(R.Qualifies(B, Me, S) or "")}
                         for B in P.BARRIOS},
             "rules": {"active_messages": S["active_messages"], "rent_percent": S["rent_percent"], "grace_hours": S["grace_hours"],
-                      "unpaid_weeks": S["unpaid_weeks"], "refund_percent": S["refund_percent"]},
+                      "unpaid_weeks": S["unpaid_weeks"], "sell_percent": R.SELL_PERCENT, "sell_tax": R.SELL_TAX},
             "me": {"id": str(viewer.id), "balance": Balance, "has_home": Kinds.count("home") >= R.Limit("home", Me),
                    "has_booster": "booster" in Kinds, "has_flat": "apartment" in Kinds,
                    "special": [{"id": H, "name": HM.SPECIAL[H]} for H in HM.Special(S, viewer.id)],
-                   "plots": [{"id": D["plot"], "name": Name(P.Plot(D["plot"])), "refund": R.Refund(S, D.get("price", 0)),
+                   "plots": [{"id": D["plot"], "name": Name(P.Plot(D["plot"])), "refund": R.Refund(S, HM.Paid(S, D)),
                               "rent_due": R.Aware(D["rent_due"]).isoformat() if D.get("rent_due") else None,
                               "unpaid": int(D.get("unpaid") or 0), "messages": Week.get(D["plot"], 0),
                               "lost_at": R.Aware(D["lost_at"]).isoformat() if D.get("lost_at") else None}
@@ -220,6 +220,15 @@ class WebCity:
             return await H.Place(G, U, str(body.get("id") or ""), home, body.get("x"), body.get("y"), body.get("rot"), S)
         if action == "store":
             return await H.Store(G, U, str(body.get("id") or ""))
+        if action == "sell":
+            Out = await H.Sell(G, U, str(body.get("id") or ""))
+            Image = Out.pop("image", None)
+            if Image and self.pictures:
+                try:
+                    await self.pictures.Delete(Image["channel"], Image["message"])
+                except Exception:
+                    pass
+            return Out
         raise R.CityError("No encontrado", 404)
 
     # ---------------- the avatar ----------------
@@ -246,6 +255,8 @@ class WebCity:
             return await self.Wardrobe().SetLook(G, U, body, Booster)
         if action == "buy":
             return await self.Wardrobe().Buy(G, U, str(body.get("item") or ""), Booster)
+        if action == "sell":
+            return await self.Wardrobe().Sell(G, U, str(body.get("item") or ""))
         raise R.CityError("No encontrado", 404)
 
     # ---------------- the Plaza ----------------

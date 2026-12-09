@@ -32,7 +32,12 @@ compran haciendo clic en una torre del mapa. Pagan la misma renta (gratis con 20
   Si no tienes con qué pagar **dos semanas seguidas**, la parcela vuelve a estar en venta.
 - **Perder el rol**: si dejas de boostear, pierdes el VIP o el rol que pide tu barrio, tienes **24 horas** para
   recuperarlo. Pasados, la parcela vuelve a estar en venta. Si te vas del servidor, igual.
-- **Dejar la parcela**: te devolvemos el 50 % de lo que pagaste.
+- **Vender a LOJI**: todo se puede vender al sistema por el **90 %** de lo que costó, menos un **3 %** de impuesto
+  sobre ese 90 % (te llega el 87,3 %):
+  - la parcela (con lo que pagaste por sus mejoras de nivel), con «Vender parcela» en la ciudad; tus muebles pasan a
+    «Guardado»;
+  - un mueble, colocado o guardado, desde tu casa en modo decorar (los regalos no se venden);
+  - una prenda que no lleves puesta, desde «Tu armario» del avatar (la ropa básica gratuita no se vende).
 - LOJI avisa por mensaje privado a quien pierde una parcela.
 
 Precios, renta, horas de gracia, semanas sin pagar y devolución se pueden cambiar en la sección `city` de la

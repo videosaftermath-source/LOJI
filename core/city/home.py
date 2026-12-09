@@ -45,6 +45,14 @@ def UpgradePrice(settings: dict, barrio: str, level: int) -> int | None:
     return max(0, round(R.Price(S, barrio) * float(Mult[level - 1])))
 
 
+def Paid(settings: dict, doc: dict) -> int:
+    """What a plot and its house's level upgrades cost (selling it gives R.SellBack of this)."""
+    Total = int(doc.get("price") or 0)
+    for L in range(1, int(doc.get("level") or 1)):
+        Total += int(UpgradePrice(settings, doc.get("barrio"), L) or 0)
+    return Total
+
+
 def Special(settings: dict, user_id: int) -> list[str]:
     """The houses that come with a title: the palace for the Emperor, a Council house for each seat. They don't count
     towards the plots someone may buy, so the Emperor can still have a house and a flat of their own."""
@@ -118,7 +126,7 @@ def Public(doc: dict) -> dict:
     if isinstance(Rot, int):
         Rot %= 2  # pieces turned to show their back (an older version) face the viewer, on the same tiles
     return {"id": doc["_id"], "item": doc["item"], "x": doc.get("x"), "y": doc.get("y"), "rot": Rot,
-            "picture": bool(doc.get("image"))}
+            "picture": bool(doc.get("image")), "sell": R.SellBack(doc.get("price") or 0)[0]}
 
 
 class Homes:
@@ -227,6 +235,19 @@ class Homes:
                    "x": None, "y": None, "rot": None, "price": Price, "bought_at": R.Now()}
             await self.items.insert_one(Doc)
         return {"item": Public(Doc), **Wallets}
+
+    async def Sell(self, guild_id: int, user_id: int, item_id: str) -> dict:
+        """Sells a piece back to LOJI (R.SellBack of what it cost). Gifts can't be sold."""
+        async with self.eco.Lock(guild_id, user_id):
+            Doc = await self.Mine(guild_id, user_id, item_id)
+            if not int(Doc.get("price") or 0):
+                raise R.CityError("Los regalos no se venden.", 400)
+            Gone = await self.items.delete_one({"_id": Doc["_id"], "user_id": user_id})
+            if not Gone.deleted_count:
+                raise R.CityError("Ese mueble no es tuyo.", 404)
+            Gets, Tax = R.SellBack(Doc["price"])
+            Wallets = await J.Give(self.eco, guild_id, user_id, Gets, f"Ciudad: vendiste {F.CATALOG.get(Doc['item'], ('un mueble',))[0]}", ref=Doc["item"])
+        return {"paid": Gets, "tax": Tax, "image": Doc.get("image"), **Wallets}
 
     # ---------------- moving things ----------------
     async def Mine(self, guild_id: int, user_id: int, item_id: str) -> dict:

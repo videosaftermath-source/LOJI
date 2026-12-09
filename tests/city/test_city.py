@@ -98,7 +98,7 @@ def test_one_house_two_for_boosters_plus_one_booster_plot():
 
 def test_rent_and_grace_math():
     S = R.Merge({})
-    assert R.Rent(S, "xicheng") == 1500 and R.Refund(S, 3000) == 1500
+    assert R.Rent(S, "xicheng") == 1500 and R.Refund(S, 3000) == 2619 and R.SellBack(1000) == (873, 27)
     Now = R.Now()
     assert R.Active(200, S) and not R.Active(199, S) and not R.Active(None, S)
     assert R.GraceStep({}, True, S, Now) == "ok" and R.GraceStep({}, False, S, Now) == "start"
@@ -149,12 +149,12 @@ def test_two_buys_at_once_only_one_house():
     assert db.db[R.PLOTS].count_documents({"user_id": 1}) == 1 and Balance(db, 1) == 17_000
 
 
-def test_leave_gives_half_back():
+def test_leave_gives_90_percent_minus_tax_back():
     db, C = Service()
     Rich(db, 1)
     Run(C.Buy(Member(1), "xicheng-3", Who(Member(1), Sections()), {}))
     Out = Run(C.Leave(Member(1), "xicheng-3", {}))
-    assert Out == {"refund": 1500, "balance": 18_500}
+    assert Out == {"refund": 2619, "balance": 19_619}  # 90 % of 3.000 = 2.700, minus 3 % (81)
     with pytest.raises(R.CityError):
         Run(C.Leave(Member(1), "xicheng-3", {}))
 
@@ -322,7 +322,7 @@ def test_website_map_buy_and_leave():
     assert Mine["mine"] and Mine["owner"]["name"] == "user1" and not D["me"]["has_home"]  # a booster: room for a 2nd house
     assert client.post("/api/city/buy", json={"plot": "hutongs-1"}).status_code == 403
     assert client.post("/api/city/buy", json={"plot": "gulou-1"}).status_code == 200  # the booster extra
-    assert client.post("/api/city/leave", json={"plot": "fengtai-4"}).json()["refund"] == 1500
+    assert client.post("/api/city/leave", json={"plot": "fengtai-4"}).json()["refund"] == 2619
     assert client.get("/api/me").json()["house"] is None
 
 

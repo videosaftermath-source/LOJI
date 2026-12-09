@@ -217,3 +217,11 @@
 .hm-jukebox textarea { width: 100%; box-sizing: border-box; background: rgba(0, 0, 0, 0.25); color: var(--sx-ink); border: 1px solid var(--sx-edge-2); border-radius: 10px; padding: 10px; font: inherit; font-size: 0.85rem; resize: vertical; margin-bottom: 8px; }
 .hm-jukebox .hm-row { display: flex; gap: 8px; }
 
+
+/* «Vender» under a piece or a garment (Home.jsx, Avatar.jsx) */
+.hm-grid li { display: grid; gap: 4px; }
+.hm-grid button.hm-sell {
+  display: block; width: 100%; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--sx-edge); background: none;
+  color: var(--gold); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+@media (hover: hover) { .hm-grid button.hm-sell:hover:not(:disabled) { color: var(--sx-ink); border-color: var(--gold); background: rgba(242, 193, 78, 0.06); } }

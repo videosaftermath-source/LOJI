@@ -90,7 +90,9 @@ class City:
             if not Doc:
                 raise R.CityError("Esa parcela no es tuya.", 404)
             await self.Evict(G, Doc["plot"])
-            Back = R.Refund(settings, Doc.get("price", 0))
+            from core.city.home import Paid
+
+            Back = R.Refund(settings, Paid(settings, Doc))
             Plot = P.Plot(Doc["plot"]) or {"barrio": Doc["barrio"], "n": "?"}
             Wallets = await J.Give(self.eco, G, U, Back, f"Ciudad: dejaste {Name(Plot)}", ref=Doc["plot"])
         return {"refund": Back, **Wallets}

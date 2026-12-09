@@ -228,3 +228,41 @@ def test_the_palace_comes_furnished_once():
     New = Run(H.Open(G, "palacio", {"emperor": 2}))  # a new Emperor: the old one's things go back to their storage
     assert all(I["id"] not in {P_["id"] for P_ in Room["items"]} for I in New["items"]) and len(New["items"]) == len(HM.PALACE)
     assert len(Run(H.Storage(G, 1))) == len(HM.PALACE) + len(Stored)  # the old Emperor keeps everything
+
+
+# ---------------- selling back to LOJI ----------------
+def test_furniture_sells_back_at_90_minus_tax():
+    db, C, H = Setup()
+    Bed = Run(H.Buy(G, 1, "cama", {}))["item"]["id"]  # 1.200
+    Run(H.Place(G, 1, Bed, "xicheng-1", 0, 0, 0, {}))  # placed pieces can be sold too
+    Out = Run(H.Sell(G, 1, Bed))
+    assert Out["paid"] == 1047 and Out["tax"] == 33 and Out["balance"] == 50_000 - 3000 - 1200 + 1047
+    assert db.db[R.ITEMS].count_documents({}) == 0
+    try:
+        Run(H.Sell(G, 1, Bed))
+        assert False
+    except R.CityError as e:
+        assert e.status == 404
+    db.db[R.ITEMS].insert_one({"_id": "gift", "guild_id": G, "user_id": 1, "item": "cama", "home": None, "price": 0, "gift": "palacio"})
+    try:
+        Run(H.Sell(G, 1, "gift"))
+        assert False
+    except R.CityError as e:
+        assert e.status == 400
+
+
+def test_leaving_counts_the_house_upgrades():
+    db, C, H = Setup()
+    Run(H.Upgrade(G, 1, "xicheng-1", {}))  # +3.000
+    Out = Run(C.Leave(Member(1), "xicheng-1", {}))
+    assert Out["refund"] == R.SellBack(6000)[0] == 5238
+
+
+def test_website_sells_a_piece():
+    client, db = Web()
+    Rich(db, 1)
+    client.post("/api/city/buy", json={"plot": "xicheng-1"})
+    Bed = client.post("/api/city/home/xicheng-1/buy", json={"item": "cama"}).json()["item"]["id"]
+    R_ = client.post("/api/city/home/xicheng-1/sell", json={"id": Bed})
+    assert R_.status_code == 200, R_.text
+    assert R_.json()["paid"] == 1047

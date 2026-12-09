@@ -478,7 +478,7 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     @app.post("/api/city/home/{home}/{action}")
     async def CityHomeAction(request: Request, home: str, action: str):
         Member = await CurrentMember(request)
-        if action not in ("upgrade", "buy", "place", "store"):
+        if action not in ("upgrade", "buy", "place", "store", "sell"):
             raise HTTPException(404, "No encontrado")
         Data = await Body(request)
         return await CityCall(lambda: City().HomeAction(Member, home, action, Data))
@@ -499,7 +499,7 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     @app.post("/api/city/avatar/{action}")
     async def CityAvatarAction(request: Request, action: str):
         Member = await CurrentMember(request)
-        if action not in ("look", "buy"):
+        if action not in ("look", "buy", "sell"):
             raise HTTPException(404, "No encontrado")
         Data = await Body(request)
         return await CityCall(lambda: City().AvatarAction(Member, action, Data))

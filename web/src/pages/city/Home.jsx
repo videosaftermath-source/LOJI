@@ -153,6 +153,13 @@ export default function Home() {
     setHover(p?.id || null);
   };
 
+  const sell = async (piece) => {
+    const name = cat[piece.item]?.name || piece.item;
+    if (!window.confirm(`¿Vender ${name} por ${formatNumber(piece.sell)}? (el 90 % de lo que costó, menos un 3 % de impuesto)`)) return null;
+    const r = await act("sell", { id: piece.id });
+    if (r) setNotice({ ok: true, text: `Vendiste ${name}: te llegan ${formatNumber(r.paid)}.` });
+    return r;
+  };
   const act = async (action, body) => {
     setBusy(true);
     setNotice(null);
@@ -291,6 +298,7 @@ export default function Home() {
                 {cat[sel.item]?.kind !== "wall" && <button className="ct-ghost" disabled={busy} onClick={() => act("place", { id: sel.id, x: sel.x, y: sel.y, rot: (sel.rot + 1) % 2 })}>Girar</button>}
                 <button className="ct-ghost" disabled={busy} onClick={() => startPlacing(sel)}>Mover</button>
                 <button className="ct-ghost" disabled={busy} title="Lo quita de la casa y lo deja en «Guardado» para colocarlo otra vez" onClick={() => act("store", { id: sel.id }).then(() => setSelected(null))}>Quitar</button>
+                {sel.sell > 0 && <button className="ct-ghost" disabled={busy} title="LOJI te da el 90 % de lo que costó, menos un 3 % de impuesto" onClick={() => sell(sel).then((r) => r && setSelected(null))}>Vender · {formatNumber(sel.sell)}</button>}
                 {sel.item === "cuadro" && (
                   <label className="ct-buy hm-upload">
                     {sel.picture ? "Cambiar imagen" : "Subir imagen"}
@@ -341,6 +349,7 @@ export default function Home() {
                     <b>{cat[p.item]?.name || p.item}</b>
                     <span>Colocar</span>
                   </button>
+                  {p.sell > 0 && <button className="hm-sell" disabled={busy} onClick={() => sell(p)}>Vender · {formatNumber(p.sell)}</button>}
                 </li>
               ))}
             </ul>

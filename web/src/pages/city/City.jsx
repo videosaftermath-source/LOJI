@@ -266,7 +266,7 @@ export default function City() {
     setNotice(null);
     try {
       const r = await api(`/city/${kind}`, { method: "POST", body: { plot } });
-      setNotice(kind === "buy" ? { ok: true, text: plot.startsWith("torre") ? `¡${r.name} es tuyo! Bienvenido a la torre.` : `¡${r.name} es tuya! Bienvenido al barrio.` } : { ok: true, text: `Dejaste la parcela. Te devolvimos ${formatNumber(r.refund)}.` });
+      setNotice(kind === "buy" ? { ok: true, text: plot.startsWith("torre") ? `¡${r.name} es tuyo! Bienvenido a la torre.` : `¡${r.name} es tuya! Bienvenido al barrio.` } : { ok: true, text: `Vendiste la parcela. Te llegan ${formatNumber(r.refund)}.` });
       setBalance?.(r.balance);
       setConfirm(null);
       await load();
@@ -360,7 +360,7 @@ export default function City() {
               <li>La renta es semanal y <b>gratis con {city.rules.active_messages} mensajes</b> esa semana. Si no llegas, se cobra el {city.rules.rent_percent}% del precio.</li>
               <li>{city.rules.unpaid_weeks} semanas sin poder pagar y la parcela vuelve a estar en venta.</li>
               <li>Si pierdes el rol que pide tu barrio, tienes {city.rules.grace_hours} horas para recuperarlo.</li>
-              <li>Si dejas tu parcela te devolvemos el {city.rules.refund_percent}% de lo que pagaste.</li>
+              <li>Si vendes tu parcela (o tus muebles y tu ropa) te damos el {city.rules.sell_percent}% de lo que costó, menos un {city.rules.sell_tax}% de impuesto.</li>
             </ul>
           </section>
         </div>
@@ -466,12 +466,12 @@ function PlotCard({ p, city, confirm, setConfirm, busy, act, close }) {
           </p>
           {confirm === "leave" ? (
             <div className="ct-confirm">
-              <p>¿Seguro? Te devolvemos <Price value={mine.refund} currency={city.currency} /> y {flat ? "el apartamento" : "la parcela"} queda en venta.</p>
-              <button className="ct-danger" disabled={busy} onClick={() => act("leave", p.id)}>{flat ? "Sí, dejarlo" : "Sí, dejar la parcela"}</button>
+              <p>¿Seguro? Te llegan <Price value={mine.refund} currency={city.currency} /> (el {city.rules.sell_percent}% de lo que costó, con mejoras, menos un {city.rules.sell_tax}% de impuesto). Tus muebles pasan a «Guardado» y {flat ? "el apartamento" : "la parcela"} queda en venta.</p>
+              <button className="ct-danger" disabled={busy} onClick={() => act("leave", p.id)}>{flat ? "Sí, venderlo" : "Sí, vender la parcela"}</button>
               <button className="ct-ghost" onClick={() => setConfirm(null)}>Cancelar</button>
             </div>
           ) : (
-            <button className="ct-ghost" onClick={() => setConfirm("leave")}>{flat ? "Dejar apartamento" : "Dejar parcela"}</button>
+            <button className="ct-ghost" onClick={() => setConfirm("leave")}>{flat ? "Vender apartamento" : "Vender parcela"}</button>
           )}
         </>
       )}

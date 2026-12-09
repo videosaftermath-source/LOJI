@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useMe } from "../../App.jsx";
 import { api, formatNumber } from "../../api.js";
 import Money from "../../components/Money.jsx";
-import { Balance, Price, have } from "./pay.jsx";
+import { Balance, Price, have, sellBack } from "./pay.jsx";
 import { loadAvatarSprites, paint } from "./avatar.js";
 import "../staff/staff.css";
 import "./city.css";
@@ -47,6 +47,16 @@ export default function AvatarPage() {
       setData((d) => ({ ...d, look: before }));
       setNotice({ ok: false, text: e.message });
     } finally { setBusy(false); }
+  };
+  const sell = async (c) => {
+    if (!window.confirm(`¿Vender ${c.name} por ${formatNumber(sellBack(c.price))}? (el 90 % de su precio, menos un 3 % de impuesto)`)) return;
+    setBusy(true); setNotice(null);
+    try {
+      const r = await api("/city/avatar/sell", { method: "POST", body: { item: c.id } });
+      setBalance?.(r.balance);
+      setData((d) => ({ ...d, balance: r.balance, owned: d.owned.filter((i) => i !== c.id) }));
+      setNotice({ ok: true, text: `Vendiste ${c.name}: te llegan ${formatNumber(r.paid)}.` });
+    } catch (e) { setNotice({ ok: false, text: e.message }); } finally { setBusy(false); }
   };
   const buy = async (c) => {
     setBusy(true); setNotice(null);
@@ -168,6 +178,9 @@ export default function AvatarPage() {
                               <b>{items[id]?.name || "Básico"}</b>
                               <span>{on ? "Lo llevas puesto" : "Ponérmelo"}</span>
                             </button>
+                            {items[id] && !Object.values(data.look).includes(id) && (
+                              <button className="hm-sell" disabled={busy} onClick={() => sell(items[id])}>Vender · {formatNumber(sellBack(items[id].price))}</button>
+                            )}
                           </li>
                         );
                       })}

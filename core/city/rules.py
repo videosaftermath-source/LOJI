@@ -32,7 +32,6 @@ SETTINGS = {
     "active_messages": 200,  # messages in the rent week (the ones the economy pays for) that make the rent free
     "grace_hours": 24,  # after losing the role a plot needs
     "unpaid_weeks": 2,  # unpaid weeks in a row before the plot is lost
-    "refund_percent": 50,  # given back when someone leaves their plot
     "upgrade": [1, 2],  # house level 2 and 3 cost this many times the plot's price (rent doesn't change)
     "furniture": {},  # price changes for the furniture: {"cama": 1500}
     "max_items": 150,  # furniture one person can own
@@ -73,8 +72,20 @@ def Rent(settings: dict, barrio: str) -> int:
     return max(1, round(Price(S, barrio) * int(S["rent_percent"]) / 100)) if Price(S, barrio) else 0
 
 
+SELL_PERCENT = 90  # selling anything back to LOJI (a plot, furniture, clothes) gives this % of what it cost...
+SELL_TAX = 3  # ...minus this tax on that amount
+
+
+def SellBack(paid: int) -> tuple[int, int]:
+    """(what you get, the tax) for something that cost `paid`: SELL_PERCENT % of it, minus SELL_TAX % of that."""
+    Base = max(0, int(paid)) * SELL_PERCENT // 100
+    Tax = -(-Base * SELL_TAX // 100) if Base else 0
+    return Base - Tax, Tax
+
+
 def Refund(settings: dict, paid: int) -> int:
-    return max(0, int(paid) * int(Merge(settings)["refund_percent"]) // 100)
+    """What leaving a plot gives back."""
+    return SellBack(paid)[0]
 
 
 def Key(guild_id: int, plot_id: str) -> str:

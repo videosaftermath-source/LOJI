@@ -118,3 +118,31 @@ def test_hats_and_glasses_go_over_an_outfit_and_come_off():
     except Exception as e:
         assert e.status == 400
     assert Run(W.SetLook(G, 1, {"head": None}, False))["look"]["head"] is None
+
+
+def test_clothes_sell_back_at_90_minus_tax():
+    from core.city import rules as R_
+
+    db = DB()
+    Eco = EconomyService(db)
+    Rich(db, 1, 50_000)
+    W = Wardrobe(db, Eco)
+    Doc = Run(W.Get(G, 1))
+    Run(W.Buy(G, 1, "chaqueta-tang", False))
+    Run(W.SetLook(G, 1, {"top": "chaqueta-tang"}, False))
+    try:
+        Run(W.Sell(G, 1, "chaqueta-tang"))  # wearing it
+        assert False
+    except R_.CityError as e:
+        assert e.status == 409
+    Run(W.SetLook(G, 1, {"top": Doc["look"]["top"]}, False))
+    Price = AV.ITEMS["chaqueta-tang"][2]
+    Out = Run(W.Sell(G, 1, "chaqueta-tang"))
+    assert Out["paid"] == R_.SellBack(Price)[0] and Out["balance"] == 50_000 - Price + Out["paid"]
+    assert "chaqueta-tang" not in Run(W.Get(G, 1))["owned"]
+    for Item in ("chaqueta-tang", Doc["look"]["shoes"]):  # not yours anymore / a free basic
+        try:
+            Run(W.Sell(G, 1, Item))
+            assert False
+        except R_.CityError as e:
+            assert e.status in (400, 404)
