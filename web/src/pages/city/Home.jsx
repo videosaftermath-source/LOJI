@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useMe } from "../../App.jsx";
 import { api, formatNumber } from "../../api.js";
 import Money from "../../components/Money.jsx";
+import { MedalIcon, StaffIcon } from "../../components/Medals.jsx";
 import { Balance, Price, have } from "./pay.jsx";
 import { drawRoom, fits, freeSpots, loadRoomSprites, pieceAt, spotAt, thumb } from "./room.js";
 import { loadAvatarSprites, paint } from "./avatar.js";
@@ -27,6 +28,7 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [zoomed, setZoomed] = useState(null); // the Cuadro opened big
+  const [vitrina, setVitrina] = useState(false); // the Vitrina de medallas opened
   const [pictures, setPictures] = useState({});
   const canvas = useRef(null), wrap = useRef(null), cam = useRef({ s: 2, x: 0, y: 0 }), state = useRef({});
 
@@ -196,6 +198,7 @@ export default function Home() {
     const p = pieceAt(sp, cat, data.items, wx, wy);
     if (!edit) {
       if (p?.item === "cuadro" && p.picture) setZoomed(p.id);
+      if (p?.item === "vitrina-medallas") setVitrina(true);
       return;
     }
     setSelected(p?.id || null);
@@ -362,6 +365,26 @@ export default function Home() {
       {zoomed && pictures[zoomed] && (
         <div className="hm-lightbox" onClick={() => setZoomed(null)} role="dialog" aria-label="Cuadro">
           <img src={pictures[zoomed].src} alt="Cuadro" />
+        </div>
+      )}
+
+      {vitrina && (
+        <div className="hm-lightbox" onClick={() => setVitrina(false)} role="dialog" aria-label="Vitrina de medallas">
+          <section className="ct-card hm-vitrina" onClick={(e) => e.stopPropagation()}>
+            <header><b>Vitrina de {data.owner?.name || "alguien"}</b><button className="ct-x" onClick={() => setVitrina(false)} aria-label="Cerrar">×</button></header>
+            {(data.vitrina || []).length ? (
+              <ul>
+                {data.vitrina.map((m) => (
+                  <li key={m.id} title={m.how || m.name}>
+                    {m.id.startsWith("staff:") ? <StaffIcon s={m} size={72} /> : <MedalIcon id={m.id} tier={m.tier} size={72} />}
+                    <span>{m.name}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="ct-muted">{data.mine ? "Tu vitrina está vacía. Elige tus medallas destacadas en tu perfil de la web o con /tarjeta medallas." : "Esta vitrina aún está vacía."}</p>
+            )}
+          </section>
         </div>
       )}
     </div>

@@ -93,6 +93,7 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 - Quien vive ahí puede **hacer amigo** a un visitante, o **echarlo**: no podrá volver en una hora.
 - **Tocadiscos** (mueble, 2.500): con uno colocado, quien vive ahí guarda una lista de hasta 10 enlaces de YouTube.
   Cualquiera que esté dentro la ve y puede darle a escuchar; cada uno la oye en su pantalla y nunca suena sola.
+- **Vitrina de medallas** (mueble, 2.000): al pulsarla se ven las medallas destacadas de quien vive ahí. Ver [medallas.md](medallas.md).
 
 
 ## La Plaza
@@ -249,10 +250,8 @@ la llama otra vez: en `/ciudad` explica la ciudad; en el resto, la web.
 
 ## Lo que viene
 
-1. Medallas.
-2. Sincronización completa del perfil web con el resto (Discord, ciudad, minijuegos).
-3. Mercado comunitario: subastas y compraventa entre miembros (parcelas incluidas).
-4. Dos escenarios nuevos: el Jardín y la zona del té.
-5. NPCs con sprite que pasean por la Plaza (y mascotas).
-6. Avatares: posturas (sentado en sofás y sillas, de lado).
-7. Funciones del Consejo Supremo, el Emperador y el Museo.
+1. Sincronización completa del perfil web con el resto (Discord, ciudad, minijuegos).
+2. Dos escenarios nuevos: el Jardín y la zona del té.
+3. NPCs con sprite que pasean por la Plaza (y mascotas).
+4. Avatares: posturas (sentado en sofás y sillas, de lado).
+5. Funciones del Consejo Supremo, el Emperador y el Museo.

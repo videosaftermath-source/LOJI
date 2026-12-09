@@ -170,6 +170,8 @@ def test_pull_charges_saves_pity_and_gives_prizes():
     pets = [R for R in out.results if R.prize["type"] == "pet"]
     assert len(run(s.pets.List(G, 5))) == len({R.prize["ref"] for R in pets})
     assert len(run(s.gacha.History(G, 5))) == 10
+    # counted for the Coleccionista medal (core/medals.py)
+    assert run(s.economy.users.find_one({"guild_id": G, "user_id": 5}))["gacha"]["pulls"] == 10
 
 
 def test_pull_without_money_keeps_pity():

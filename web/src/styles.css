@@ -628,3 +628,33 @@ table.recent { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .summon-grid.n10 .pc-new { font-size: 0.55rem; top: 6px; right: 6px; padding: 1px 6px; }
   .pool .pc-name { font-size: 0.8rem; }
 }
+
+/* ---------------- medals (components/Medals.jsx) ---------------- */
+.md { display: grid; gap: 16px; margin-top: 14px; }
+.md-icon { display: inline-block; flex: none; background-repeat: no-repeat; image-rendering: pixelated; }
+.md-icon.off { filter: grayscale(1) brightness(0.55); opacity: 0.7; }
+.md-staff { flex: none; border-radius: 10px; object-fit: contain; display: inline-grid; place-items: center; }
+.md-featured { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; padding: 6px 0; }
+.md-featured .md-staff { width: 64px; height: 64px; }
+.md-group { display: grid; gap: 10px; }
+.md-group h3 { margin: 0; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
+.md-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.md-cell {
+  position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 14px; text-align: left;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); color: inherit; font: inherit;
+}
+.md-cell.locked b { color: var(--muted); }
+.md-cell.pick { cursor: pointer; }
+.md-cell.pick:hover:not(:disabled) { background: rgba(242, 193, 78, 0.06); border-color: var(--gold); }
+.md-cell.pick.on { border-color: var(--gold); background: rgba(242, 193, 78, 0.1); }
+.md-n { position: absolute; top: 8px; right: 10px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: #1a1006; font-size: 12px; font-weight: 800; }
+.md-text { display: grid; gap: 3px; min-width: 0; }
+.md-text small { font-size: 12px; }
+.md-text .gold { color: var(--gold); font-weight: 600; }
+.md-how { opacity: 0.8; }
+.md-bar { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 2px; }
+.md-bar i { display: block; height: 100%; background: var(--red); transform-origin: left; }
+.md-btn { height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.md-btn:hover:not(:disabled) { border-color: var(--gold); background: rgba(242, 193, 78, 0.06); }
+.md-btn.gold { background: var(--gold); color: #1a1006; border-color: var(--gold); }
+.md-actions { display: inline-flex; gap: 8px; align-items: center; }

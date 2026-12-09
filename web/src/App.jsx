@@ -134,7 +134,7 @@ export default function App() {
   const urlError = ERRORS[params.get("error")];
 
   return (
-    <MeContext.Provider value={{ me, reload: load, setBalance }}>
+    <MeContext.Provider value={{ me, reload: load, setBalance, setMe }}>
       <SymbolDefs />
       <Petals />
       <header className="top">

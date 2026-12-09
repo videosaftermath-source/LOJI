@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { useMe } from "../App.jsx";
 import { api, formatNumber } from "../api.js";
 import Money from "../components/Money.jsx";
+import Showcase from "../components/Medals.jsx";
 
 function Since(iso) {
   if (!iso) return "—";
@@ -11,7 +12,7 @@ function Since(iso) {
 
 export default function Profile() {
   const { id } = useParams();
-  const { me } = useMe();
+  const { me, setMe } = useMe();
   const mine = !id || id === me.id;
   const [other, setOther] = useState(null);
   const [error, setError] = useState(null);
@@ -110,9 +111,14 @@ export default function Profile() {
         )}
       </div>
 
+      {p.medals && (
+        <Showcase medals={p.medals} mine={mine}
+          onSaved={(featured) => setMe?.((m) => ({ ...m, medals: { ...m.medals, featured, list: m.medals.list.map((x) => ({ ...x, featured: featured.includes(x.id) })) } }))} />
+      )}
+
       {mine ? (
         <p className="muted small hint">
-          Personaliza tu perfil desde Discord: <code>/tarjeta fondo</code> · <code>/tarjeta bio</code> · <code>/tarjeta subir</code>
+          Personaliza tu perfil desde Discord: <code>/tarjeta fondo</code> · <code>/tarjeta bio</code> · <code>/tarjeta subir</code> · <code>/medallas</code>
         </p>
       ) : (
         <p className="small hint"><Link to="/ranking">← Volver al ranking</Link></p>
