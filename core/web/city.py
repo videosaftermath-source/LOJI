@@ -9,7 +9,6 @@ from core.city import home as HM
 from core.city import wardrobe as WD
 from core.city import visits as VS
 from core.city import mini as MN
-from core.city import market as MK
 
 
 def Avatar(member) -> str | None:
@@ -21,7 +20,7 @@ def Avatar(member) -> str | None:
 
 class WebCity:
     def __init__(self, city, guild, sections, eco_config, changed=None, homes=None, pictures=None, wardrobe=None,
-                 visits=None, titles=None, market=None):
+                 visits=None, titles=None):
         """city: core.city.service.City; guild: () -> the guild; sections: async (guild_id) -> community config;
         eco_config: async () -> economy config; changed: (guild) -> None, to redraw the Discord picture soon;
         homes: core.city.home.Homes; pictures: keeps the Cuadros' images in Discord (Pictures in cogs/Modules/web.py)."""
@@ -31,7 +30,6 @@ class WebCity:
         self.wardrobe = wardrobe  # core.city.wardrobe.Wardrobe: the avatars
         self.visits = visits  # core.city.visits.Visits: who is in each house, and the record players
         self.titles = titles or YoutubeTitles  # async (ids) -> {id: title}
-        self.market = market  # core.city.market.Market: what members sell each other
         self.guild = guild
         self.sections = sections
         self.eco_config = eco_config
@@ -84,11 +82,11 @@ class WebCity:
             "barrios": {B: {"price": R.Price(S, B), "rent": R.Rent(S, B), "locked": R.WHY.get(R.Qualifies(B, Me, S) or "")}
                         for B in P.BARRIOS},
             "rules": {"active_messages": S["active_messages"], "rent_percent": S["rent_percent"], "grace_hours": S["grace_hours"],
-                      "unpaid_weeks": S["unpaid_weeks"], "refund_percent": S["refund_percent"]},
+                      "unpaid_weeks": S["unpaid_weeks"], "sell_percent": R.SELL_PERCENT, "sell_tax": R.SELL_TAX},
             "me": {"id": str(viewer.id), "balance": Balance, "has_home": Kinds.count("home") >= R.Limit("home", Me),
                    "has_booster": "booster" in Kinds, "has_flat": "apartment" in Kinds,
                    "special": [{"id": H, "name": HM.SPECIAL[H]} for H in HM.Special(S, viewer.id)],
-                   "plots": [{"id": D["plot"], "name": Name(P.Plot(D["plot"])), "refund": R.Refund(S, D.get("price", 0)),
+                   "plots": [{"id": D["plot"], "name": Name(P.Plot(D["plot"])), "refund": R.Refund(S, HM.Paid(S, D)),
                               "rent_due": R.Aware(D["rent_due"]).isoformat() if D.get("rent_due") else None,
                               "unpaid": int(D.get("unpaid") or 0), "messages": Week.get(D["plot"], 0),
                               "lost_at": R.Aware(D["lost_at"]).isoformat() if D.get("lost_at") else None}
@@ -222,6 +220,15 @@ class WebCity:
             return await H.Place(G, U, str(body.get("id") or ""), home, body.get("x"), body.get("y"), body.get("rot"), S)
         if action == "store":
             return await H.Store(G, U, str(body.get("id") or ""))
+        if action == "sell":
+            Out = await H.Sell(G, U, str(body.get("id") or ""))
+            Image = Out.pop("image", None)
+            if Image and self.pictures:
+                try:
+                    await self.pictures.Delete(Image["channel"], Image["message"])
+                except Exception:
+                    pass
+            return Out
         raise R.CityError("No encontrado", 404)
 
     # ---------------- the avatar ----------------
@@ -248,51 +255,8 @@ class WebCity:
             return await self.Wardrobe().SetLook(G, U, body, Booster)
         if action == "buy":
             return await self.Wardrobe().Buy(G, U, str(body.get("item") or ""), Booster)
-        raise R.CityError("No encontrado", 404)
-
-    # ---------------- the market ----------------
-    def Market(self):
-        if not self.market:
-            raise R.CityError("El mercado no está disponible.", 503)
-        return self.market
-
-    async def MarketPage(self, viewer) -> dict:
-        G = viewer.guild
-        Sections, S = await self.Settings(G.id)
-        Data = await self.Market().List(G.id, viewer.id)
-        People = {}
-        for L in Data["listings"] + Data["history"]:
-            for Uid in (L["seller"], L.get("buyer")):
-                if Uid and Uid not in People:
-                    M = G.get_member(int(Uid))
-                    People[Uid] = {"name": M.display_name if M else "Alguien", "avatar": Avatar(M) if M else None}
-        Joined = getattr(viewer, "joined_at", None)
-        Days = (R.Now() - R.Aware(Joined)).days if Joined else MK.MIN_DAYS
-        Look = (await self.wardrobe.Get(G.id, viewer.id, bool(Who(viewer, Sections)["booster"])))["look"] if self.wardrobe else None
-        return {**Data, "people": People, "look": Look, "sellable": await self.Market().Sellable(G.id, viewer.id, S),
-                "balance": await self.city.eco.Balance(G.id, viewer.id), "currency": (await self.eco_config())["currency"],
-                "me": str(viewer.id), "can_sell": Days >= MK.MIN_DAYS, "days": Days,
-                "rules": {"fee": MK.FEE, "bank": MK.BANK, "step": MK.BID_STEP, "hours": list(MK.HOURS), "fixed_days": MK.FIXED_DAYS,
-                          "max": MK.MAX_LISTINGS, "min_days": MK.MIN_DAYS, "min_price": MK.MIN_PRICE, "max_price": MK.MAX_PRICE,
-                          "snipe": int(MK.SNIPE.total_seconds() // 60)}}
-
-    async def MarketAction(self, member, action: str, body: dict) -> dict:
-        Sections, S = await self.Settings(member.guild.id)
-        M = self.Market()
         if action == "sell":
-            return await M.Sell(member, body, S)
-        if action == "cancel":
-            return await M.Cancel(member, str(body.get("id") or ""))
-        if action == "bank":
-            return await M.ToBank(member, str(body.get("ref") or ""))
-        if action in ("buy", "bid"):
-            Me = Who(member, Sections)
-            if action == "buy":
-                Out = await M.Buy(member, str(body.get("id") or ""), Me, S)
-                if Out["listing"]["kind"] == "plot" and self.changed:
-                    self.changed(member.guild)
-                return Out
-            return await M.Bid(member, str(body.get("id") or ""), body.get("amount"), Me, S)
+            return await self.Wardrobe().Sell(G, U, str(body.get("item") or ""))
         raise R.CityError("No encontrado", 404)
 
     # ---------------- the Plaza ----------------

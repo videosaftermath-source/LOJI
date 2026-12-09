@@ -114,6 +114,25 @@ class Wardrobe:
         return {"item": item, **Wallets}
 
 
+    async def Sell(self, guild_id: int, user_id: int, item: str) -> dict:
+        """Sells a garment back to LOJI (R.SellBack of its price). Not the free basics, not what you're wearing."""
+        if item not in AV.ITEMS or AV.ITEMS[item][3] == "inicial":
+            raise R.CityError("Esa prenda no se puede vender.", 400)
+        Key = self.Key(guild_id, user_id)
+        async with self.eco.Lock(guild_id, user_id):
+            Doc = await self.col.find_one({"_id": Key})
+            if not Doc or item not in (Doc.get("owned") or []):
+                raise R.CityError("Esa prenda no es tuya.", 404)
+            if item in (Doc.get("look") or {}).values():
+                raise R.CityError("Quítatela antes de venderla.", 409)
+            Done = await self.col.update_one({"_id": Key, "owned": item, "look.%s" % AV.ITEMS[item][1]: {"$ne": item}}, {"$pull": {"owned": item}})
+            if not Done.modified_count:
+                raise R.CityError("Esa prenda no es tuya.", 404)
+            Gets, Tax = R.SellBack(AV.ITEMS[item][2])
+            Wallets = await J.Give(self.eco, guild_id, user_id, Gets, f"Ciudad: vendiste {AV.ITEMS[item][0]}", ref=item)
+        return {"item": item, "paid": Gets, "tax": Tax, **Wallets}
+
+
 def Catalog() -> list[dict]:
     return [{"id": I, "name": V[0], "slot": V[1], "price": V[2], "line": V[3]} for I, V in AV.ITEMS.items() if V[3] != "inicial"]
 
