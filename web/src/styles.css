@@ -365,6 +365,19 @@ table.recent { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .shell { position: relative; z-index: 1; }
 .fx-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
 .icon-btn.sound.on { color: var(--gold, #f2c14e); }
+.sound-box { position: relative; display: inline-flex; }
+.sound-panel { position: absolute; top: calc(100% + 8px); right: -6px; z-index: 80; min-width: 190px; padding: 6px; display: grid; gap: 2px;
+  background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .7);
+  transform-origin: top right; animation: sound-in .14s ease-out; }
+@keyframes sound-in { from { opacity: 0; transform: scale(.96) translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .sound-panel { animation: none; } }
+.sound-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; padding: 10px 12px; border-radius: 10px;
+  background: transparent; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+@media (hover: hover) { .sound-row:hover { background: var(--panel-3); } }
+.sound-knob { position: relative; width: 38px; height: 22px; border-radius: 999px; background: var(--line-2); transition: background .15s; flex: none; }
+.sound-knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sound-row.on .sound-knob { background: var(--gold); }
+.sound-row.on .sound-knob::after { transform: translateX(16px); }
 
 /* Casino hero with the server's banner */
 .casino-hero {

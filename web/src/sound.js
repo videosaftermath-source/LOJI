@@ -1,21 +1,36 @@
-// Casino sounds, synthesized with Web Audio (no files to download, no licenses).
-// On unless the player turns them off (with the background music); the choice is remembered.
+// Sound effects (SFX), synthesized with Web Audio (no files to download, no licenses), and the switches for them and
+// for the background music (music.js). Each one is on unless the player turns it off; the choice is remembered.
 
-const KEY = "loji-sound";
+const KEY = "loji-sound"; // the effects (and, before there were two switches, the music too)
+const MUSIC = "loji-music";
 let ctx = null;
 let master = null;
 const listeners = new Set();
 
+/** The sound effects. */
 export function soundOn() {
   return localStorage.getItem(KEY) !== "off"; // on unless turned off
 }
 
-export function setSound(on) {
-  localStorage.setItem(KEY, on ? "on" : "off");
-  if (on) audio(); // unlock on the click that turned it on
-  listeners.forEach((f) => f(on));
+/** The background music. Whoever had turned all sound off before keeps the music off too. */
+export function musicOn() {
+  const v = localStorage.getItem(MUSIC);
+  return v ? v !== "off" : soundOn();
 }
 
+export function setSound(on) {
+  if (localStorage.getItem(MUSIC) == null) localStorage.setItem(MUSIC, musicOn() ? "on" : "off"); // from now on, apart
+  localStorage.setItem(KEY, on ? "on" : "off");
+  if (on) audio(); // unlock on the click that turned it on
+  listeners.forEach((f) => f());
+}
+
+export function setMusic(on) {
+  localStorage.setItem(MUSIC, on ? "on" : "off");
+  listeners.forEach((f) => f());
+}
+
+/** Called whenever either switch changes. */
 export function onSoundChange(f) {
   listeners.add(f);
   return () => listeners.delete(f);
