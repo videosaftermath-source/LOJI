@@ -18,7 +18,7 @@ from PIL import Image
 
 HERE = os.path.dirname(__file__)
 OUT_DIR = os.path.join(HERE, "..", "..", "web", "public", "city", "avatar")
-BASES = {"a": os.path.join(HERE, "assets", "avatar", "fusion_a.png"), "b": os.path.join(HERE, "assets", "avatar", "fusion_b.png")}
+BASES = {b: os.path.join(HERE, "assets", "avatar", f"fusion_{b}.png") for b in ("a", "b", "c")}
 PAD = 9  # room above the head for tall hair (an afro, a bun, a crest): drawing coordinates start PAD rows down
 SIZE = (48, 74 + PAD)
 FEET = (24, 72 + PAD)  # where the avatar stands, inside a sprite
@@ -56,14 +56,16 @@ def near(c, table):
     return k if sum((a - b) ** 2 for a, b in zip(k, c)) < 60 else None
 
 
-BODIES = {"a": "Cuerpo A", "b": "Cuerpo B"}
+BODIES = {"a": "Cuerpo A", "b": "Cuerpo B", "c": "Cuerpo C"}
+PUBLIC_BODIES = ("a", "b")  # body C (B's face and belly on A's body, a little eyeliner) is in EXCLUSIVE
 SKINS = {"palida": ("Pálida", (252, 224, 204)), "clara": ("Clara", (246, 200, 160)), "dorada": ("Dorada", (232, 178, 128)),
          "media": ("Media", (214, 156, 110)), "morena": ("Morena", (170, 108, 70)), "oscura": ("Oscura", (110, 68, 46))}
 EYES = {"azul": (40, 120, 190), "verde": (60, 140, 80), "marron": (110, 64, 40), "miel": (180, 130, 50),
         "gris": (120, 130, 140), "violeta": (140, 80, 200), "rojo": (200, 50, 60), "rosa": (220, 90, 160)}
 HAIR_COLORS = {"negro": (36, 30, 36), "castano-oscuro": (70, 44, 32), "castano": (120, 72, 44), "pelirrojo": (176, 74, 40),
                "rubio": (236, 200, 112), "platino": (240, 232, 206), "blanco": (222, 222, 230), "rojo": (190, 40, 52),
-               "rosa": (240, 120, 180), "morado": (130, 80, 200), "azul": (60, 110, 220), "turquesa": (60, 200, 210)}
+               "rosa": (240, 120, 180), "morado": (130, 80, 200), "azul": (60, 110, 220), "turquesa": (60, 200, 210),
+               "cobrizo": (132, 50, 46)}
 
 
 # ---------------- the base ----------------
@@ -110,12 +112,12 @@ def skin_ramp(skin):
 
 
 # underwear: always on, under everything (a boxer for the boy; bra and panties for the girl)
-UNDER = {"a": (54, 60, 78), "b": (236, 226, 232)}
+UNDER = {"a": (54, 60, 78), "b": (236, 226, 232), "c": (54, 60, 78)}
 
 
 def underwear(body) -> set:
     P = Base(body)
-    if body == "a":
+    if body in ("a", "c"):  # C has A's body below the neck
         U = {(x, y) for (x, y) in P if 47 <= y <= 56 and (15 <= x <= 31 or y >= 50)}  # the hands rest at the hips until y 49
     else:
         V = {47: 7, 48: 7, 49: 6, 50: 5, 51: 3, 52: 1}
@@ -146,7 +148,7 @@ def body_layer(body, skin):
             out[p] = S[i]
         else:
             out[p] = c
-    if body == "a":  # the waistband
+    if body in ("a", "c"):  # the waistband
         for x in range(15, 32):
             if (x, 47) in out and tone(P[(x, 47)])[0] == "skin":
                 out[(x, 47)] = mix(Uc["3"], (255, 255, 255), 0.55)
@@ -618,7 +620,26 @@ ITEMS = {
     "sudadera-vibe": ("Sudadera Vibe", "top", 3000, "vibe", "sudadera", {"3": (120, 50, 200), "w": (40, 240, 255)}),
     "cargo-vibe": ("Cargo Vibe", "bottom", 3000, "vibe", "cargo", {"3": (28, 26, 36), "w": (255, 50, 200)}),
     "zapatillas-led": ("Zapatillas LED", "shoes", 500, "vibe", "led", {"3": (34, 30, 46), "w": (40, 240, 255)}),
+    # made for one member (EXCLUSIVE): not sold, not sellable, given to them
+    "camisa-leopardo": ("Camisa de leopardo", "top", 0, "exclusivo", "leopardo", {"3": (196, 146, 74), "k": (32, 32, 36), "w": (206, 208, 216)}),
+    "chandal-grafiti": ("Chándal grafiti", "bottom", 0, "exclusivo", "chandal", {"3": (50, 52, 56), "w": (236, 236, 232), "k": (196, 146, 74)}),
+    "botas-plataforma": ("Botas de plataforma", "shoes", 0, "exclusivo", "botas", {"3": (30, 28, 32)}),
+    "pendientes-plata": ("Pendientes de plata", "face", 0, "exclusivo", "pendientes", {"3": (206, 208, 216)}),
 }
+
+# What only some members get: {user id: {"bodies", "hair", "hair_colors", "items"}}. Their items are theirs from the start.
+EXCLUSIVE = {
+    916770626356781087: {"bodies": ["c"], "hair": ["wolf"], "hair_colors": ["cobrizo"],
+                         "items": ["camisa-leopardo", "chandal-grafiti", "botas-plataforma", "pendientes-plata"]},
+}
+EXCLUSIVE_OPTIONS = {"bodies": {b for V in EXCLUSIVE.values() for b in V["bodies"]},
+                     "hair": {h for V in EXCLUSIVE.values() for h in V["hair"]},
+                     "hair_colors": {c for V in EXCLUSIVE.values() for c in V["hair_colors"]}}
+
+
+def Allowed(user_id, kind: str) -> set:
+    """The exclusive options (bodies, hair, hair_colors, items) this member has."""
+    return set((EXCLUSIVE.get(int(user_id or 0)) or {}).get(kind, []))
 
 # The street line: ten sets of four (something for the head or the face, a top, a bottom, shoes), each in its colors.
 # Drawn here after the clothing pack LOJI holds a license for.
@@ -651,13 +672,15 @@ for _k, (_set, (_h, _hs), _t, _b, _s, _m, _2, _w) in SETS.items():
     ITEMS[f"{_k}-shoes"] = (f"{'Botas' if 'botas' in _s else 'Botines' if _s == 'botines' else 'Zapatillas'} {_set}", "shoes", 500,
                             "urbana", _s, {"3": _m if _k not in ("bosque",) else _2, "k": _2, "w": _w})
 
-LINES = {"basico": "Básicos", "urbana": "Urbana", "lujo": "Lujo", "vibe": "Vibe (boosters)"}
+LINES = {"basico": "Básicos", "urbana": "Urbana", "lujo": "Lujo", "vibe": "Vibe (boosters)", "exclusivo": "Solo tuyo"}
 SLOTS = ("top", "bottom", "shoes", "outfit", "head", "face")
 
 
 def garment(item: str, body: str) -> dict:
     """{(x, y): color} of a garment on a body."""
     _, slot, _, _, kind, colors = ITEMS[item]
+    if kind in DRAWN:
+        return DRAWN[kind](body, colors)
     if slot == "head":
         return outlined(head_item(kind), {**colors, "2": None} if False else colors)
     if slot == "face":
@@ -682,6 +705,95 @@ def garment(item: str, body: str) -> dict:
     if kind == "led":  # the soles glow
         out.update({p: colors["w"] for p, k in D.items() if k == "w"})
     return out
+
+
+# ---------------- the exclusive pieces: drawn straight in colour ----------------
+def leopard(out: dict, D: dict, base):
+    """Rosettes over the cloth: small dark spots with a warm rim, staggered."""
+    spot, rim = mix(mul(base, 0.28), (40, 20, 10), 0.5), mul(base, 0.62)
+    for (x, y), k in D.items():
+        if k == "1" or (x, y) not in out:
+            continue
+        gx, gy = (x + (2 if (y // 3) % 2 else 0)) % 4, y % 3
+        if (gx, gy) in ((0, 0), (1, 1)):
+            out[(x, y)] = spot
+        elif (gx, gy) == (1, 0):
+            out[(x, y)] = rim
+
+
+def leopard_shirt(body, colors):
+    """A long open leopard shirt (to the thighs) over a black crop top, a chain with a long pendant."""
+    P = Base(body)
+    L, R = Shape(body)
+    arm = lambda x: x <= L or x >= R
+    D = cloth(P, lambda x, y: 25 <= y <= 60 and (not arm(x) or y <= 45) and not (y == 25 and abs(x - C) > 4), bulk=1)
+    for (x, y) in list(D):  # open at the front: the crop top, the belly and the trousers show
+        if abs(x - C) <= 4 and y >= 26:
+            del D[(x, y)]
+    for y in range(26, 61):
+        for x in (C - 5, C + 5):
+            if (x, y) in D:
+                D[(x, y)] = "w"
+    for x in list(range(0, L + 1)) + list(range(R, 48)):
+        if (x, 45) in D:
+            D[(x, 45)] = "1"
+    row(D, 60, "1")
+    Cp = pal(colors["3"])
+    out = {p: Cp[k] if k in Cp else mix(colors["3"], (255, 240, 200), 0.45) for p, k in D.items()}
+    leopard(out, D, colors["3"])
+    top, chain = colors["k"], colors["w"]
+    for y in range(31, 41):
+        for x in range(C - 4, C + 5):
+            if (x, y) in P:
+                out[(x, y)] = mul(top, 0.6) if y in (31, 40) else mix(top, (255, 255, 255), 0.12) if y == 32 else top
+    dull = mul(chain, 0.74)
+    for p in [(C - 4, 26), (C - 3, 27), (C - 2, 28), (C - 1, 29), (C + 4, 26), (C + 3, 27), (C + 2, 28), (C + 1, 29), (C, 30)]:
+        out[p] = chain
+    for y in range(31, 37):
+        out[(C, y)] = chain if y % 2 else dull
+    out[(C + 1, 34)] = dull
+    out[(C + 1, 36)] = chain
+    return out
+
+
+def sweatpants(body, colors):
+    """Baggy sweatpants, bunched at the ankles, a hand-drawn symbol and a word down one leg; a leopard waistband over them."""
+    P = Base(body)
+    L, R = Shape(body)
+    hands = {p for p in P if p[1] <= 50 and (p[0] <= L or p[0] >= R)}
+    P = {p: c for p, c in P.items() if p not in hands}
+    D = cloth(P, lambda x, y: 47 <= y <= 67, bulk=2)
+    row(D, 48, "2")
+    row(D, 65, "2")
+    for (x, y) in list(D):
+        if y in (57, 63) and abs(x - C) in (4, 5) and D[(x, y)] != "1":
+            D[(x, y)] = "2"
+    Cp = pal(colors["3"])
+    out = {p: Cp[k] for p, k in D.items()}
+    band = colors["k"]
+    for x in range(48):
+        for y in (46, 47):
+            if (x, y) in P:
+                out[(x, y)] = band if (x + y) % 3 else mix(mul(band, 0.28), (40, 20, 10), 0.5)
+    W = colors["w"]
+    for p in [(C - 6, 51), (C - 5, 51), (C - 4, 51), (C - 7, 52), (C - 3, 52), (C - 7, 53), (C - 3, 53), (C - 7, 54), (C - 3, 54),
+              (C - 6, 55), (C - 5, 55), (C - 4, 55), (C - 6, 52), (C - 4, 54), (C - 5, 53), (C - 4, 52), (C - 6, 54)]:
+        out[p] = W
+    for y in range(58, 65):
+        if y % 3:
+            out[(C - 5, y)] = W
+        if y % 3 == 1:
+            out[(C - 4, y)] = W
+    return out
+
+
+def earrings(body, colors):
+    """Silver drops from both ears, a little longer on the left."""
+    c, d = colors["3"], mul(colors["3"], 0.74)
+    return {(15, 22): c, (15, 23): d, (15, 24): c, (15, 25): c, (31, 22): c, (31, 23): d, (31, 24): c}
+
+
+DRAWN = {"leopardo": leopard_shirt, "chandal": sweatpants, "pendientes": earrings}
 
 
 # ---------------- hair ----------------
@@ -776,6 +888,13 @@ def styles() -> dict:
                                     22: [(29, 35)], 23: [(30, 34)]}), [(32, 15), (32, 18)])
     H["rapado"] = ("Rapado", rows({18: [(29, 35)], 19: [(27, 37)], 20: [(26, 38)], 21: [(26, 38)], **{y: [(25, 39)] for y in range(22, 25)},
                                    25: [(25, 27), (37, 39)], 26: [(25, 26), (38, 39)]}), [])
+    # wolf: a messy wolf cut, a wispy fringe with strands between the eyes, layers down to the collarbone, two tufts on top
+    top = {(x, y) for (x, y) in CROWN if y <= 24}
+    wisps = rows({25: [(24, 40)], 26: [(24, 27), (29, 31), (33, 35), (37, 40)], 27: [(24, 26), (29, 30), (34, 35), (38, 40)],
+                  28: [(24, 26), (30, 30), (34, 34), (38, 40)], 29: [(24, 25), (30, 30), (39, 40)], 30: [(24, 25), (39, 40)]})
+    H["wolf"] = ("Wolf", top | wisps | sides(27, 38, (23, 26), (38, 41), taper=3) | rows({39: [(24, 24), (40, 40)], 40: [(24, 24), (40, 40)],
+                                                                                        16: [(29, 30), (35, 36)]}),
+                 [(31, 19), (34, 19), (26, 33), (39, 33), (25, 36), (39, 36)])
     return H
 
 
@@ -935,7 +1054,7 @@ def Draw(look: dict) -> Image.Image:
 def Starter(rnd: random.Random | None = None) -> dict:
     """A random free look for someone new."""
     r = rnd or random.Random()
-    return {"body": r.choice(list(BODIES)), "skin": r.choice(list(SKINS)), "eyes": r.choice(list(EYES)),
+    return {"body": r.choice(PUBLIC_BODIES), "skin": r.choice(list(SKINS)), "eyes": r.choice(list(EYES)),
             "hair": r.choice(list(HAIR)), "hair_color": r.choice(list(HAIR_COLORS)[:7]),
             "top": r.choice([I for I in ITEMS if I.startswith("camiseta-basica")]),
             "bottom": r.choice([I for I in ITEMS if I.startswith("pantalon-basico")]),

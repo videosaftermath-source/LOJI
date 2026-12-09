@@ -82,7 +82,10 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 - **Línea de lujo**: conjuntos completos de 10.000 (vestidos y esmóquines de gala).
 - **Línea Vibe**: solo para boosters. Si el boost se acaba, LOJI le pone la ropa básica y la Vibe se queda en el
   armario hasta que vuelva.
-- Tu avatar se ve dentro de tu casa y en las casas que visitas. Hay 17 peinados.
+- **Solo tuyo**: algunas personas tienen opciones hechas para ellas (`EXCLUSIVE` en `core/city/avatar.py`): un cuerpo
+  (el C: cara y barriga del B sobre el cuerpo A, con un poco de delineado), un peinado, un color de pelo y ropa. Nadie
+  más las ve en el editor ni se las puede poner; la ropa se les regala y no se vende ni se revende.
+- Tu avatar se ve dentro de tu casa y en las casas que visitas. Hay 17 peinados para todos.
 
 ## Compañeros (mascotas)
 
