@@ -217,6 +217,13 @@ export default function Plaza() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [chat, chatOpen]);
 
+  // the phone's keyboard opening squeezes the chat (src/keyboard.js): keep the newest message in view
+  useEffect(() => {
+    const keep = () => { const el = chatList.current; if (el) el.scrollTop = el.scrollHeight; };
+    window.addEventListener("loji:keyboard", keep);
+    return () => window.removeEventListener("loji:keyboard", keep);
+  }, []);
+
   function startFishing(i) {
     const W = world.current;
     const [x, y] = map.fishing[i];
