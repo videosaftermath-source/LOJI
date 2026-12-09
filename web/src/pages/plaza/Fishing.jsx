@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, formatNumber } from "../../api.js";
+import { BUZZ, buzz } from "../../buzz.js";
 
 // Fishing at the end of a pier (core/city/fishing.py decides the fish; this only plays it).
 //   idle -> hold to charge the cast -> waiting (float in the water) -> bite (tap!) -> fight (hold to lift your zone
@@ -91,7 +92,7 @@ export default function Fishing({ me, spot, night, send, onExit, onBalance }) {
     try {
       const c = await api("/plaza/fish/cast", { method: "POST", body: { power: p, night } });
       cast.current = c;
-      later(() => { setPhase("bite"); show("bite"); later(() => miss("Tarde: el pez se llevó el cebo."), c.window * 1000 + 300); }, c.bite_in * 1000);
+      later(() => { setPhase("bite"); show("bite"); buzz(BUZZ.bite); later(() => miss("Tarde: el pez se llevó el cebo."), c.window * 1000 + 300); }, c.bite_in * 1000);
     } catch (e) { setError(e.message); setPhase("idle"); show("idle", { fx: null, fy: null }); }
   }
 
@@ -149,6 +150,7 @@ export default function Fishing({ me, spot, night, send, onExit, onBalance }) {
       const r = await api("/plaza/fish/land", { method: "POST", body: { cast: cast.current?.cast, ok } });
       if (r.landed) {
         setResult(r);
+        buzz(BUZZ.catch);
         setState((s) => s && { ...s, basket: [...s.basket, { fish: r.fish.id, size: r.size, price: r.fish.price }] });
         me.fish = { ...me.fish, s: "idle", fx: null, fy: null };
         send({ t: "catch", f: `${r.fish.name} · ${r.size} cm` }); // the others put my rod back up when they see the catch

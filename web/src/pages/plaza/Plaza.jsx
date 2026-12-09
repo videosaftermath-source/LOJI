@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api.js";
+import { useMe } from "../../App.jsx";
+import Money from "../../components/Money.jsx";
+import { BUZZ, buzz } from "../../buzz.js";
+import { goReal, useImmersive } from "../../immersive.js";
+import { install, useInstall } from "../../install.js";
 import { useNight } from "../city/daylight.js";
 import { MINI, findPath, frame, goTo, loadMap, person, picOf, sheetOf, step, wrap } from "./engine.js";
 import "../staff/staff.css";
@@ -13,6 +18,8 @@ const BUBBLE = 3; // seconds an emote stays over someone's head
 const WAVE = 1.6;
 const SAY = (text) => Math.min(9, 4 + text.length / 25); // seconds a chat bubble stays
 const CHAT_MAX = 200;
+const TOAST = 4500; // ms a new message shows at the top while the chat is closed (immersive mode)
+const TIP = "loji:install-tip"; // you closed the "install it as an app" card
 const SEA_H = 24; // the bottom 24 px of the map are open water, below the piers
 
 // Socket states shown in the corner
@@ -49,6 +56,13 @@ export default function Plaza() {
   const openRef = useRef(chatOpen);
   openRef.current = chatOpen;
   const navigate = useNavigate();
+  const { me: account } = useMe() || {};
+  const [full, enterFull, exitFull] = useImmersive({ auto: true });
+  const installKind = useInstall();
+  const [tip, setTip] = useState(() => !localStorage.getItem(TIP));
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef(null);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const stage = useRef(null);
   const canvas = useRef(null);
@@ -122,7 +136,14 @@ export default function Plaza() {
           }
         } else if (m.t === "say") {
           setChat((c) => [...c, m.m].slice(-50));
-          if (!openRef.current) setUnread((n) => n + 1);
+          if (!openRef.current) {
+            setUnread((n) => n + 1);
+            if (m.m.id !== me.id) {
+              setToast(m.m);
+              clearTimeout(toastTimer.current);
+              toastTimer.current = setTimeout(() => setToast(null), TOAST);
+            }
+          }
           const o = W.people.get(m.m.id);
           if (o) o.say = { text: m.m.text, t: SAY(m.m.text) };
         } else if (m.t === "delete") {
@@ -222,7 +243,9 @@ export default function Plaza() {
       const r = box.getBoundingClientRect();
       cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
       // a whole number of screen pixels per map pixel keeps the pixel art sharp
-      W.scale = Math.max(2, Math.round(Math.min(cv.width / 480, cv.height / 320)));
+      // …and never smaller than the screen, so a tall phone has no empty bands above and below the map
+      W.scale = Math.max(2, Math.round(Math.min(cv.width / 480, cv.height / 320)),
+        Math.ceil(cv.height / map.size[1]), Math.ceil(cv.width / map.size[0]));
       W.dpr = dpr;
     };
     resize();
@@ -240,10 +263,10 @@ export default function Plaza() {
       draw(ctx, cv, W, map);
       // the door you're standing at
       const d = W.me && map.doors.find((d) => W.me.x > d.x - 6 && W.me.x < d.x + d.w + 6 && W.me.y > d.y - 6 && W.me.y < d.y + d.h + 16);
-      if (d !== doorShown) { doorShown = d; setDoor(d || null); }
+      if (d !== doorShown) { doorShown = d; setDoor(d || null); if (d) buzz(BUZZ.tick); }
       // the end of a pier
       const i = W.me && !W.me.walking ? map.fishing.findIndex(([fx, fy]) => Math.hypot(W.me.x - fx, W.me.y - fy) < 18) : -1;
-      if (i !== spotShown) { spotShown = i; setNearSpot(i < 0 ? null : i); }
+      if (i !== spotShown) { spotShown = i; setNearSpot(i < 0 ? null : i); if (i >= 0) buzz(BUZZ.tick); }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -251,6 +274,7 @@ export default function Plaza() {
   }, [map]);
 
   function onTap(ev) {
+    goReal(); // a tap is when the browser lets us take the whole screen (immersive mode, Android)
     const W = world.current;
     if (!W.me || !W.cam || fishingRef.current) return;
     const r = canvas.current.getBoundingClientRect();
@@ -276,9 +300,19 @@ export default function Plaza() {
   }
 
   const note = STATUS[status];
+  const chatBtn = chatOn.on && (
+    <button type="button" className={`pz-chat-btn${chatOpen ? " on" : ""}`} onClick={() => setChatOpen((o) => !o)}
+      aria-label={chatOpen ? "Cerrar el chat" : "Abrir el chat"} aria-expanded={chatOpen}>
+      💬{unread > 0 && !chatOpen && <span className="pz-unread">{unread > 9 ? "9+" : unread}</span>}
+    </button>
+  );
+  const nightBtn = (
+    <button type="button" onClick={() => setNight((n) => !n)} aria-label={night ? "Ver de día" : "Ver de noche"} title={night ? "Ver de día" : "Ver de noche"}>{night ? "☾" : "☀"}</button>
+  );
+  const closeTip = () => { localStorage.setItem(TIP, "1"); setTip(false); };
   return (
-    <div className="sx ct pz">
-      <header className="ct-head">
+    <div className={`sx ct pz${full ? " pz-full" : ""}`}>
+      {!full && <header className="ct-head">
         <div>
           <span className="eyebrow">Ciudad del Sótano</span>
           <h1>La <em>Plaza</em></h1>
@@ -286,23 +320,52 @@ export default function Plaza() {
         <div className="ct-stats">
           <span className="sx-stat"><b>{count}</b> {count === 1 ? "persona" : "personas"} en la Plaza</span>
         </div>
-      </header>
+      </header>}
 
       <div className={`ct-stage pz-stage${chatOn.on && chatOpen ? " pz-with-chat" : ""}`} ref={stage}>
         <canvas ref={canvas} onPointerDown={onTap} aria-label="La Plaza: toca el suelo para caminar" />
         {!map && <p className="pz-loading">Abriendo la Plaza…</p>}
-        <div className="ct-tools">
-          <Link className="ct-back" to="/ciudad">← Ciudad</Link>
-          <div className="ct-zoom">
-            {chatOn.on && (
-              <button type="button" className={`pz-chat-btn${chatOpen ? " on" : ""}`} onClick={() => setChatOpen((o) => !o)}
-                aria-label={chatOpen ? "Cerrar el chat" : "Abrir el chat"} aria-expanded={chatOpen}>
-                💬{unread > 0 && !chatOpen && <span className="pz-unread">{unread > 9 ? "9+" : unread}</span>}
-              </button>
-            )}
-            <button type="button" onClick={() => setNight((n) => !n)} aria-label={night ? "Ver de día" : "Ver de noche"} title={night ? "Ver de día" : "Ver de noche"}>{night ? "☾" : "☀"}</button>
+        {full ? (
+          <div className="pz-fs-top">
+            <div className="pz-fs-bar">
+              <button type="button" onClick={() => exitFull()} aria-label="Salir de la pantalla completa" title="Salir de la pantalla completa">✕</button>
+              {nightBtn}
+            </div>
+            <div className="pz-fs-bar pz-fs-info">
+              <span title="Personas en la Plaza">👥 <b>{count}</b></span>
+              {account && <Money value={account.coins.balance} currency={account.coins.currency} />}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="ct-tools">
+            <Link className="ct-back" to="/ciudad">← Ciudad</Link>
+            <div className="ct-zoom">
+              {chatBtn}
+              {nightBtn}
+              <button type="button" onClick={() => enterFull(true)} aria-label="Pantalla completa" title="Pantalla completa"><FullIcon /></button>
+            </div>
+          </div>
+        )}
+        {full && chatOn.on && !fishing && <div className="pz-fs-chat">{chatBtn}</div>}
+        {full && toast && !chatOpen && !fishing && (
+          <button type="button" className="pz-toast" onClick={() => { setChatOpen(true); setToast(null); }}>
+            <b>{toast.name}</b> {toast.text}
+          </button>
+        )}
+        {full && tip && installKind && !fishing && !door && nearSpot === null && !emotesOpen && !chatOpen && (
+          <div className="pz-install" role="note">
+            <img src="/icon-192.png" alt="" />
+            {installKind === "android" ? (
+              <>
+                <p><b>Instala LOJI como app</b> y la Plaza se abrirá siempre a pantalla completa.</p>
+                <button type="button" className="ct-buy" onClick={() => install().then(closeTip)}>Instalar</button>
+              </>
+            ) : (
+              <p><b>Pantalla completa de verdad:</b> toca <ShareIcon /> <i>Compartir</i> y luego <i>«Añadir a pantalla de inicio»</i>.</p>
+            )}
+            <button type="button" className="ct-x" onClick={closeTip} aria-label="Cerrar">×</button>
+          </div>
+        )}
         {note && <p className="pz-status">{note}</p>}
         {nearSpot !== null && !fishing && !door && (
           <div className="pz-door">
@@ -337,6 +400,7 @@ export default function Plaza() {
             <header>
               <b>Chat</b>
               <span>{chatOn.channel ? `unido a #${chatOn.channel} de Discord` : "unido a Discord"}</span>
+              {full && <button type="button" className="ct-x" onClick={() => setChatOpen(false)} aria-label="Cerrar el chat">×</button>}
             </header>
             <ol ref={chatList}>
               {chat.length === 0 && <li className="pz-chat-empty">Nadie ha escrito todavía. ¡Saluda!</li>}
@@ -362,6 +426,22 @@ export default function Plaza() {
         )}
       </div>
     </div>
+  );
+}
+
+function FullIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+      <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
+    </svg>
+  );
+}
+
+function ShareIcon() { // Safari's Share symbol, so it's easy to find
+  return (
+    <svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label="Compartir" style={{ verticalAlign: "-2px" }}>
+      <path d="M7 10V1M4 4l3-3 3 3M4.5 7H2v8h10V7H9.5" />
+    </svg>
   );
 }
 

@@ -31,6 +31,7 @@ import City from "./pages/city/City.jsx";
 import CityHome from "./pages/city/Home.jsx";
 import CityAvatar from "./pages/city/Avatar.jsx";
 import Plaza from "./pages/plaza/Plaza.jsx";
+import { leaveOutside } from "./immersive.js";
 import CartRide from "./pages/plaza/Cart.jsx";
 import RamenStall from "./pages/plaza/Ramen.jsx";
 
@@ -75,6 +76,7 @@ export default function App() {
   // Background music for each section (src/music.js)
   useEffect(() => { if (me !== undefined) musicFor(location.pathname, me === null); }, [location.pathname, me === null, me === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
   useSmoothScroll();
+  useEffect(() => { leaveOutside(location.pathname); }, [location.pathname]); // the immersive mode ends outside the Plaza
 
   const load = useCallback(async () => {
     try {

@@ -6,6 +6,7 @@ import "@fontsource/poppins/latin-600.css";
 import "@fontsource/poppins/latin-700.css";
 import "@fontsource/poppins/latin-800.css";
 import App from "./App.jsx";
+import "./install.js"; // catches Chrome's install prompt as early as possible
 import "./styles.css";
 
 createRoot(document.getElementById("root")).render(

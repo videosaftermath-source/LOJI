@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api.js";
+import { goReal, useImmersive } from "../../immersive.js";
 import { ramenSfx } from "../../sound.js";
 import { BOWL_MIN, BOWLS, BROTHS, INGREDIENTS, MISTAKES, NAMES, SHORT, coins, count, crossTime, recipe, tipOf } from "./ramen.js";
 import "../staff/staff.css";
@@ -47,6 +48,7 @@ function hitTest(x, y) {
 }
 
 export default function Ramen() {
+  useImmersive({ auto: true }); // on a phone, opened straight (or reloaded), it fills the screen too
   const [state, setState] = useState(null);
   const [error, setError] = useState(null);
   const [phase, setPhase] = useState("lobby"); // lobby, play, end
@@ -135,6 +137,7 @@ export default function Ramen() {
   };
 
   async function start() {
+    goReal();
     if (busy) return;
     setBusy(true); setEnd(null);
     try {

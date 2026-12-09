@@ -157,3 +157,85 @@
   .pz-cast:hover:not(:disabled), .pz-tool:hover:not(:disabled) { background: rgba(255, 240, 230, 0.11); }
   .pz-bite:hover:not(:disabled) { background: #ffd34d; }
 }
+
+/* ---------------- immersive mode (src/immersive.js): the Plaza and its minigames fill the screen ---------------- */
+body.immersive { overflow: hidden; overscroll-behavior: none; }
+body.immersive .top, body.immersive .side, body.immersive .foot, body.immersive .pz > .ct-head { display: none; }
+body.immersive .shell { display: block; max-width: none; }
+body.immersive main { padding: 0; }
+/* the ramen stall keeps its own layout (kitchen, order, buttons): it only loses the site around it */
+body.immersive .rm { padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); height: 100dvh; overflow-y: auto; }
+body.immersive .pz-stage {
+  position: fixed; inset: 0; z-index: 40; height: 100dvh; max-height: none; border: 0; border-radius: 0;
+  --sa-t: env(safe-area-inset-top, 0px); --sa-b: env(safe-area-inset-bottom, 0px);
+  --sa-l: env(safe-area-inset-left, 0px); --sa-r: env(safe-area-inset-right, 0px);
+}
+body.immersive .pz-stage .ct-tools { top: calc(10px + var(--sa-t)); left: calc(10px + var(--sa-l)); right: calc(10px + var(--sa-r)); }
+body.immersive .cv-hud { top: calc(56px + var(--sa-t)); }
+body.immersive .cv-pad { bottom: calc(10px + var(--sa-b)); }
+
+/* the corners: leave and day/night top left, people and coins top right, chat bottom left, reactions bottom right */
+.pz-fs-top {
+  position: absolute; top: calc(10px + var(--sa-t)); left: calc(10px + var(--sa-l)); right: calc(10px + var(--sa-r));
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none; z-index: 2;
+}
+.pz-fs-bar { display: flex; gap: 6px; pointer-events: auto; }
+.pz-fs-bar button, .pz-fs-chat button {
+  width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--sx-edge-2); background: rgba(14, 9, 10, 0.72);
+  backdrop-filter: blur(8px); color: var(--sx-ink); font: inherit; font-size: 18px; line-height: 1; cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+.pz-fs-bar button:active, .pz-fs-chat button:active { transform: scale(0.92); }
+.pz-fs-info {
+  align-items: center; gap: 10px; height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--sx-edge-2);
+  background: rgba(14, 9, 10, 0.72); backdrop-filter: blur(8px); color: var(--sx-ink); font-size: 13.5px; font-variant-numeric: tabular-nums;
+}
+.pz-fs-info b { font-weight: 700; }
+.pz-fs-info .money { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: #ffd88a; }
+.pz-fs-info .money .emoji { width: 16px; height: 16px; font-size: 14px; }
+.pz-fs-chat { position: absolute; left: calc(14px + var(--sa-l)); bottom: calc(14px + var(--sa-b)); z-index: 2; }
+.pz-fs-chat button { width: 48px; height: 48px; font-size: 21px; }
+.pz-full .pz-react { left: auto; right: calc(14px + var(--sa-r)); bottom: calc(14px + var(--sa-b)); justify-items: end; }
+.pz-full .pz-emotes { transform-origin: bottom right; }
+.pz-full .pz-hint { bottom: calc(26px + var(--sa-b)); }
+.pz-full .pz-door { bottom: calc(76px + var(--sa-b)); }
+.pz-full .pz-status { top: calc(62px + var(--sa-t)); }
+.pz-full .pz-fishing { bottom: calc(14px + var(--sa-b)); }
+
+/* a new message while the chat is closed: shown at the top for a moment; a tap opens the chat */
+.pz-toast {
+  position: absolute; top: calc(62px + var(--sa-t)); left: 50%; transform: translateX(-50%); z-index: 2; max-width: min(88%, 420px);
+  padding: 8px 14px; border-radius: 14px; border: 1px solid var(--sx-edge-2); background: rgba(14, 9, 10, 0.88); backdrop-filter: blur(8px);
+  color: #e6dcd5; font: inherit; font-size: 13.5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  animation: pz-drop 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pz-toast b { color: #ffd88a; margin-right: 4px; }
+@keyframes pz-drop { from { opacity: 0; transform: translate(-50%, -8px); } }
+@media (prefers-reduced-motion: reduce) { .pz-toast { animation: none; } }
+
+/* the chat as a sheet from the bottom */
+.pz-full .pz-chat {
+  top: auto; left: calc(8px + var(--sa-l)); right: calc(8px + var(--sa-r)); bottom: calc(8px + var(--sa-b)); width: auto; height: min(56%, 460px);
+  border-radius: 20px; z-index: 3; animation: pz-sheet 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pz-full .pz-chat header { grid-template-columns: 1fr auto; column-gap: 10px; }
+.pz-full .pz-chat header .ct-x { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+@keyframes pz-sheet { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pz-full .pz-chat { animation: none; } }
+@media (min-width: 761px) {
+  .pz-full .pz-chat { left: auto; width: 340px; height: auto; top: calc(62px + var(--sa-t)); bottom: calc(76px + var(--sa-b)); }
+}
+
+/* installing the website as an app (src/install.js) */
+.pz-install {
+  position: absolute; left: 50%; bottom: calc(76px + var(--sa-b)); transform: translateX(-50%); z-index: 2; width: min(92%, 420px);
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 10px 10px 10px 12px;
+  border-radius: 16px; border: 1px solid var(--sx-edge-2); background: rgba(14, 9, 10, 0.94); box-shadow: 0 18px 34px -18px #000;
+}
+.pz-install img { width: 40px; height: 40px; border-radius: 10px; }
+.pz-install p { margin: 0; font-size: 12.5px; line-height: 1.4; color: #e6dcd5; }
+.pz-install p b { color: #fff; }
+.pz-install i { font-style: normal; color: #ffd88a; }
+.pz-install .ct-buy { height: 34px; padding: 0 14px; border-radius: 10px; font: inherit; font-weight: 650; font-size: 13px; cursor: pointer; }
+.pz-install .ct-x { width: 28px; height: 28px; font-size: 18px; }
+.pz-install:not(:has(.ct-buy)) { grid-template-columns: 40px minmax(0, 1fr) auto; }
