@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api.js";
+import { BUZZ, buzz } from "../../buzz.js";
+import { goReal, useImmersive } from "../../immersive.js";
 import { cartSfx, rumble } from "../../sound.js";
 import { MINI, sheetOf } from "./engine.js";
 import { AIR, COMBO_GAP, MULT_MAX, POINTS, SECTION, SPIN, STAND, WAVE, section, speedOf } from "./track.js";
@@ -33,6 +35,7 @@ function newGame(seed, run, demo = false) {
 }
 
 export default function Cart() {
+  useImmersive({ auto: true }); // on a phone, opened straight (or reloaded), it fills the screen too
   const [me, setMe] = useState(null);
   const [state, setState] = useState(null);
   const [error, setError] = useState(null);
@@ -119,6 +122,7 @@ export default function Cart() {
   }
 
   async function start() {
+    goReal();
     if (busy) return;
     setBusy(true); setEnd(null);
     try {
@@ -303,6 +307,7 @@ function crash(G, why) {
   G.dead = why;
   G.crashT = 0;
   cartSfx.crash();
+  buzz(BUZZ.crash);
   G.crashDir = G.lean || (G.track[Math.floor(G.z)]?.turn ? -G.track[Math.floor(G.z)].turn : 1);
 }
 

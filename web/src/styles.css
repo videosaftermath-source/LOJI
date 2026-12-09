@@ -84,8 +84,10 @@ button.ghost { background: var(--panel-2); color: var(--text); border: 1px solid
 
 /* ---------- shell ---------- */
 .top {
-  position: sticky; top: 0; z-index: 20; height: 64px;
-  display: flex; align-items: center; gap: 16px; padding: 0 20px;
+  position: sticky; top: 0; z-index: 20; height: calc(64px + env(safe-area-inset-top, 0px));
+  display: flex; align-items: center; gap: 16px;
+  /* installed as an app on an iPhone, the page runs under the clock and the notch (index.html: viewport-fit=cover) */
+  padding: env(safe-area-inset-top, 0px) max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));
   background: rgba(14, 11, 13, 0.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
 }
@@ -101,7 +103,7 @@ img.emoji { width: 1.1em; height: 1.1em; }
 
 .shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); max-width: 1320px; margin: 0 auto; }
 .shell.guest { grid-template-columns: minmax(0, 1fr); }
-.side { position: sticky; top: 64px; align-self: start; height: calc(100vh - 64px); padding: 20px 12px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line); }
+.side { position: sticky; top: calc(64px + env(safe-area-inset-top, 0px)); align-self: start; height: calc(100vh - 64px - env(safe-area-inset-top, 0px)); padding: 20px 12px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line); }
 .side a { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; color: var(--muted); font-weight: 600; transition: color 150ms ease, background-color 150ms ease; }
 .side a.active { color: var(--text); background: linear-gradient(90deg, rgba(224, 36, 47, 0.18), rgba(224, 36, 47, 0.02)); box-shadow: inset 3px 0 0 var(--red); }
 .side a.active .ico { color: var(--red); }
@@ -338,7 +340,7 @@ table.recent { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .hide-sm { display: none; }
 }
 @media (max-width: 520px) {
-  .top { padding: 0 12px; gap: 8px; }
+  .top { padding: env(safe-area-inset-top, 0px) 12px 0; gap: 8px; }
   .brand span { display: none; }
   .slot-machine { --cell: 84px; padding: 10px 10px 14px; }
   .cell { padding: 10px; }

@@ -104,6 +104,15 @@ tiendas, unas terrazas de madera y el puerto. Ves a todos los que están dentro 
 - Toca el suelo para caminar. Si tocas una tienda, vas hasta su puerta: la Sastrería abre tu avatar, la Casa de la
   Suerte el casino y el Templo de la Fortuna el gacha. La Casa de té llegará pronto.
 - Saludar 👋 y reacciones (❤️ 😂 😮 👍 🎉 😢 🔥 ✨). Junto a cada nombre sale la foto de perfil de Discord.
+- **Pantalla completa** (botón ⛶ arriba a la derecha; en el móvil se abre así sola): la Plaza ocupa toda la pantalla,
+  sin el menú ni la barra de la web. Arriba quedan salir ✕ y día/noche, y quién hay y tu saldo; abajo, el chat 💬
+  (se abre desde abajo, y los mensajes nuevos asoman arriba un momento) y las reacciones. Sigue en las vías y el ramen,
+  y se apaga al ir a otra sección. Al salir con ✕ no vuelve sola hasta la próxima visita.
+  - En Android y en PC también oculta la barra del navegador (al primer toque). El iPhone no lo deja hacer a una web:
+    ahí la Plaza enseña cómo **añadir LOJI a la pantalla de inicio** (Compartir → «Añadir a pantalla de inicio»), y
+    abierta desde ese icono va sin barras. En Android sale el botón **Instalar** para lo mismo.
+  - **Vibración** (Android; el iPhone no lo permite a las webs): un toque al llegar a una puerta o al final del muelle,
+    al picar un pez y al pescarlo, y al volcar en las vías. Se apaga con el sonido.
 - **Chat unido a Discord** (si el staff lo enciende): lo que escribes en la Plaza sale en un canal de Discord con tu
   nombre y tu foto (con la etiqueta APP, como todos los webhooks), y lo que se escribe en ese canal sale en la Plaza.
   En la Plaza se ve como bocadillo encima de quien habla y en el panel 💬, con los últimos 50 mensajes.

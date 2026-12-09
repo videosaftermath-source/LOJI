@@ -1,0 +1,17 @@
+{
+  "name": "LOJI · Ciudad del Sótano",
+  "short_name": "LOJI",
+  "description": "La web del servidor: tu perfil, la ciudad, la Plaza y sus minijuegos.",
+  "lang": "es",
+  "start_url": "/plaza",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f0a0b",
+  "theme_color": "#0f0a0b",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
