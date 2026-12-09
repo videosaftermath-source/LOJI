@@ -273,7 +273,8 @@ class Gacha:
             Rolled = Pull(Banner["pool"], Pity_, count, GachaSettings(member, config), self.rng)
             async with self.economy.Transaction() as Session:
                 Account = await self.economy.Remove(
-                    Guild.id, member.id, Cost, f"Gacha x{count}: {Banner['name']}", ref=f"banner:{banner_id}", session=Session
+                    Guild.id, member.id, Cost, f"Gacha x{count}: {Banner['name']}", ref=f"banner:{banner_id}", session=Session,
+                    also_inc={"gacha.pulls": count},  # for the Coleccionista medal (core/medals.py)
                 )
                 await self.pity.update_one(
                     {"guild_id": Guild.id, "user_id": member.id, "banner_id": banner_id},

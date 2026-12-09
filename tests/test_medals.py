@@ -54,7 +54,8 @@ def test_every_source_is_read():
     db.db["levels"].insert_many([{"_id": K, "guild_id": G, "user_id": 1, "xp": 6000, "messages": 1200}] +
                                 [{"_id": f"{G}:{i}", "guild_id": G, "user_id": i, "xp": 10_000 + i} for i in range(100, 112)])
     db.db["profile_cards"].insert_one({"_id": K, "karma": 55})
-    db.db[USERS].update_one({"guild_id": G, "user_id": 1}, {"$set": {"activity": {"streak": 8}}})
+    db.db[USERS].update_one({"guild_id": G, "user_id": 1}, {"$set": {"activity": {"streak": 8}, "casino": {"games": 1200}, "gacha": {"pulls": 40}}})
+    db.db["eco_pulls"].insert_many([{"guild_id": G, "user_id": 1} for _ in range(55)])  # the last 90 days: more than the counter
     db.db["events"].insert_many([{"guild_id": G, "participants": [1], "status": "done", "winners": [1]} for _ in range(3)] +
                                 [{"guild_id": G, "participants": [1], "status": "draft"}])
     db.db["city_avatars"].insert_one({"_id": K, "owned": ["camiseta-basica-gris", "chaqueta-tang", "smoking-noir"]})
@@ -68,6 +69,7 @@ def test_every_source_is_read():
     assert P["querido"] == (55, 2) and P["madrugador"] == (8, 1) and P["fiestero"][:2] == (3, 1)
     assert P["moda"][:2] == (2, 0) and P["vecino"] == (10, 1) and P["maquinista"] == (6000, 2) and P["chef"] == (60, 1)
     assert P["paseante"] == (2, 0) and P["booster"] == (1, 1)
+    assert P["tahur"] == (1200, 2) and P["coleccionista"] == (55, 1)
 
 
 def test_featured_only_earned_and_at_most_five():
@@ -125,3 +127,4 @@ def test_the_website_shows_and_features_medals():
     # A Vitrina de medallas shows the owner's featured medals
     Vitrina = Run(client.app.state.backend.city.Vitrina(1))
     assert [M["id"] for M in Vitrina] == ["pescador"]
+

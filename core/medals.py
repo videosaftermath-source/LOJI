@@ -52,6 +52,10 @@ MEDALS = [
      "tiers": [50, 500, 2000], "how": "Cuencos servidos en el puesto de ramen."},
     {"id": "paseante", "name": "Paseante", "group": "Plaza", "unit": "días",
      "tiers": [5, 30, 100], "how": "Días distintos que entras a la Plaza."},
+    {"id": "coleccionista", "name": "Coleccionista", "group": "Economía", "unit": "tiradas",
+     "tiers": [50, 500, 2000], "how": "Tiradas de gacha."},
+    {"id": "tahur", "name": "Tahúr", "group": "Economía", "unit": "partidas",
+     "tiers": [100, 1000, 5000], "how": "Partidas de casino, en Discord y en la web."},
     {"id": "booster", "name": "Booster", "group": "Especial", "unit": None,
      "tiers": [None], "how": "Mejorar el servidor. Se luce mientras lo mejores."},
 ]
@@ -126,8 +130,12 @@ class Medals:
 
         Card = await Db["profile_cards"].find_one({"_id": K}, {"karma": 1}) or {}
         Out["querido"] = int(Card.get("karma") or 0)
-        Account = await Db[USERS].find_one({"guild_id": G, "user_id": U}, {"activity": 1}) or {}
+        Account = await Db[USERS].find_one({"guild_id": G, "user_id": U}, {"activity": 1, "casino": 1, "gacha": 1}) or {}
         Out["madrugador"] = int((Account.get("activity") or {}).get("streak") or 0)
+        Out["tahur"] = int((Account.get("casino") or {}).get("games") or 0)
+        # gacha.pulls counts from the day medals arrived; eco_pulls keeps the last 90 days, so the older ones count too
+        Recent = await Db["eco_pulls"].count_documents({"guild_id": G, "user_id": U})
+        Out["coleccionista"] = max(int((Account.get("gacha") or {}).get("pulls") or 0), Recent)
 
         Joined = await Db["events"].count_documents({"guild_id": G, "participants": U, "status": {"$ne": "draft"}})
         Won = await Db["events"].count_documents({"guild_id": G, "winners.0": U})

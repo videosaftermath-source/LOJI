@@ -27,9 +27,13 @@ Logros que se consiguen solos jugando y hablando en el servidor. Cada medalla ti
 | Maquinista | Plaza | 1.500 puntos en las vías | 5.000 | 12.000 |
 | Chef | Plaza | 50 cuencos de ramen | 500 | 2.000 |
 | Paseante | Plaza | 5 días en la Plaza | 30 | 100 |
+| Coleccionista | Economía | 50 tiradas de gacha | 500 | 2.000 |
+| Tahúr | Economía | 100 partidas de casino | 1.000 | 5.000 |
 | Booster | Especial | mejorar el servidor (1.500 una vez; se luce mientras lo mejores) | | |
 
 - Los mensajes cuentan los canales que dan puntos. El Escalador usa los puntos de los roles de nivel configurados.
+- El Tahúr cuenta las partidas de casino de Discord y de la web. El Coleccionista cuenta las tiradas desde que llegaron
+  las medallas, o las de los últimos 90 días si son más (el historial del gacha guarda 90 días).
 - Las medallas de **staff** son los roles de medalla de siempre (ver [perfiles.md](perfiles.md#medallas)); se destacan igual, con su icono.
 
 ## Cómo funciona
