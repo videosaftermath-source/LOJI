@@ -217,3 +217,48 @@
 .hm-jukebox textarea { width: 100%; box-sizing: border-box; background: rgba(0, 0, 0, 0.25); color: var(--sx-ink); border: 1px solid var(--sx-edge-2); border-radius: 10px; padding: 10px; font: inherit; font-size: 0.85rem; resize: vertical; margin-bottom: 8px; }
 .hm-jukebox .hm-row { display: flex; gap: 8px; }
 
+
+/* ---------------- the market (Market.jsx) ---------------- */
+.mk-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-filters button {
+  height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--sx-edge); background: none; color: var(--sx-dim);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+@media (hover: hover) { .mk-filters button:hover:not(:disabled) { color: var(--sx-ink); background: rgba(255, 240, 230, 0.06); border-color: var(--gold); } }
+.mk-filters button.on, .mk-filters button.on:hover:not(:disabled) { color: #1a1006; background: var(--gold); border-color: var(--gold); }
+.mk-filters button:focus-visible, .mk-bid input:focus-visible, .mk-sell input:focus-visible, .mk-sell select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.mk-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.mk-item {
+  position: relative; display: grid; gap: 6px; justify-items: center; align-content: start; text-align: center;
+  padding: 14px 12px 12px; border-radius: 16px; border: 1px solid var(--sx-edge); background: rgba(255, 240, 230, 0.03);
+}
+.mk-item.lead { border-color: rgba(242, 193, 78, 0.6); }
+.mk-item strong { color: var(--sx-ink); line-height: 1.2; }
+.mk-item > button, .mk-item .mk-two, .mk-item .mk-bid { width: 100%; height: 38px; }
+.mk-kind { position: absolute; top: 8px; left: 10px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sx-dim); }
+.mk-pic { width: 96px; height: 72px; object-fit: contain; image-rendering: pixelated; margin-top: 10px; }
+.mk-plot { display: grid; place-items: center; }
+.mk-pic.mk-wear { width: 96px; height: 104px; margin-top: 4px; }
+@media (hover: hover) { .mk .hm-tabs button:hover:not(.on) { color: var(--sx-ink); background: rgba(255, 240, 230, 0.06); } }
+.mk-seller { display: inline-flex; align-items: center; gap: 6px; color: var(--sx-dim); }
+.mk-seller img { width: 18px; height: 18px; border-radius: 50%; }
+.mk-price { display: grid; gap: 2px; font-weight: 700; font-size: 1.05rem; color: var(--sx-ink); }
+.mk-price .ct-muted { font-size: 11px; font-weight: 500; }
+.mk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mk-two button { height: 38px; padding: 0 8px; }
+.mk-bid { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.mk-bid input, .mk-sell input, .mk-sell select {
+  min-width: 0; height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--sx-edge-2);
+  background: rgba(0, 0, 0, 0.3); color: var(--sx-ink); font: inherit; font-size: 16px;
+}
+.mk-bid button { padding: 0 14px; }
+.mk-tag { display: inline-flex; align-items: center; justify-content: center; height: 38px; font-size: 13px; }
+.mk-tag.lead { color: var(--gold); font-weight: 700; }
+.mk-notice { margin: 0; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(242, 193, 78, 0.4); background: rgba(242, 193, 78, 0.06); }
+.mk-notice.bad { color: #ffb4b4; border-color: rgba(255, 90, 90, 0.5); background: rgba(255, 90, 90, 0.06); }
+.mk-empty { padding: 24px 0; text-align: center; }
+.mk-sell { display: grid; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid var(--gold); background: rgba(242, 193, 78, 0.04); max-width: 460px; }
+.mk-sell label { display: grid; gap: 4px; font-size: 13px; color: var(--sx-dim); }
+.mk-sell p { margin: 0; }
+.mk-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mk-history li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--sx-edge); }

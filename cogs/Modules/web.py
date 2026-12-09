@@ -119,8 +119,12 @@ class Web(commands.Cog):
         await CityWardrobe.Setup()
         CityVisits = Visits(Db)
         await CityVisits.Setup()
+        from core.city.market import DiscordNotify, Market
+
+        CityMarket = Market(Db, CityService().eco, notify=DiscordNotify(Bot))
+        await CityMarket.Setup()
         City = WebCity(CityService(), Guild, Store().Get, EconomyConfig, homes=CityHomes, pictures=Pictures(Bot, Guild),
-                       wardrobe=CityWardrobe, visits=CityVisits)
+                       wardrobe=CityWardrobe, visits=CityVisits, market=CityMarket)
 
         App = CreateApp(
             Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip, City,

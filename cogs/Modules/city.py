@@ -47,11 +47,18 @@ class City(commands.Cog):
         self.Picture.start()
         self.Rent.start()
         self.Flush.start()
+        from core.city.market import DiscordNotify, Market
+
+        City_ = Service()
+        self.market = Market(City_.db, City_.eco, notify=DiscordNotify(self.client))
+        await self.market.Setup()
+        self.Auctions.start()
 
     async def cog_unload(self):
         self.Picture.cancel()
         self.Rent.cancel()
         self.Flush.cancel()
+        self.Auctions.cancel()
         await self.Save()
 
     # ---------------- messages for the rent ----------------
@@ -73,6 +80,14 @@ class City(commands.Cog):
     @tasks.loop(minutes=1)
     async def Flush(self):
         await self.Save()
+
+    @tasks.loop(minutes=1)
+    async def Auctions(self):
+        """Closes the market's listings that ended (auctions go to their best bid)."""
+        try:
+            await self.market.Settle()  # the map's picture redraws itself if a plot changed hands
+        except Exception:
+            logger.exception("[City] Could not settle the market")
 
     async def Settings(self, guild_id: int) -> dict:
         return R.Merge((await Store().Get(guild_id))["city"])
