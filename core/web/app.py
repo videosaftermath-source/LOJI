@@ -525,6 +525,19 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Data = await Body(request)
         return await CityCall(lambda: City().AvatarAction(Member, action, Data))
 
+    @app.get("/api/city/pets")
+    async def CityPets(request: Request):
+        Member = await CurrentMember(request)
+        return await CityCall(lambda: City().Pets(Member))
+
+    @app.post("/api/city/pets/{action}")
+    async def CityPetAction(request: Request, action: str):
+        Member = await CurrentMember(request)
+        if action not in ("buy", "use"):
+            raise HTTPException(404, "No encontrado")
+        Data = await Body(request)
+        return await CityCall(lambda: City().PetAction(Member, action, Data))
+
     @app.get("/api/plaza/me")
     async def PlazaMe(request: Request):
         Member = await CurrentMember(request)

@@ -30,6 +30,7 @@ import Vip from "./pages/vip/Vip.jsx";
 import City from "./pages/city/City.jsx";
 import CityHome from "./pages/city/Home.jsx";
 import CityAvatar from "./pages/city/Avatar.jsx";
+import CityPets from "./pages/city/Pets.jsx";
 import Plaza from "./pages/plaza/Plaza.jsx";
 import { leaveOutside } from "./immersive.js";
 import CartRide from "./pages/plaza/Cart.jsx";
@@ -194,6 +195,7 @@ export default function App() {
               <Route path="/ciudad" element={<City />} />
               <Route path="/ciudad/casa/:home" element={<CityHome />} />
               <Route path="/ciudad/avatar" element={<CityAvatar />} />
+              <Route path="/ciudad/mascotas" element={<CityPets />} />
               <Route path="/plaza" element={<Plaza />} />
               <Route path="/plaza/vias" element={<CartRide />} />
               <Route path="/plaza/ramen" element={<RamenStall />} />

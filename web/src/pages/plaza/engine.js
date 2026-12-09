@@ -119,7 +119,7 @@ class MinHeap {
 // ---------------- people ----------------
 export function person(p) {
   return { id: p.id, name: p.name, v: p.v, avatar: p.avatar, x: p.x, y: p.y, path: [], dir: "down", phase: 0, walking: false,
-    emote: null, wave: 0, say: null, fish: p.fish || null };
+    emote: null, wave: 0, say: null, fish: p.fish || null, pet: p.pet || null, petAt: null };
 }
 
 // Walk someone towards (tx, ty).

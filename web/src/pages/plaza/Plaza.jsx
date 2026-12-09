@@ -11,6 +11,7 @@ import { MINI, findPath, frame, goTo, loadMap, person, picOf, sheetOf, step, wra
 import "../staff/staff.css";
 import "../city/city.css";
 import Fishing from "./Fishing.jsx";
+import { drawPet, follow, loadPets, petsReady } from "../city/pets.js";
 import "./plaza.css";
 
 const EMOTES = ["❤️", "😂", "😮", "👍", "🎉", "😢", "🔥", "✨"];
@@ -73,6 +74,7 @@ export default function Plaza() {
 
   useEffect(() => {
     let dead = false;
+    loadPets().catch(() => {}); // the pets are an extra: the Plaza opens without them
     Promise.all([api("/plaza/me"), loadMap()])
       .then(([m, data]) => { if (!dead) { setMe(m); setMap(data); setChatOn(m.chat || { on: false }); } })
       .catch((e) => !dead && setError(e.message || "No se pudo abrir la Plaza."));
@@ -104,6 +106,7 @@ export default function Plaza() {
           W.people = new Map([[me.id, mine]]);
           for (const p of m.people) { const o = person(p); W.people.set(p.id, o); if (p.tx !== p.x || p.ty !== p.y) goTo(map, o, p.tx, p.ty); }
           if (m.me?.avatar) mine.avatar = m.me.avatar;
+          if (m.me && "pet" in m.me) mine.pet = m.me.pet || null;
           setChat(m.chat || []);
           sync();
           // tell everyone where I really am (the server picked a spot for me before it knew)
@@ -256,6 +259,7 @@ export default function Plaza() {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       for (const p of W.people.values()) {
         step(p, dt);
+        follow(p, dt);
         if (p.emote && (p.emote.t -= dt) <= 0) p.emote = null;
         if (p.say && (p.say.t -= dt) <= 0) p.say = null;
       }
@@ -480,10 +484,14 @@ function draw(ctx, cv, W, map) {
   // props and people, back to front
   const things = [];
   for (const p of map.props) if (!p.overlay) things.push([p.base, 0, p]);
-  for (const p of W.people.values()) things.push([p.y, 1, p]);
+  for (const p of W.people.values()) {
+    things.push([p.y, 1, p]);
+    if (p.petAt && petsReady()) things.push([p.petAt.y, 2, p.petAt, p.pet]);
+  }
   things.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  for (const [, kind, t] of things) {
+  for (const [, kind, t, id] of things) {
     if (kind === 0) ctx.drawImage(look.props, t.sx, t.sy, t.w, t.h, t.x, t.y, t.w, t.h);
+    else if (kind === 2) drawPet(ctx, id, "mini", t.x, t.y, { walking: t.walking, t: t.t, flip: t.flip, dark: W.night });
     else drawPerson(ctx, t, W.night, t === W.me);
   }
   for (const p of map.props) if (p.overlay) ctx.drawImage(look.props, p.sx, p.sy, p.w, p.h, p.x, p.y, p.w, p.h);

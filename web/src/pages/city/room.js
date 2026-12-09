@@ -1,6 +1,7 @@
 // A room inside a house, drawn with the sprites of core/city/furniture.py (web/public/city/home).
 // World units are sprite pixels: voxel (x, y, z) sits at (2(x - y), x + y - 2z) from the room's corner.
 import { drawAvatar } from "./avatar.js";
+import { besideOwner, drawPet, petsReady } from "./pets.js";
 
 export const TILE = 8;
 const WALL_H = 26;
@@ -153,9 +154,16 @@ export function drawRoom(g, sp, home, cat, view) {
   if (av) for (const who of people) {  // avatars stand among the furniture, by depth
     const [fx, fy] = vox((who.x + 0.5) * TILE, (who.y + 0.5) * TILE);
     list.push({ person: who, r: { depth: who.x + who.y + 1.5 }, fx, fy });
+    if (who.pet && petsReady()) list.push({ pet: who.pet, seed: who.x * 7 + who.y * 3, r: { depth: who.x + who.y + 1.51 }, fx, fy });
   }
   list.sort((a, b) => a.r.depth - b.r.depth);
-  for (const { p, r, ghost: isGhost, person, fx, fy } of list) {
+  const now = performance.now() / 1000;
+  for (const { p, r, ghost: isGhost, person, pet, seed, fx, fy } of list) {
+    if (pet) { // its pet pads about next to it
+      const b = besideOwner(fx, fy, now, seed);
+      drawPet(g, pet, "big", b.x, b.y, { walking: b.walking, t: now + seed, flip: b.flip, dark: night, scale: 0.8 });
+      continue;
+    }
     if (person) {
       if (night) g.filter = "brightness(0.82) saturate(0.9)";
       drawAvatar(g, av, person.look, fx, fy + 1);

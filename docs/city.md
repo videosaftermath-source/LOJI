@@ -84,6 +84,17 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
   armario hasta que vuelva.
 - Tu avatar se ve dentro de tu casa y en las casas que visitas. Hay 17 peinados.
 
+## Compañeros (mascotas)
+
+- Página «Mascotas» (`/ciudad/mascotas`). Hay 23 y **todas cuestan 3.500 monedas**; se compran una vez y son tuyas.
+  Son solo de adorno.
+- **Para todos** (10), **Boosters** (5) y **VIP** (8). Si dejas de ser booster o VIP, la mascota sigue siendo tuya
+  pero se queda en casa hasta que vuelvas a serlo.
+- La primera que compras sale contigo. Luego eliges cuál te acompaña («Que me acompañe») o ninguna
+  («Dejarla en casa»).
+- Te sigue por la Plaza (pisa tus pasos, así que no atraviesa paredes) y está a tu lado en las casas.
+  Más adelante saldrá también en el perfil.
+
 ## Visitas y tocadiscos
 
 - Al abrir la casa de alguien entras con tu avatar, y los demás te ven dentro mientras tengas la página abierta (cada
@@ -234,6 +245,11 @@ pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings doble
   `/api/plaza/me` y `/api/plaza/mini/{id}.png`. Lo «en vivo» es un Durable Object de Cloudflare (`web/worker/plaza.js`,
   ruta `/api/plaza/live`, WebSocket): el Worker pregunta al bot quién eres y el objeto reenvía a los demás hacia dónde
   caminas y tus reacciones. Cada navegador calcula el camino (A*, `web/src/pages/plaza/engine.js`).
+- Los compañeros: `core/city/companions.py` (catálogo, precio, grupos, colección `city_companions`); rutas
+  `GET /api/city/pets` y `POST /api/city/pets/{buy,use}`; la mascota sale en `/api/plaza/me` (`pet`) y en la casa
+  (`pets`). Los dibujos (`web/public/pets/sheet.png` + `atlas.json`, versión grande y mini) salen de
+  `python -m tools.companions <carpeta>` con los diseños originales, que **no** están en el repo (su licencia
+  prohíbe repartirlos sueltos). La web: `web/src/pages/city/pets.js` (dibujar y seguir) y `Pets.jsx` (la tienda).
 - La pesca: `core/city/fishing.py` (peces, cañas, lanzar / picar / pelear / vender, colección `plaza_fishing`) y
   `core/city/fish_art.py` (los dibujos, `python -m core.city.fish_art` → `web/public/plaza/fish.png`). El servidor
   elige el pez y cuándo pica; la página solo sabe cómo pelea, y el servidor comprueba que la pelea durase lo que

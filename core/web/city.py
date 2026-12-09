@@ -32,6 +32,7 @@ class WebCity:
         self.titles = titles or YoutubeTitles  # async (ids) -> {id: title}
         self.medals = None  # core.medals.Medals: counts the days you walk into the Plaza
         self.medal_page = None  # core.web.medals.WebMedals: what a "Vitrina de medallas" shows
+        self.companions = None  # core.city.companions.Companions: the pets that walk with you
         self.guild = guild
         self.sections = sections
         self.eco_config = eco_config
@@ -153,7 +154,7 @@ class WebCity:
                "looks": await self.Looks(G, [Owner, *Visitors]),
                "visitors": [await self.Person(U) for U in Visitors], "privacy": House["privacy"],
                "privacies": VS.PRIVACY, "jukebox": any(I["item"] == "tocadiscos" for I in H["items"]),
-               "playlist": House["playlist"]}
+               "playlist": House["playlist"], "pets": await self.PetsOf(G, [Owner, *Visitors])}
         if any(I["item"] == "vitrina-medallas" for I in H["items"]):
             Out["vitrina"] = await self.Vitrina(Owner)
         if H["barrio"]:
@@ -253,6 +254,47 @@ class WebCity:
             raise R.CityError("Los avatares no están disponibles.", 503)
         return self.wardrobe
 
+    # ---------------- companions (core/city/companions.py) ----------------
+    async def PetStatus(self, member) -> tuple[bool, bool]:
+        """(booster, vip): what the booster-only and VIP-only pets ask for."""
+        Sections, _ = await self.Settings(member.guild.id)
+        W = Who(member, Sections)
+        return bool(W["booster"]), bool(W["vip"])
+
+    def Companions(self):
+        if not self.companions:
+            raise R.CityError("Las mascotas no están disponibles.", 503)
+        return self.companions
+
+    async def Pets(self, viewer) -> dict:
+        G, U = viewer.guild.id, viewer.id
+        B, V = await self.PetStatus(viewer)
+        return {**self.Companions().Public(await self.Companions().Get(G, U), B, V), "booster": B, "vip": V,
+                "balance": await self.city.eco.Balance(G, U), "currency": (await self.eco_config())["currency"]}
+
+    async def PetAction(self, viewer, action: str, data: dict) -> dict:
+        G, U = viewer.guild.id, viewer.id
+        B, V = await self.PetStatus(viewer)
+        Pet = data.get("pet")
+        if action == "buy":
+            Out = await self.Companions().Buy(G, U, str(Pet or ""), B, V)
+        elif action == "use":
+            Out = {"active": await self.Companions().Use(G, U, str(Pet) if Pet else None, B, V)}
+        else:
+            raise R.CityError("No encontrado", 404)
+        return {**Out, **(await self.Pets(viewer))}
+
+    async def PetsOf(self, guild_id: int, ids) -> dict:
+        """{user id (str): pet} for the people in a house."""
+        if not self.companions or not self.guild():
+            return {}
+        People = {}
+        for U in ids:
+            M = self.guild().get_member(int(U)) if U else None
+            if M:
+                People[M.id] = await self.PetStatus(M)
+        return {str(K): V for K, V in (await self.companions.Outs(guild_id, People)).items()}
+
     async def Booster(self, member) -> bool:
         Sections, _ = await self.Settings(member.guild.id)
         return bool(Who(member, Sections)["booster"])
@@ -288,7 +330,10 @@ class WebCity:
                 await self.medals.Walked(G, viewer.id, LocalDay(R.Now(), Offset).isoformat())
             except Exception:
                 pass
-        return {"id": str(viewer.id), "name": viewer.display_name, "avatar": Avatar(viewer), "v": MN.Version(Doc["look"])}
+        Pet = None
+        if self.companions:
+            Pet = await self.companions.Out(G, viewer.id, *(await self.PetStatus(viewer)))
+        return {"id": str(viewer.id), "name": viewer.display_name, "avatar": Avatar(viewer), "v": MN.Version(Doc["look"]), "pet": Pet}
 
     async def Mini(self, viewer, user_id: str) -> bytes:
         """Someone's mini avatar sheet (core/city/mini.py)."""
