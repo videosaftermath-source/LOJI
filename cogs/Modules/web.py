@@ -128,6 +128,10 @@ class Web(commands.Cog):
         Medals = WebMedals(MG.Service(), Levels, MG.IsBooster, MG.StaffMedals)
         City.medals = MG.Service()
         City.medal_page = Medals
+        from core.city.companions import Companions
+
+        City.companions = Companions(Db, CityService().eco)
+        await City.companions.Setup()
 
         App = CreateApp(
             Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip, City,

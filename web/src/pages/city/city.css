@@ -233,3 +233,15 @@
   color: var(--gold); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
 }
 @media (hover: hover) { .hm-grid button.hm-sell:hover:not(:disabled) { color: var(--sx-ink); border-color: var(--gold); background: rgba(242, 193, 78, 0.06); } }
+
+/* ---------------- companions (/ciudad/mascotas) ---------------- */
+.pt-stage { position: sticky; top: 84px; display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 18px 12px 14px; min-height: 0; }
+.pt-stage .av-try, .pt-stage .ct-hint { position: static; margin: 0; }
+.pt-stage .ct-hint { font-size: 12.5px; }
+.pt-stage-cv { width: 100%; max-width: 420px; height: auto; aspect-ratio: 420 / 240; margin: 0 auto; image-rendering: pixelated; }
+.pt-empty { text-align: center; max-width: 24ch; margin: 80px auto; }
+.pt-count { margin: 0 0 10px; }
+.pt-thumb { width: 96px; height: 80px; image-rendering: pixelated; }
+.pt-group-booster h3 { color: #f08aa8; }
+.pt-group-vip h3 { color: var(--gold); }
+@media (max-width: 860px) { .pt-stage { position: relative; top: 0; } .pt-stage-cv { max-width: 300px; } }

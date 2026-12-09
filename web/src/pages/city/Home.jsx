@@ -7,6 +7,7 @@ import { MedalIcon, StaffIcon } from "../../components/Medals.jsx";
 import { Balance, Price, have } from "./pay.jsx";
 import { drawRoom, fits, freeSpots, loadRoomSprites, pieceAt, spotAt, thumb } from "./room.js";
 import { loadAvatarSprites, paint } from "./avatar.js";
+import { loadPets } from "./pets.js";
 import { holdMusic } from "../../music.js";
 import "../staff/staff.css";
 import "./city.css";
@@ -42,7 +43,7 @@ export default function Home() {
   }, [home]);
   const [av, setAv] = useState(null);
   useEffect(() => { load(); loadRoomSprites().then(setSp).catch(() => setError("No se pudieron cargar los dibujos.")); }, [load]);
-  useEffect(() => { loadAvatarSprites().then(setAv).catch(() => {}); }, []);
+  useEffect(() => { loadAvatarSprites().then(setAv).catch(() => {}); loadPets().catch(() => {}); }, []);
 
   const cat = useMemo(() => {
     const out = {};
@@ -66,7 +67,7 @@ export default function Home() {
     if (!data?.room) return [];
     const who = [data.owner, ...(data.visitors || [])].filter((p, i, all) => p && data.looks?.[p.id] && all.findIndex((q) => q?.id === p.id) === i);
     const spots = freeSpots(data.room, cat, data.items, who.length);
-    return who.map((p, i) => ({ id: p.id, look: data.looks[p.id], x: spots[i][0], y: spots[i][1] }));
+    return who.map((p, i) => ({ id: p.id, look: data.looks[p.id], pet: data.pets?.[p.id] || null, x: spots[i][0], y: spots[i][1] }));
   }, [data, cat]);
 
   // Being here: every 30 s the house learns you're still in (and you learn who else is)

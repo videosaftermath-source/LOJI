@@ -72,7 +72,7 @@ export class Plaza {
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
     const spawn = [[512, 270], [470, 276], [556, 276], [430, 266], [600, 266], [512, 284]][Math.floor(Math.random() * 6)];
-    const me = { id: who.id, name: String(who.name || "Alguien").slice(0, 40), v: String(who.v || ""), avatar: Url(who.avatar), x: spawn[0], y: spawn[1],
+    const me = { id: who.id, name: String(who.name || "Alguien").slice(0, 40), v: String(who.v || ""), avatar: Url(who.avatar), pet: PetId(who.pet), x: spawn[0], y: spawn[1],
       tx: spawn[0], ty: spawn[1], ready: true, n: 0, since: Date.now() };
     server.serializeAttachment(me);
     this.send(server, { t: "hi", me: Public(me), people: this.people(me.id), chat: (await this.ctx.storage.get("chat")) || [] });
@@ -157,8 +157,13 @@ export class Plaza {
   }
 }
 
+// The pet walking with someone (core/city/companions.py): a plain id, or nothing
+function PetId(v) {
+  return typeof v === "string" && /^[a-z-]{1,24}$/.test(v) ? v : null;
+}
+
 function Public(p) {
-  return { id: p.id, name: p.name, v: p.v, avatar: p.avatar, x: p.x, y: p.y, tx: p.tx, ty: p.ty, fish: p.fish || null };
+  return { id: p.id, name: p.name, v: p.v, avatar: p.avatar, pet: p.pet || null, x: p.x, y: p.y, tx: p.tx, ty: p.ty, fish: p.fish || null };
 }
 
 // Only Discord's picture server (the page draws these pictures).
