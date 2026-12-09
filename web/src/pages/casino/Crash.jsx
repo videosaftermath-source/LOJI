@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMe } from "../../App.jsx";
-import { useLobby, useLive, reduceMotion } from "../../casino.js";
+import { play, useLobby, useLive, reduceMotion } from "../../casino.js";
 import { formatNumber } from "../../api.js";
 import BetPanel from "../../components/BetPanel.jsx";
 import { GameLayout, Outcome } from "../../components/GameLayout.jsx";
@@ -14,7 +14,7 @@ const value = (growth, t) => Math.floor(Math.exp(growth * Math.max(0, t)) * 100)
 export default function Crash() {
   const { me, setBalance } = useMe();
   const { lobby, error } = useLobby();
-  const { state, busy, start, act } = useLive("crash");
+  const { state, setState, busy, start, act } = useLive("crash");
   const [auto, setAuto] = useState(() => localStorage.getItem("loji-crash-auto") || "");
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
@@ -64,7 +64,8 @@ export default function Crash() {
     setBalance(s.balance);
   };
 
-  // While the rocket flies: animate locally, ask the bot how it's going a few times per second.
+  // While the rocket flies: animate locally, and leave one request waiting at the bot ("wait"), which comes
+  // back when the rocket explodes or pays the auto cash-out (or after 20 s, and then it waits again).
   useEffect(() => {
     if (!state) return;
     if (!state.active) {
@@ -84,10 +85,18 @@ export default function Crash() {
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    const poll = setInterval(() => act("status").catch(() => {}), 450);
+    let gone = false, retry = null;
+    const wait = () => {
+      if (gone) return;
+      play("crash", { action: "wait" })
+        .then((s) => { if (gone) return; if (s.active) wait(); else setState(s); })
+        .catch(() => { if (!gone) retry = setTimeout(wait, 1500); }); // a blip: try again
+    };
+    wait();
     return () => {
+      gone = true; // this round is over for us (a cash-out answered, or we left): its answer no longer counts
       cancelAnimationFrame(raf);
-      clearInterval(poll);
+      clearTimeout(retry);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state?.active, state?.finished]);
