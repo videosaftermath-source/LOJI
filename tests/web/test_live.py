@@ -202,3 +202,59 @@ def test_crash_round_rules():
     R = L.CrashRound(100, 0.1, crash=2.0, auto=5.0)
     R.start -= CrashSeconds(2.5)
     assert R.Due() and R.Expire() and R.cashed is None and R.payout == 0
+
+
+# ---------------- crash "wait": one request per rocket ----------------
+def test_crash_wait_comes_back_when_it_explodes():
+    client, db, app, casino = Start()
+    Post(client, "crash", amount=100)
+    Round = Live(casino, "crash").state
+    Round.crash = 1.5
+    Round.start = time.monotonic() - CrashSeconds(1.5) + 0.3  # explodes in 0.3 s
+    T = time.monotonic()
+    D = Post(client, "crash", action="wait").json()
+    assert 0.2 < time.monotonic() - T < 2 and not D["active"] and D["crash"] == 1.5 and D["cashed"] is None
+    assert Balance(db) == 9_900
+
+
+def test_crash_wait_pays_the_auto_cash_out():
+    client, db, app, casino = Start()
+    Post(client, "crash", amount=100, auto=1.2)
+    Round = Live(casino, "crash").state
+    Round.crash = 40.0
+    Round.start = time.monotonic() - CrashSeconds(1.2) + 0.2
+    D = Post(client, "crash", action="wait").json()
+    assert not D["active"] and D["cashed"] == 1.2 and Balance(db) == 9_900 + Winnings(100, 1.2)
+
+
+def test_crash_wait_wakes_up_on_a_cash_out_and_gives_up_after_a_while(monkeypatch):
+    from core.web import casino as WC
+
+    client, db, app, casino = Start()
+    Post(client, "crash", amount=100)
+    Live_ = Live(casino, "crash")
+    Live_.state.crash = 900.0
+
+    async def Rearm():
+        casino.Arm(Live_)  # its clock was set for the real explosion point
+
+    client.portal.call(Rearm)
+    monkeypatch.setattr(WC, "WAIT_MAX", 0.3)
+    T = time.monotonic()
+    D = Post(client, "crash", action="wait").json()
+    assert 0.25 < time.monotonic() - T < 2 and D["active"] and "crash" not in D  # still flying: ask again
+
+    monkeypatch.setattr(WC, "WAIT_MAX", 20.0)
+
+    async def Both():
+        import asyncio
+
+        Waiting = asyncio.create_task(casino.Act(Live_.member, "crash", "wait", {}))
+        await asyncio.sleep(0.2)
+        await casino.Act(Live_.member, "crash", "cashout", {})
+        return await asyncio.wait_for(Waiting, 2)
+
+    D = client.portal.call(Both)
+    assert not D["active"] and D["cashed"] and D["payout"] > 0
+    # after the end, "wait" just says how it went
+    assert Post(client, "crash", action="wait").json()["cashed"] == D["cashed"]

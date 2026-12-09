@@ -8,6 +8,7 @@ Games that take several clicks (crash, blackjack, mines, higher/lower) live in c
 
 import asyncio
 import logging
+import time
 from datetime import datetime, timezone
 
 from core.economy.casino import (
@@ -40,6 +41,7 @@ SYMBOL_IDS = {"🍒": "cherry", "🍋": "lemon", "🍇": "grape", "🔔": "bell"
 # What the website offers and under which bot game each one counts (limits, edge, cooldown, stats).
 INSTANT = {"slots": "deluxe", "coinflip": "coinflip", "roulette": "roulette", "race": "race"}
 LIVE = ["crash", "blackjack", "mines", "hilo"]  # the bot game has the same name
+WAIT_MAX, WAIT_STEP = 20.0, 0.1  # crash "wait": the longest a request is held, and how often it looks
 WEB_GAMES = INSTANT | {G: G for G in LIVE}
 SOON: list[str] = []
 
@@ -247,6 +249,12 @@ class WebCasino:
     async def Act(self, member, game: str, action: str, body: dict) -> dict:
         Key = self.Key(member, game)
         Live = self.live.get(Key)
+        if game == "crash" and action == "wait":
+            # One request per rocket instead of one every half second: it comes back when the round ends
+            # (explosion, auto cash-out or a cash-out from another request), or after WAIT_MAX, to be asked again.
+            if Live:
+                await self.WaitCrash(Live)
+            action = "status"
         if not Live:
             Last = self.last.get(Key)
             if Last and action in ("status", "cashout", "stand"):
@@ -267,6 +275,15 @@ class WebCasino:
                 elif game != "crash":
                     self.Arm(Live)  # the idle clock starts again after every move
             return await self.Show(Live)
+
+    async def WaitCrash(self, live: L.Live):
+        """Sleeps until the rocket's round is over (or WAIT_MAX seconds), without holding its lock."""
+        Until = time.monotonic() + WAIT_MAX
+        while not live.settled and not live.state.finished:
+            Left = min(Until - time.monotonic(), live.state.Ends() - live.state.Elapsed())
+            if Left <= 0:
+                return  # it's over (the status that follows says how) or it's time to answer and be asked again
+            await asyncio.sleep(min(WAIT_STEP, Left))
 
     async def Double(self, live: L.Live):
         S = live.state
