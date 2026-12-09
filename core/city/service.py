@@ -86,10 +86,8 @@ class City:
     async def Leave(self, member, plot_id: str, settings: dict) -> dict:
         G, U = member.guild.id, member.id
         async with self.eco.Lock(G, U):
-            Doc = await self.plots.find_one_and_delete({"_id": R.Key(G, str(plot_id)), "user_id": U, "listed": None})
+            Doc = await self.plots.find_one_and_delete({"_id": R.Key(G, str(plot_id)), "user_id": U})
             if not Doc:
-                if await self.plots.count_documents({"_id": R.Key(G, str(plot_id)), "user_id": U}):
-                    raise R.CityError("Esa parcela está a la venta en el mercado: retira el anuncio antes de dejarla.", 409)
                 raise R.CityError("Esa parcela no es tuya.", 404)
             await self.Evict(G, Doc["plot"])
             Back = R.Refund(settings, Doc.get("price", 0))
@@ -102,12 +100,8 @@ class City:
         await self.db[R.ITEMS].update_many({"guild_id": guild_id, "home": plot_id}, {"$set": {"home": None, "x": None, "y": None, "rot": None}})
 
     async def Release(self, doc: dict, why: str):
-        from core.city.market import Market
-
         await self.plots.delete_one({"_id": doc["_id"], "user_id": doc["user_id"]})
         await self.Evict(doc["guild_id"], doc["plot"])
-        if doc.get("listed"):  # it was on sale: the listing ends and the best bid goes back
-            await Market(self.db, self.eco).Drop(doc["guild_id"], doc["plot"])
         logger.info(f"[City] {doc['plot']} of {doc['user_id']} is free again ({why})")
 
     async def Sweep(self, guild_id: int, settings: dict, member, who, messages=None) -> list[tuple[dict, str]]:

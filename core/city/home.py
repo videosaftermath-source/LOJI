@@ -181,8 +181,7 @@ class Homes:
                 "level": Level, "barrio": Plot["barrio"] if Plot else None, "items": [Public(D) for D in Placed]}
 
     async def Storage(self, guild_id: int, user_id: int) -> list[dict]:
-        Query = {"guild_id": guild_id, "user_id": user_id, "home": None, "listed": None}  # not what's on sale in the market
-        return [Public(D) for D in await self.items.find(Query).to_list(length=None)]
+        return [Public(D) for D in await self.items.find({"guild_id": guild_id, "user_id": user_id, "home": None}).to_list(length=None)]
 
     async def Editable(self, guild_id: int, user_id: int, home: str, settings: dict) -> dict:
         Owner, Doc = await self.Owner(guild_id, home, settings)
@@ -234,8 +233,6 @@ class Homes:
         Doc = await self.items.find_one({"_id": str(item_id), "guild_id": guild_id})
         if not Doc or Doc["user_id"] != user_id:
             raise R.CityError("Ese mueble no es tuyo.", 404)
-        if Doc.get("listed"):
-            raise R.CityError("Ese mueble está a la venta en el mercado.", 409)
         return Doc
 
     async def Place(self, guild_id: int, user_id: int, item_id: str, home: str, x, y, rot, settings: dict) -> dict:

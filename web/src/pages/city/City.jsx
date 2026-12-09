@@ -298,7 +298,6 @@ export default function City() {
           <span className="sx-stat"><b>{free}</b> parcelas libres de {city.plots.length}</span>
           <Balance wallet={city.me} currency={city.currency} />
           <Link className="ct-ghost hm-enter av-link" to="/ciudad/avatar">Mi avatar</Link>
-          <Link className="ct-ghost hm-enter av-link mk-link" to="/mercado">Mercado</Link>
         </div>
       </header>
       {!city.enabled && <p className="alert">La ciudad está cerrada por ahora: puedes mirar, pero no comprar.</p>}
