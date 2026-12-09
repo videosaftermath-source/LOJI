@@ -210,6 +210,14 @@ def clothes(G, C, d, f, o, feet, arms):
                 G.row(11 + o, 6, 9, top.get("w", (232, 186, 70)))
             elif k == "sudadera":
                 G.put(6, 12 + o, top.get("w", light(c))); G.put(9, 12 + o, top.get("w", light(c)))
+        if k == "leopardo":  # long and open: spots, the black top in front, the tails over the trousers
+            for (x, y) in [(tx0 + 1, 12), (tx1 - 1, 13), (tx0, 15), (tx1, 16), (tx0 + 2, 18), (tx1 - 1, 19)]:
+                G.put(x, y + o, shade(c, 0.35))
+            for (x0, x1), _ in feet:
+                G.rect(x0 if x0 < 8 else x1, 17 + o, x0 if x0 < 8 else x1, 19 + o, c)
+            if d == "down":
+                G.rect(7, 12 + o, 8, 14 + o, top.get("k", (32, 32, 36)))
+                G.put(7, 11 + o, top.get("w", (206, 208, 216))); G.put(8, 11 + o, top.get("w", (206, 208, 216)))
         if d == "up" and k == "sudadera":
             G.rect(5, 11 + o, 10, 12 + o, shade(c, 0.85))  # the hood
 
@@ -234,7 +242,7 @@ def head(G, C, d, o):
 # ---------------- hair ----------------
 FAMILY = {"corto": "short", "despeinado": "spiky", "puntas": "spiky", "lateral": "side", "melena": "bob", "flequillo": "bob",
           "largo": "long", "ondulado": "long", "rizos": "curly", "afro": "afro", "coletas": "tails", "coleta": "pony",
-          "mono": "bun", "chongos": "buns", "trenza": "braid", "cresta": "mohawk", "rapado": "shaved"}
+          "mono": "bun", "chongos": "buns", "trenza": "braid", "cresta": "mohawk", "rapado": "shaved", "wolf": "bob"}
 
 
 def hair(G, C, d, o):

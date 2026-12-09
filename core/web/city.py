@@ -303,7 +303,7 @@ class WebCity:
         G = viewer.guild.id
         Booster = await self.Booster(viewer)
         Doc = await self.Wardrobe().Get(G, viewer.id, Booster)
-        return {**WD.Public(Doc), "booster": Booster, "catalog": WD.Catalog(), "options": WD.Options(),
+        return {**WD.Public(Doc), "booster": Booster, "catalog": WD.Catalog(viewer.id), "options": WD.Options(viewer.id),
                 "balance": await self.city.eco.Balance(G, viewer.id), "currency": (await self.eco_config())["currency"]}
 
     async def AvatarAction(self, member, action: str, body: dict) -> dict:

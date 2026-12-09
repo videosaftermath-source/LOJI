@@ -23,7 +23,7 @@ def test_every_layer_is_drawn_and_in_the_atlas():
 
 def test_prices_follow_the_lines():
     for Id, (Name, Slot, Price, Line, *_) in AV.ITEMS.items():
-        if Line == "inicial":
+        if Line in ("inicial", "exclusivo"):
             assert Price == 0
         elif Slot == "shoes":
             assert Price == 500, Id
@@ -146,3 +146,47 @@ def test_clothes_sell_back_at_90_minus_tax():
             assert False
         except R_.CityError as e:
             assert e.status in (400, 404)
+
+
+def test_exclusive_body_hair_and_clothes_are_only_for_their_member():
+    from core.city import rules as R_
+    from core.city import wardrobe as WD
+
+    Me = 916770626356781087
+    db, W = Setup(0)
+    Rich(db, Me, 50_000)
+    Mine = set(AV.EXCLUSIVE[Me]["items"])
+    # theirs from the start, free, in their editor and their shop
+    assert Mine <= set(Run(W.Get(G, Me))["owned"]) and Balance(db, Me) == 50_000
+    L = Run(W.SetLook(G, Me, {"body": "c", "hair": "wolf", "hair_color": "cobrizo", "top": "camisa-leopardo",
+                              "bottom": "chandal-grafiti", "shoes": "botas-plataforma", "face": "pendientes-plata"}, False))["look"]
+    assert L["body"] == "c" and L["top"] == "camisa-leopardo"
+    assert AV.Draw(L).getbbox()
+    O = WD.Options(Me)
+    assert "c" in O["bodies"] and "wolf" in O["hair"] and "cobrizo" in O["hair_colors"] and "exclusivo" in O["lines"]
+    assert Mine <= {C["id"] for C in WD.Catalog(Me)}
+    # not for sale, and they can't be sold back
+    for Do in (lambda: W.Buy(G, 1, "camisa-leopardo", False), lambda: W.Sell(G, Me, "chandal-grafiti")):
+        try:
+            Run(Do())
+            assert False
+        except R_.CityError as e:
+            assert e.status in (400, 404)
+    # nobody else sees them or can put them on
+    Run(W.Get(G, 1))
+    O = WD.Options(1)
+    assert "c" not in O["bodies"] and "wolf" not in O["hair"] and "cobrizo" not in O["hair_colors"] and "exclusivo" not in O["lines"]
+    assert not Mine & {C["id"] for C in WD.Catalog(1)}
+    for Body in ({"body": "c"}, {"hair": "wolf"}, {"hair_color": "cobrizo"}):
+        try:
+            Run(W.SetLook(G, 1, Body, False))
+            assert False
+        except R_.CityError as e:
+            assert e.status == 400
+    try:
+        Run(W.SetLook(G, 1, {"top": "camisa-leopardo"}, False))
+        assert False
+    except R_.CityError as e:
+        assert e.status == 403
+    # and someone new never gets body C
+    assert all(AV.Starter(random.Random(i))["body"] in AV.PUBLIC_BODIES for i in range(40))

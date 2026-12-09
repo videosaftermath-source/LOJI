@@ -5,6 +5,8 @@ Everyone's avatar: how it looks and the clothes they own (collection city_avatar
 - Body, skin, eyes, hairstyle and hair color are free to change.
 - Clothes are bought once and kept: shoes 500, the rest 1.000-5.000, the luxury outfits 10.000.
   The Vibe line is for boosters: only they buy it or wear it (if the boost ends, LOJI puts the basics back on).
+- Some members have options of their own (core.city.avatar.EXCLUSIVE): a body, a hairstyle, a hair colour and clothes
+  that nobody else sees in the editor or can put on. Their clothes are given to them, never sold or sold back.
 """
 
 from core.city import avatar as AV
@@ -42,6 +44,10 @@ class Wardrobe:
                 await self.col.insert_one(Doc)
             except Exception:  # made at the same time by another request
                 Doc = await self.col.find_one({"_id": self.Key(guild_id, user_id)})
+        Mine = AV.Allowed(user_id, "items") - set(Doc.get("owned") or [])
+        if Mine:  # the clothes made for them: theirs from the start
+            await self.col.update_one({"_id": Doc["_id"]}, {"$addToSet": {"owned": {"$each": sorted(Mine)}}})
+            Doc["owned"] = list(Doc.get("owned") or []) + sorted(Mine)
         if not booster and any(AV.ITEMS.get(Doc["look"].get(S) or "", ("",) * 4)[3] == "vibe" for S in AV.SLOTS):
             Doc["look"] = self.Basics(Doc)
             await self.col.update_one({"_id": Doc["_id"]}, {"$set": {"look": Doc["look"]}})
@@ -78,7 +84,8 @@ class Wardrobe:
         Free = {"body": AV.BODIES, "skin": AV.SKINS, "eyes": AV.EYES, "hair": AV.HAIR, "hair_color": AV.HAIR_COLORS}
         for K, Options in Free.items():
             if K in body:
-                if body[K] not in Options:
+                Kind = {"body": "bodies", "hair": "hair", "hair_color": "hair_colors"}.get(K)
+                if body[K] not in Options or Kind and body[K] in AV.EXCLUSIVE_OPTIONS[Kind] and body[K] not in AV.Allowed(user_id, Kind):
                     raise R.CityError("Esa opción no existe.", 400)
                 Look[K] = body[K]
         for S in AV.SLOTS:
@@ -92,7 +99,7 @@ class Wardrobe:
                 continue
             if Item not in AV.ITEMS or AV.ITEMS[Item][1] != S:
                 raise R.CityError("Esa prenda no va ahí.", 400)
-            if Item not in Owned:
+            if Item not in Owned or AV.ITEMS[Item][3] == "exclusivo" and Item not in AV.Allowed(user_id, "items"):
                 raise R.CityError("Esa prenda no es tuya: cómprala primero.", 403)
             if AV.ITEMS[Item][3] == "vibe" and not booster:
                 raise R.CityError("La línea Vibe es solo para boosters.", 403)
@@ -103,7 +110,7 @@ class Wardrobe:
         return {"look": Look}
 
     async def Buy(self, guild_id: int, user_id: int, item: str, booster: bool) -> dict:
-        if item not in AV.ITEMS or AV.ITEMS[item][3] == "inicial":
+        if item not in AV.ITEMS or AV.ITEMS[item][3] in ("inicial", "exclusivo"):
             raise R.CityError("Esa prenda no está a la venta.", 404)
         Name, Slot, Price, Line = AV.ITEMS[item][:4]
         if Line == "vibe" and not booster:
@@ -122,7 +129,7 @@ class Wardrobe:
 
     async def Sell(self, guild_id: int, user_id: int, item: str) -> dict:
         """Sells a garment back to LOJI (R.SellBack of its price). Not the free basics, not what you're wearing."""
-        if item not in AV.ITEMS or AV.ITEMS[item][3] == "inicial":
+        if item not in AV.ITEMS or AV.ITEMS[item][3] in ("inicial", "exclusivo"):
             raise R.CityError("Esa prenda no se puede vender.", 400)
         Key = self.Key(guild_id, user_id)
         async with self.eco.Lock(guild_id, user_id):
@@ -139,13 +146,19 @@ class Wardrobe:
         return {"item": item, "paid": Gets, "tax": Tax, **Wallets}
 
 
-def Catalog() -> list[dict]:
-    return [{"id": I, "name": V[0], "slot": V[1], "price": V[2], "line": V[3]} for I, V in AV.ITEMS.items() if V[3] != "inicial"]
+def Catalog(user_id: int = 0) -> list[dict]:
+    """What the shop lists: everything on sale, and for whoever has them, their own exclusive pieces."""
+    Mine = AV.Allowed(user_id, "items")
+    return [{"id": I, "name": V[0], "slot": V[1], "price": V[2], "line": V[3]} for I, V in AV.ITEMS.items()
+            if V[3] != "inicial" and (V[3] != "exclusivo" or I in Mine)]
 
 
-def Options() -> dict:
-    return {"bodies": AV.BODIES, "skins": {K: {"name": V[0], "color": "#%02x%02x%02x" % V[1]} for K, V in AV.SKINS.items()},
+def Options(user_id: int = 0) -> dict:
+    """The editor's choices: the exclusive ones only for whoever has them."""
+    See = lambda kind, K: K not in AV.EXCLUSIVE_OPTIONS[kind] or K in AV.Allowed(user_id, kind)
+    return {"bodies": {K: V for K, V in AV.BODIES.items() if See("bodies", K)},
+            "skins": {K: {"name": V[0], "color": "#%02x%02x%02x" % V[1]} for K, V in AV.SKINS.items()},
             "eyes": {K: "#%02x%02x%02x" % V for K, V in AV.EYES.items()},
-            "hair": {K: V[0] for K, V in AV.HAIR.items()},
-            "hair_colors": {K: "#%02x%02x%02x" % V for K, V in AV.HAIR_COLORS.items()},
-            "lines": AV.LINES}
+            "hair": {K: V[0] for K, V in AV.HAIR.items() if See("hair", K)},
+            "hair_colors": {K: "#%02x%02x%02x" % V for K, V in AV.HAIR_COLORS.items() if See("hair_colors", K)},
+            "lines": {K: V for K, V in AV.LINES.items() if K != "exclusivo" or AV.Allowed(user_id, "items")}}
