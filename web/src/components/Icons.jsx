@@ -23,6 +23,9 @@ export const Icon = {
   plaza: (p) => (
     <svg viewBox="0 0 24 24" {...p}><path d="M4 9h16M6 9l1-4h10l1 4M7 9v12M17 9v12M4 21h16" {...P} /><path d="M12 13v3" {...P} /><circle cx="12" cy="17.5" r="1.6" {...P} /></svg>
   ),
+  market: (p) => (
+    <svg viewBox="0 0 24 24" {...p}><path d="M4 10v10h16V10M3 6l2-3h14l2 3v2a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0z" {...P} /><path d="M10 20v-5h4v5" {...P} /></svg>
+  ),
   vip: (p) => (
     <svg viewBox="0 0 24 24" {...p}><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" {...P} /><path d="M8 16h8" {...P} /></svg>
   ),

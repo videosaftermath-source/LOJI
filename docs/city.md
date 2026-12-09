@@ -168,6 +168,26 @@ pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings doble
 - Código: `core/city/ramen.py` (colección `plaza_ramen`), `web/src/pages/plaza/Ramen.jsx` y `ramen.js` (recetas, que
   salen de una semilla del servidor). El fondo y los sprites los dibuja `python -m core.city.ramen_art`.
 
+## El mercado
+
+En `/mercado` (o el botón «Mercado» de la ciudad) los miembros se venden **casas**, **muebles** y **ropa**.
+
+- **Precio fijo** (el anuncio dura 7 días y el primero que pague se lo lleva) o **subasta** de 24, 48 o 72 horas.
+  Cada puja sube al menos un 5 %; una puja en los últimos 2 minutos alarga la subasta 2 minutos más.
+- Las monedas de una puja quedan **retenidas**: si alguien puja más, te las devolvemos al momento. Quien vende no
+  puede pujar, ni retirar una subasta que ya tiene pujas.
+- LOJI se queda un **5 %** de cada venta (esas monedas salen de la economía).
+- Lo que está a la venta queda **apartado**: una casa no se puede dejar, un mueble no se puede colocar (tiene que
+  estar guardado para anunciarlo) y una prenda sale del armario (no puede ser la que llevas puesta, ni la ropa
+  básica o la de boosters). Si retiras el anuncio o nadie lo compra, vuelve a ser tuyo.
+- Una **casa** se vende con su nivel y con los muebles tuyos que tenga colocados; quien la compra tiene que poder
+  vivir en ese barrio (las mismas reglas que comprarla a la ciudad) y empieza su semana de renta. Si pierdes la casa
+  mientras está a la venta (renta, rol…), el anuncio se cancela y se devuelve la puja.
+- Máximo **5 anuncios** a la vez, y para vender hay que llevar **7 días** en el servidor.
+- El **banco** compra siempre cualquier mueble guardado por el **70 %** de lo que costó (los regalos no valen nada).
+- El bot avisa por **mensaje privado** cuando te superan una puja, cuando vendes, cuando ganas una subasta y cuando
+  un anuncio termina sin venderse.
+
 ## En Discord
 
 - `/casa [miembro] [cual]`: una foto de tu casa (o la de alguien) tal y como está ahora, con quien esté dentro.
@@ -211,6 +231,9 @@ pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings doble
   tocadiscos (`city_houses`), amigos (`city_friends`) y quién fue echado (`city_bans`). Ruta
   `/api/city/visit/{casa}/{here,leave,kick,privacy,friend,playlist}`. Los nombres de las canciones salen de oEmbed de
   YouTube (sin clave).
+- El mercado: `core/city/market.py` (colección `city_market`; los anuncios guardan `listed` en la parcela o el
+  mueble que apartan). Rutas `GET /api/market` y `POST /api/market/{sell,buy,bid,cancel,bank}`; el cog de la ciudad
+  cierra cada minuto las subastas que han terminado (`Market.Settle`). La página: `web/src/pages/city/Market.jsx`.
 
 - La Plaza: `core/city/plaza.py` dibuja el mapa (diseño propio, píxel a píxel) de día y de noche, con la rejilla
   por donde se puede caminar, las puertas y los puntos de salida. Si lo cambias, vuelve a generarlo con
@@ -232,7 +255,7 @@ pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings doble
 ## Xiao Yue (小月), la guía
 
 Una chica de la ciudad que te enseña la web la primera vez que entras (perfil, casino, gacha, ranking, ciudad) y la
-ciudad la primera vez que abres `/ciudad` (barrios, compra, renta, casa, avatar, la Plaza). Aparece abajo a la
+ciudad la primera vez que abres `/ciudad` (barrios, compra, renta, casa, avatar, el mercado, la Plaza). Aparece abajo a la
 izquierda con un bocadillo y marca con un aro dorado aquello de lo que habla. Se puede **Saltar**; acabada o saltada,
 no vuelve sola (el bot lo guarda en `web_tutorials`, así que vale en cualquier dispositivo). El botón **?** de arriba
 la llama otra vez: en `/ciudad` explica la ciudad; en el resto, la web.
@@ -246,7 +269,7 @@ la llama otra vez: en `/ciudad` explica la ciudad; en el resto, la web.
 
 1. Medallas.
 2. Sincronización completa del perfil web con el resto (Discord, ciudad, minijuegos).
-3. Mercado comunitario: subastas y compraventa entre miembros (parcelas incluidas).
+3. Mercado: ediciones limitadas y cosas exclusivas para vender al banco.
 4. Dos escenarios nuevos: el Jardín y la zona del té.
 5. NPCs con sprite que pasean por la Plaza (y mascotas).
 6. Avatares: posturas (sentado en sofás y sillas, de lado).

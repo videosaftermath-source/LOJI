@@ -470,6 +470,19 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         except CityError as e:
             raise HTTPException(e.status, str(e))
 
+    @app.get("/api/market")
+    async def MarketPage(request: Request):
+        Member = await CurrentMember(request)
+        return await CityCall(lambda: City().MarketPage(Member))
+
+    @app.post("/api/market/{action}")
+    async def MarketAction(request: Request, action: str):
+        Member = await CurrentMember(request)
+        if action not in ("sell", "buy", "bid", "cancel", "bank"):
+            raise HTTPException(404, "No encontrado")
+        Data = await Body(request)
+        return await CityCall(lambda: City().MarketAction(Member, action, Data))
+
     @app.get("/api/city/home/{home}")
     async def CityHome(request: Request, home: str):
         Member = await CurrentMember(request)
