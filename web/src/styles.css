@@ -678,3 +678,28 @@ table.recent { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .md-btn:hover:not(:disabled) { border-color: var(--gold); background: rgba(242, 193, 78, 0.06); }
 .md-btn.gold { background: var(--gold); color: #1a1006; border-color: var(--gold); }
 .md-actions { display: inline-flex; gap: 8px; align-items: center; }
+
+/* Your own profile: edit the phrase and the banner (components/CardEditor.jsx) */
+.card-editor.closed { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+.card.card-editor { margin-top: 18px; display: grid; gap: 10px; }
+.card-editor h2 { margin: 0; font-size: 1.15rem; }
+.card-editor .label { margin-top: 8px; }
+.card-editor .alert { margin: 0; }
+.card-editor .ok-note { margin: 0; padding: 10px 14px; border-radius: var(--radius-sm); background: rgba(242, 193, 78, 0.1); border: 1px solid rgba(242, 193, 78, 0.35); color: var(--gold); }
+.card-editor .warn { color: var(--gold); }
+.bio-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.bio-row input { flex: 1 1 240px; min-width: 0; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 11px 13px; font: inherit; font-size: 16px; }
+.bio-row input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+.banner-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.banner-pick { position: relative; padding: 0; aspect-ratio: 5 / 2; border-radius: var(--radius-sm); overflow: hidden; background: var(--panel-2); border: 2px solid var(--line); color: var(--text); box-shadow: none; }
+.banner-pick img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s ease; }
+.banner-pick span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 5px; font-size: .74rem; font-weight: 600; text-align: left; background: linear-gradient(transparent, rgba(0, 0, 0, .75)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.banner-pick.custom { display: grid; place-items: center; background: repeating-linear-gradient(45deg, var(--panel-2) 0 10px, rgba(242, 193, 78, .08) 10px 20px); }
+.banner-pick.custom span { position: static; background: none; padding: 0; text-align: center; color: var(--gold); white-space: normal; }
+.banner-pick.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(242, 193, 78, .3); }
+.banner-pick.on::after { content: "✓"; position: absolute; top: 5px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--gold); color: #1a1208; font-weight: 800; display: grid; place-items: center; font-size: .8rem; }
+@media (hover: hover) { .banner-pick:hover img { transform: scale(1.05); } }
+.file-btn { position: relative; cursor: pointer; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.upload { display: grid; gap: 8px; }
+.upload p { margin: 0; }

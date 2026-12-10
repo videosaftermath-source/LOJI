@@ -161,6 +161,11 @@ Para **apagar la web**, borra `WEB_SECRET` del `.env` y reinicia. El bot sigue f
 ## Qué hay ya
 
 - **Perfil**: el mismo de `/perfil`, con el banner que eligió cada uno (o el suyo propio), insignias, frase, karma, monedas, puntos y rango. Desde el ranking se puede abrir el perfil de cualquiera.
+- **Editar tu perfil desde la web** (botón *Editar perfil* en tu perfil): es lo mismo que `/tarjeta` en Discord, sobre los mismos datos, así que lo que cambies en un sitio se ve en el otro.
+  - **Tu frase** (hasta 120 caracteres; se quitan enlaces y menciones, como en `/tarjeta bio`).
+  - **Tu fondo**: los 12 banners del servidor (al pasar el ratón se prueban arriba) o tu banner propio ya aprobado.
+  - **Tu propio banner** (tag del servidor, boosters y VIP): eliges una imagen, la ves arriba antes de enviarla, y se recorta a 1500×600 y llega al canal de revisión del staff igual que con `/tarjeta subir`. Te avisan por MD. Máximo 8 MB y un envío cada 2 minutos; uno nuevo sustituye al que esperaba.
+  - Las miniaturas de los fondos están en `web/public/cards/` (sacadas de `assets/banners/`). Las rutas son `GET/POST /api/me/card` y `POST /api/me/card/upload` (`core/web/card.py`).
 - **Casino**: tragamonedas, moneda, ruleta, carrera, crash, blackjack, minas y mayor o menor, con las mismas reglas que en Discord. Crash, blackjack, minas y mayor o menor se juegan en varios pasos: la partida la guarda el bot, así que si recargas la página sigue donde estaba. No se puede jugar el mismo juego a la vez en Discord y en la web. Si dejas una partida a medias, se termina sola como en Discord (en blackjack te plantas; en minas y mayor o menor cobras lo que llevabas; en crash cuenta tu retiro automático o el cohete explota). Si el bot se reinicia a mitad de una partida, se cierra pagándote lo que llevabas. Cada juego usa los mismos límites, esperas y ventaja de la casa que `/casino`; la tragamonedas usa los de la *tragamonedas de lujo*. Las partidas cuentan para las misiones, igual que en Discord.
 - **Aviso fijo** al pie de las páginas del casino: las monedas no tienen valor real y no se pueden comprar ni canjear por dinero.
 - **Componentes de React Bits** (Click Spark y Shiny Text) en `web/src/components/bits/`, con su licencia.

@@ -83,6 +83,7 @@ class Backend:
         cart=None,
         ramen=None,
         medals=None,
+        card=None,
     ):
         self.guild = guild
         self.member = member
@@ -90,6 +91,7 @@ class Backend:
         self.levels = levels
         self.badges = badges  # [{"name", "color"}] like /perfil
         self.medals = medals  # core.web.medals.WebMedals
+        self.card = card  # core.web.card.WebCard (bio, banner and your own banner, like /tarjeta)
         self.banner = banner  # JPEG of the member's card banner (chosen, own upload, or the default)
         self.casino = casino  # core.web.casino.WebCasino
         self.gacha = gacha  # core.web.gacha.WebGacha
@@ -253,6 +255,46 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
             return await backend.medals.Feature(Member, Ids)
         except ValueError as e:
             raise HTTPException(400, str(e))
+
+    def Card():
+        if not backend.card:
+            raise HTTPException(503, "Editar el perfil no está disponible")
+        return backend.card
+
+    async def CardCall(do):
+        from core.web.card import CardError
+
+        try:
+            return await do
+        except CardError as e:
+            raise HTTPException(e.status, str(e))
+
+    @app.get("/api/me/card")
+    async def MyCard(request: Request):
+        """What you can change on your profile: the phrase, the banner, and whether you can upload your own."""
+        Member = await CurrentMember(request)
+        return await CardCall(Card().State(Member))
+
+    @app.post("/api/me/card")
+    async def EditCard(request: Request):
+        """{bio?, banner?}: the same as /tarjeta bio and /tarjeta fondo."""
+        Member = await CurrentMember(request)
+        return await CardCall(Card().Set(Member, await Body(request)))
+
+    @app.post("/api/me/card/upload")
+    async def UploadBanner(request: Request):
+        """Your own banner (the image itself as the body): staff review it in Discord, like /tarjeta subir."""
+        Member = await CurrentMember(request)
+        from core.web.card import MAX_UPLOAD
+
+        if int(request.headers.get("content-length") or 0) > MAX_UPLOAD:
+            raise HTTPException(413, "La imagen pesa más de 8 MB.")
+        Data = b""
+        async for Chunk in request.stream():
+            Data += Chunk
+            if len(Data) > MAX_UPLOAD:
+                raise HTTPException(413, "La imagen pesa más de 8 MB.")
+        return await CardCall(Card().Upload(Member, Data))
 
     async def Someone(user_id: str):
         if not user_id.isdigit() or len(user_id) > 20:
