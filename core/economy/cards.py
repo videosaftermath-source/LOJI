@@ -195,9 +195,15 @@ def Icon(emoji: str | None, name: str, rarity: str, size: int, custom: dict | No
             Picture = UnicodeEmoji(emoji)
     if Picture is None:
         return FallbackIcon(name, rarity, size)
-    # Scale to fit (up or down): the emoji font only renders at one size.
-    Ratio = size / max(Picture.width, Picture.height)
-    Picture = Picture.resize((max(1, round(Picture.width * Ratio)), max(1, round(Picture.height * Ratio))), Image.LANCZOS)
+    Side = max(Picture.width, Picture.height)
+    if Picture is Art(art) and Side * 2 <= size:
+        # Pixel art: grow it by a whole number with no blur, so every pixel stays sharp.
+        K = size // Side
+        Picture = Picture.resize((Picture.width * K, Picture.height * K), Image.NEAREST)
+    else:
+        # Scale to fit (up or down): the emoji font only renders at one size.
+        Ratio = size / Side
+        Picture = Picture.resize((max(1, round(Picture.width * Ratio)), max(1, round(Picture.height * Ratio))), Image.LANCZOS)
     Out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     Out.paste(Picture, ((size - Picture.width) // 2, (size - Picture.height) // 2), Picture)
     return Out

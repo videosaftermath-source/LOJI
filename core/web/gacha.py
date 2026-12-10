@@ -2,7 +2,8 @@
 Gacha on the website: the same banners, rates, pity, 50/50 and prizes as /gacha in Discord.
 Every pull goes through core.economy.gacha (Gacha.DoPull), so money, pity and history stay as one.
 
-Prize pictures: a species' own image if an admin set one; otherwise the 3D version of its emoji
+Prize pictures: a species' own image if an admin set one; then the pixel-art sprite of the bundled species
+(web/public/gacha/, the same as on the Discord cards); otherwise the 3D version of its emoji
 (Microsoft Fluent Emoji, MIT) or the Discord image of a custom emoji.
 """
 
@@ -29,6 +30,16 @@ class WebGachaError(Exception):
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
         self.status = status
+
+
+PIXEL_PETS = Path(__file__).resolve().parents[2] / "web" / "public" / "gacha"
+
+
+def PetArt(name: str | None) -> str | None:
+    """The pixel-art sprite of a bundled species (web/public/gacha/<name>.png), the same drawing as on the cards."""
+    if name and name.replace("_", "").replace("-", "").isalnum() and (PIXEL_PETS / f"{name}.png").exists():
+        return f"/gacha/{name}.png"
+    return None
 
 
 def Art(emoji: str | None, fallback: str = "🎁") -> str | None:
@@ -71,7 +82,7 @@ class WebGacha:
         if prize["type"] == "pet":
             S = await self.eco.pets.GetSpecies(guild_id, prize["ref"])
             Out["name"] = S["name"] if S else "Mascota perdida"
-            Out["art"] = (S.get("image") if S else None) or Art(S.get("emoji") if S else None, "🐾")
+            Out["art"] = (S.get("image") if S else None) or PetArt(S.get("art") if S else None) or Art(S.get("emoji") if S else None, "🐾")
             Out["subtitle"] = f"Mascota · {Plain(ARCHETYPES[S['archetype']]['label'])}" if S and S.get("archetype") in ARCHETYPES else "Mascota"
             Out["description"] = (S or {}).get("description") or ""
         elif prize["type"] == "item":
