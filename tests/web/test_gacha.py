@@ -41,7 +41,7 @@ def test_lobby_shows_banners_prizes_and_pity():
     assert b["id"] == B["banner_id"] and b["cost"] == 100 and b["name"] == "Año Nuevo"
     assert [P["rarity"] for P in b["pool"]][0] == "legendary"  # best first
     dragon = b["pool"][0]
-    assert dragon["type"] == "pet" and "fluentui-emoji" in dragon["art"] and dragon["subtitle"].startswith("Mascota")
+    assert dragon["type"] == "pet" and dragon["art"] == "/gacha/dragon.png" and dragon["subtitle"].startswith("Mascota")
     assert b["pity"]["legendary"] == 0 and b["pity"]["hard_pity"] == 90 and b["pity"]["epic_pity"] == 10
 
 

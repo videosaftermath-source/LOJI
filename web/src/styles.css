@@ -703,3 +703,6 @@ table.recent { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .upload { display: grid; gap: 8px; }
 .upload p { margin: 0; }
+
+/* Gacha pets are small pixel-art sprites: grow them without blur */
+img[src^="/gacha/"] { image-rendering: pixelated; }

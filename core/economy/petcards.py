@@ -131,7 +131,7 @@ def PetCard(pet: dict) -> bytes:
     Card = Image.alpha_composite(Card, Glow(Shadow, 8))
     Picture = Icon(pet.get("emoji"), pet["name"], Rarity, 240, art=pet.get("art"))
     if Mood_ == "abandoned":
-        Picture = Picture.rotate(-12, resample=Image.BICUBIC)
+        Picture = Picture.rotate(-12, resample=Image.NEAREST)
     Card.alpha_composite(Picture, (110, 150))
     # Mood decorations around the pet.
     Spots = [(105, 140, -15), (365, 175, 12), (350, 365, 0)]

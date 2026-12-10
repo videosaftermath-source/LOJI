@@ -29,7 +29,8 @@ STARTER_SPECIES = [
     ("pumpkin", "Calabaza Traviesa", "🎃", "legendary", "lucky", "Nació la noche de Halloween. ¿Truco o trato? Siempre trato... para ti."),
 ]
 # Bundled drawings (assets/pets/<name>.png) used on the cards instead of the emoji.
-# Every starter has one (tools/draw_pets.py draws the chibi heads).
+# Every starter has one: small pixel-art sprites (scaled up without blur on the cards).
+# The website serves the same files from web/public/gacha/.
 ART = {Row[0]: Row[0] for Row in STARTER_SPECIES}
 # Exclusive species: outside every evolution chain, only obtainable from the gacha (or an admin gift).
 STANDALONE = {"wolf", "pumpkin", "shiba"}
