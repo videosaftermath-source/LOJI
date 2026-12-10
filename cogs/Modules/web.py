@@ -133,10 +133,21 @@ class Web(commands.Cog):
         City.companions = Companions(Db, CityService().eco)
         await City.companions.Setup()
 
+        from cogs.Modules.Growth import cards as CardsCog
+        from core.web.card import WebCard
+
+        async def SubmitBanner(member, data: bytes) -> str:
+            Cog = Bot.get_cog("ProfileCards")
+            if not Cog:
+                return "Ahora mismo no puedo enviarlo al staff. Prueba en un rato."
+            return await Cog.Submit(member, data)
+
+        Card = WebCard(Db, CardsCog.CleanBio, CardsCog.CanCustom, SubmitBanner, "el tag del servidor, boosters y los tiers VIP")
+
         App = CreateApp(
             Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip, City,
                     plaza=PlazaChat(Db, Bot), fishing=Fishing(Db, CityService().eco, EconomyConfig),
-                    cart=Cart(Db, CityService().eco, EconomyConfig), ramen=Ramen(Db, CityService().eco, EconomyConfig), medals=Medals),
+                    cart=Cart(Db, CityService().eco, EconomyConfig), ramen=Ramen(Db, CityService().eco, EconomyConfig), medals=Medals, card=Card),
             DiscordOAuth(Settings.client_id, Settings.client_secret, Settings.redirect_uri),
         )
         await App.state.sessions.Setup()

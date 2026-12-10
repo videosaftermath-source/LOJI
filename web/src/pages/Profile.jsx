@@ -4,6 +4,7 @@ import { useMe } from "../App.jsx";
 import { api, formatNumber } from "../api.js";
 import Money from "../components/Money.jsx";
 import Showcase from "../components/Medals.jsx";
+import CardEditor from "../components/CardEditor.jsx";
 import { drawAvatar, loadAvatarSprites } from "./city/avatar.js";
 import { drawPet, loadPets, petAtlas } from "./city/pets.js";
 
@@ -19,6 +20,7 @@ export default function Profile() {
   const [other, setOther] = useState(null);
   const [error, setError] = useState(null);
   const [bannerOk, setBannerOk] = useState(true);
+  const [preview, setPreview] = useState(null); // a banner being tried on in the editor
 
   useEffect(() => {
     if (mine) return;
@@ -40,7 +42,7 @@ export default function Profile() {
   return (
     <section className="profile enter" style={{ "--accent": accent }}>
       <div className="banner">
-        {bannerOk && p.banner && <img src={p.banner} alt="" onError={() => setBannerOk(false)} />}
+        {mine && preview ? <img src={preview} alt="" /> : bannerOk && p.banner && <img src={p.banner} alt="" onError={() => setBannerOk(false)} />}
         <div className="banner-fade" />
         {p.figure?.shown && <Figure look={p.figure.look} pet={p.figure.pet} />}
       </div>
@@ -122,9 +124,7 @@ export default function Profile() {
       {mine && p.figure && <FigureSwitch shown={p.figure.shown} onChange={(shown) => setMe?.((m) => ({ ...m, figure: { ...m.figure, shown } }))} />}
 
       {mine ? (
-        <p className="muted small hint">
-          Personaliza tu perfil desde Discord: <code>/tarjeta fondo</code> · <code>/tarjeta bio</code> · <code>/tarjeta subir</code> · <code>/medallas</code>
-        </p>
+        <CardEditor onPreview={setPreview} onSaved={async () => { setBannerOk(true); setMe?.(await api("/me")); }} />
       ) : (
         <p className="small hint"><Link to="/ranking">← Volver al ranking</Link></p>
       )}
