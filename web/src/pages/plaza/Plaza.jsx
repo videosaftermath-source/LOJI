@@ -68,9 +68,9 @@ export default function Plaza() {
   const openRef = useRef(chatOpen);
   openRef.current = chatOpen;
   const navigate = useNavigate();
-  const location = useLocation();
+  const route = useLocation(); // not "location": that name is the browser's address, which the live connection needs
   // which room you're in: the square, or a place behind one of its doors (an old /plaza/vias link lands here too)
-  const [scene, setScene] = useState(() => (Object.values(SCENES).includes(location.state?.sala) ? location.state.sala : "plaza"));
+  const [scene, setScene] = useState(() => (Object.values(SCENES).includes(route.state?.sala) ? route.state.sala : "plaza"));
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
   const cameFrom = useRef(null); // the door you went in by: you come back out in front of it
@@ -115,8 +115,8 @@ export default function Plaza() {
 
     const open = () => {
       setStatus((s) => (s === "live" ? "connecting" : s));
-      const proto = location.protocol === "https:" ? "wss:" : "ws:";
-      try { ws = new WebSocket(`${proto}//${location.host}/api/plaza/live`); } catch { return later(); }
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      try { ws = new WebSocket(`${proto}//${window.location.host}/api/plaza/live`); } catch { return later(); }
       sock.current = ws;
       // never stuck on "Conectando…": no hello from the room in a while (the bot restarting, a lost line), try again
       const mine_ = ws;
