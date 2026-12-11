@@ -200,7 +200,7 @@ export default function Sacks({ me, onExit }) {
               <li>Esquiva lo demás: una tetera de hierro (cae cerca de la carreta), un jarrón (lejos) y un bonsái (en medio). Un melocotón te devuelve una vida.</li>
               <li>Muévete con <kbd>←</kbd> <kbd>→</kbd>, el ratón o el dedo.</li>
             </ul>
-            <p className="ct-muted">{CARTS} carretas y {LIVES} vidas. Cada saco paga 1,7 monedas, y cada carreta descargada suma un premio que crece: {CART_BONUS.join(", ")}.</p>
+            <p className="ct-muted">{CARTS} carretas y {LIVES} vidas. Cada saco paga 1 moneda, y cada carreta descargada suma un premio que crece: {CART_BONUS.join(", ")}.</p>
             <button type="button" className="ct-buy" onClick={start} disabled={busy}>Empezar</button>
             <small className="ct-muted">{left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas aquí.` : "Hoy ya ganaste el máximo de monedas aquí, pero puedes seguir jugando por tu récord."}</small>
           </section>
@@ -330,7 +330,7 @@ function step(G, dt) {
       G.unload = 0.16; G.stack -= 1; G.shelf += 1; G.log += "B";
       sacksSfx.shelve();
       G.flying.push({ x: G.x, y: HEAD + 8 - G.stack * SACK_H, t: 0 });
-      popup(G, "+1,7", SHELF.x + 6, SHELF.y - 10, "#ffd34d");
+      popup(G, "+1", SHELF.x + 6, SHELF.y - 10, "#ffd34d");
       if (G.shelf >= GOAL) {
         const bonus = CART_BONUS[G.cart];
         G.log += "C"; G.cart += 1; G.shelf = 0; G.stack = 0; G.items = []; G.peach = false;

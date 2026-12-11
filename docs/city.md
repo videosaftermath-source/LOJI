@@ -295,9 +295,9 @@ izquierda los dejas uno a uno; con **20 sacos** en la estantería, llega la sigu
 un jarrón (lejos, desde la tercera) y un bonsái (en medio, desde la cuarta); cada golpe quita una vida y tira los sacos
 que llevas. En la tercera y la quinta carreta sale un melocotón que devuelve una vida. Cada carreta lanza más rápido.
 
-- Paga **1,7 monedas por saco** (redondeado hacia abajo al final) y un **premio por carreta que crece**: 10, 25, 45,
-  70 y 100. Las últimas carretas son las que más pagan, así que reiniciar tras la primera no compensa. Hasta
-  **1500 al día** (su propio límite, aparte del ramen y las vías).
+- Paga **1 moneda por saco** y un **premio por carreta que crece**: 5, 10, 15, 20 y 30 (**180** por una partida
+  completa). Las últimas carretas son las que más pagan, así que reiniciar tras la primera no compensa. Hasta
+  **1000 al día** (su propio límite, aparte del ramen y las vías).
 - Se juega con las flechas (o A y D), el ratón o el dedo, y en el móvil con dos botones grandes. Hacia el ratón vas
   rápido y frenas suave, sin retraso. Los sacos se atrapan si su parte de abajo llega a lo alto de tu pila en cualquier
   punto sobre tu cabeza; lo que hay que esquivar te da desde lo alto de la pila hasta los pies.
