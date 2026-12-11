@@ -20,8 +20,11 @@ const CAM_H = 1.15;         // the camera over the rails
 const CURVE_K = 0.032;
 // the tunnel's cross-section, in world units (y up from the rails), and the colour of each face
 const SECTION_PTS = [[-1.3, 0], [1.3, 0], [1.75, 0.9], [1.65, 1.95], [0.95, 2.65], [-0.95, 2.65], [-1.65, 1.95], [-1.75, 0.9]];
-const FACE = [[62, 50, 42], [66, 58, 70], [74, 66, 78], [54, 48, 62], [42, 37, 50], [54, 48, 62], [74, 66, 78], [66, 58, 70]];
-const GLOW = [255, 92, 48];
+// warm stone, like an old mine lit by lanterns: the floor is packed earth, the walls big stones, the ceiling darker
+const FACE = [[84, 62, 46], [112, 84, 66], [120, 90, 71], [92, 71, 58], [72, 55, 47], [92, 71, 58], [120, 90, 71], [112, 84, 66]];
+const GLOW = [255, 132, 56];
+const STONES = 12;          // segments this near get their stones drawn (further away the wall is plain)
+const BEVEL = 4;            // and this near, each stone a lighter middle too
 const TIPS = { curve: "No te inclinaste en la curva.", wrong: "Te inclinaste hacia el lado contrario.", air: "La curva te pilló en el aire.",
   wave: "Soltaste la mano en plena curva.", beam: "Te diste con una viga baja.", spin: "Aterrizaste a medio giro." };
 
@@ -189,6 +192,7 @@ export default function Cart({ me: given = null, onExit }) {
 
       <div className="ct-stage pz-stage cv-stage" ref={stage}>
         <canvas ref={canvas} aria-label="El túnel de las vías" />
+        <div className="cv-vignette" aria-hidden="true" />
         <div className="ct-tools">
           <button type="button" className="ct-back" onClick={onExit}>← Plaza</button>
         </div>
@@ -401,14 +405,14 @@ const rgb = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
 function lightAt(G, i, dz) {
   const s = G.track[i] || {};
   const fall = s.dark ? 0.34 : 0.11;
-  const own = clamp01(1.15 / (1 + dz * fall));
+  const own = clamp01(0.92 / (1 + dz * fall)); // the near walls stay in the warm half-dark, lit by the lanterns
   const near = (i % 12 + 12) % 12, dist = Math.min(near, 12 - near); // the wall lanterns, one every 12
   const glow = s.dark ? 0 : clamp01(1 - dist / 4) * 0.55 * clamp01(1.6 / (1 + dz * 0.05));
   return { own, glow };
 }
 
 function shade(c, L, k = 1) {
-  return [c[0] * L.own * k + GLOW[0] * L.glow * 0.35, c[1] * L.own * k + GLOW[1] * L.glow * 0.35, c[2] * L.own * k + GLOW[2] * L.glow * 0.35];
+  return [c[0] * L.own * k + GLOW[0] * L.glow * 0.45 * k, c[1] * L.own * k + GLOW[1] * L.glow * 0.45 * k, c[2] * L.own * k + GLOW[2] * L.glow * 0.45 * k];
 }
 
 function draw(ctx, w, h, G, me) {
@@ -436,13 +440,40 @@ function draw(ctx, w, h, G, me) {
     const idx = base + j, s = G.track[idx];
     if (!s) continue;
     const L = lightAt(G, idx, dzOf(j));
-    const stripe = idx % 2 ? 0.9 : 1;
-    // the tunnel's faces
+    const stripe = idx % 2 ? 0.92 : 1;
+    const dz = dzOf(j);
+    // the tunnel's faces: near ones as big stones in rows (the mortar is the face behind them), far ones plain
     for (let f = 0; f < SECTION_PTS.length; f++) {
       const p = SECTION_PTS[f], q = SECTION_PTS[(f + 1) % SECTION_PTS.length];
-      const a = P(p[0], p[1], j), b = P(q[0], q[1], j), c = P(q[0], q[1], j + 1), d = P(p[0], p[1], j + 1);
-      ctx.fillStyle = rgb(shade(FACE[f], L, stripe));
-      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.fill();
+      if (f === 0 || f === 3 || f === 4 || f === 5 || dz > STONES || s.dark) { // the floor and the dark ceiling: plain
+        quad(ctx, P(p[0], p[1], j), P(q[0], q[1], j), P(q[0], q[1], j + 1), P(p[0], p[1], j + 1), rgb(shade(FACE[f], L, stripe)));
+        continue;
+      }
+      // the mortar (the face, dark), then all of a row's stones in one fill and their lit middles in another
+      quad(ctx, P(p[0], p[1], j), P(q[0], q[1], j), P(q[0], q[1], j + 1), P(p[0], p[1], j + 1), rgb(shade(FACE[f], L, 0.42)));
+      const at = (u, z) => P(p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, z);
+      const h0 = hash(idx * 13 + f), mid = (idx % 2 ? 0.34 : 0.62) + (h0 - 0.5) * 0.16; // uneven, and shifted every other row
+      const cuts = [0, mid, 1], tone = 0.86 + hash(idx * 31 + f * 7) * 0.22;
+      const zs = (k) => [j + 0.07 + hash(idx * 5 + f + k) * 0.06, j + 0.93 - hash(idx * 9 + f + k) * 0.06];
+      ctx.fillStyle = rgb(shade(FACE[f], L, tone));
+      ctx.beginPath();
+      for (let k = 0; k < 2; k++) {
+        const u0 = cuts[k] + 0.04, u1 = cuts[k + 1] - 0.04, [z0, z1] = zs(k);
+        // a stone with its corners cut: rounder, like a cobble
+        if (dz > 6) { path(ctx, [at(u0, z0), at(u1, z0), at(u1, z1), at(u0, z1)]); continue; } // too far to see its corners
+        const um = (u1 - u0) * 0.14, zm = (z1 - z0) * 0.18;
+        path(ctx, [at(u0 + um, z0), at(u1 - um, z0), at(u1, z0 + zm), at(u1, z1 - zm), at(u1 - um, z1), at(u0 + um, z1), at(u0, z1 - zm), at(u0, z0 + zm)]);
+      }
+      ctx.fill();
+      if (dz < BEVEL) {
+        ctx.fillStyle = rgb(shade(FACE[f], L, tone * 1.14));
+        ctx.beginPath();
+        for (let k = 0; k < 2; k++) {
+          const u0 = cuts[k] + 0.04, u1 = cuts[k + 1] - 0.04, [z0, z1] = zs(k), du = (u1 - u0) * 0.22;
+          path(ctx, [at(u0 + du, z0 + 0.14), at(u1 - du, z0 + 0.14), at(u1 - du * 1.4, z1 - 0.3), at(u0 + du * 1.4, z1 - 0.3)]);
+        }
+        ctx.fill();
+      }
     }
     // the station platform, on the right
     if (s.station) { // the platform: its edge and its top
@@ -450,22 +481,24 @@ function draw(ctx, w, h, G, me) {
       quad(ctx, P(1.05, 0.55, j), P(1.72, 0.55, j), P(1.72, 0.55, j + 1), P(1.05, 0.55, j + 1), rgb(shade([150, 118, 84], L, idx % 2 ? 0.92 : 1)));
       if (idx % 4 === 0) lantern(ctx, P(1.5, 1.75, j), F / dzOf(j), 0.9, true);
     }
-    // sleepers and rails
-    quad(ctx, P(-0.78, 0.02, j), P(0.78, 0.02, j), P(0.78, 0.02, j + 0.3), P(-0.78, 0.02, j + 0.3), rgb(shade([92, 60, 38], L)));
+    // sleepers (wide planks, a dark gap at their back) and iron rails
+    quad(ctx, P(-0.98, 0.02, j + 0.42), P(0.98, 0.02, j + 0.42), P(0.98, 0.02, j + 0.5), P(-0.98, 0.02, j + 0.5), rgb(shade([46, 30, 22], L)));
+    quad(ctx, P(-0.98, 0.03, j), P(0.98, 0.03, j), P(0.98, 0.03, j + 0.42), P(-0.98, 0.03, j + 0.42), rgb(shade([128, 86, 52], L, 0.9 + hash(idx) * 0.2)));
     for (const rx of [-0.45, 0.45]) {
-      quad(ctx, P(rx - 0.04, 0.08, j), P(rx + 0.04, 0.08, j), P(rx + 0.04, 0.08, j + 1), P(rx - 0.04, 0.08, j + 1), rgb(shade([150, 150, 160], L)));
+      quad(ctx, P(rx - 0.05, 0.09, j), P(rx + 0.05, 0.09, j), P(rx + 0.05, 0.09, j + 1), P(rx - 0.05, 0.09, j + 1), rgb(shade([96, 96, 106], L)));
+      if (dz < STONES) quad(ctx, P(rx - 0.015, 0.1, j), P(rx + 0.015, 0.1, j), P(rx + 0.015, 0.1, j + 1), P(rx - 0.015, 0.1, j + 1), rgb(shade([190, 186, 190], L)));
     }
-    // a wooden frame every 5
-    if (idx % 5 === 0) {
-      const wood = rgb(shade([110, 70, 40], L));
-      rect(ctx, P(-1.62, 2.25, j), P(-1.45, 0, j), wood);
-      rect(ctx, P(1.45, 2.25, j), P(1.62, 0, j), wood);
-      rect(ctx, P(-1.62, 2.4, j), P(1.62, 2.22, j), wood);
-    }
+    // a wooden frame every 5: two posts, a beam on top and braces in the corners, with a lit front and a darker side
+    if (idx % 5 === 0) frame(ctx, P, j, L, dz);
     // a red lantern on the wall every 12
     if (idx % 12 === 0 && !s.dark) {
       const side = (idx / 12) % 2 ? 1 : -1;
-      lantern(ctx, P(side * 1.5, 1.6, j), F / dzOf(j), 1);
+      // hung from an iron arm on the wall
+      const sc = F / dz, wall = P(side * 1.68, 2.0, j), tip = P(side * 1.42, 2.0, j);
+      ctx.fillStyle = "#1c1614";
+      ctx.fillRect(Math.min(wall[0], tip[0]), wall[1], Math.max(1, Math.abs(tip[0] - wall[0])), Math.max(1, sc * 0.03));
+      ctx.fillRect(Math.min(wall[0], wall[0] + side), wall[1], Math.max(1, sc * 0.035), Math.max(1, sc * 0.22));
+      lantern(ctx, P(side * 1.42, 1.62, j), sc, 1.5, true, G.t);
     }
     // the warning before a curve: a lantern with a chevron, on the side the curve goes
     if (s.warn) sign(ctx, P(s.warn * 1.45, 1.3, j), F / dzOf(j), s.warn, L);
@@ -513,6 +546,13 @@ function draw(ctx, w, h, G, me) {
   ctx.globalAlpha = 1;
 }
 
+// adds a closed shape to the path being built (many shapes, one fill)
+function path(ctx, pts) {
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+}
+
 function quad(ctx, a, b, c, d, fill) {
   ctx.fillStyle = fill;
   ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.fill();
@@ -522,13 +562,53 @@ function rect(ctx, a, b, fill) {
   ctx.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(1, Math.abs(b[0] - a[0])), Math.max(1, Math.abs(b[1] - a[1])));
 }
 
-function lantern(ctx, p, sc, size, string) {
+const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+// a lantern's glow: a soft round light, drawn once and then only scaled
+let GLOW_IMG = null;
+function glowImg() {
+  if (GLOW_IMG) return GLOW_IMG;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, "rgba(255,170,90,0.55)"); r.addColorStop(0.35, "rgba(255,110,50,0.22)"); r.addColorStop(1, "rgba(255,90,40,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  return (GLOW_IMG = c);
+}
+
+function frame(ctx, P, j, L, dz) {
+  const front = rgb(shade([146, 96, 54], L)), side = rgb(shade([96, 62, 36], L)), edge = rgb(shade([186, 128, 72], L));
+  for (const s of [-1, 1]) {
+    // the post: its side (towards the middle), then its front
+    quad(ctx, P(s * 1.38, 2.3, j), P(s * 1.38, 0, j), P(s * 1.38, 0, j + 0.22), P(s * 1.38, 2.3, j + 0.22), side);
+    quad(ctx, P(s * 1.64, 2.3, j), P(s * 1.38, 2.3, j), P(s * 1.38, 0, j), P(s * 1.64, 0, j), front);
+    if (dz < STONES) quad(ctx, P(s * 1.4, 2.3, j), P(s * 1.36, 2.3, j), P(s * 1.36, 0, j), P(s * 1.4, 0, j), edge);
+    // a brace in the corner
+    quad(ctx, P(s * 1.38, 1.85, j), P(s * 1.38, 1.7, j), P(s * 0.95, 2.16, j), P(s * 0.8, 2.16, j), side);
+  }
+  // the beam on top: its underside, then its front
+  quad(ctx, P(-1.64, 2.16, j), P(1.64, 2.16, j), P(1.64, 2.16, j + 0.22), P(-1.64, 2.16, j + 0.22), side);
+  quad(ctx, P(-1.7, 2.46, j), P(1.7, 2.46, j), P(1.7, 2.16, j), P(-1.7, 2.16, j), front);
+  if (dz < STONES) quad(ctx, P(-1.7, 2.46, j), P(1.7, 2.46, j), P(1.7, 2.42, j), P(-1.7, 2.42, j), edge);
+}
+
+function lantern(ctx, p, sc, size, string, t = 0) {
   const r = Math.max(1, sc * 0.12 * size);
   if (r < 0.6) return;
-  ctx.globalAlpha = 0.18;
-  ctx.fillStyle = "#ff6a3a";
-  ctx.beginPath(); ctx.arc(p[0], p[1], r * 3.2, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 1;
+  const gr = r * (7 + Math.sin(t * 9 + p[0]) * 0.4); // it flickers a little
+  ctx.globalCompositeOperation = "lighter";
+  ctx.drawImage(glowImg(), p[0] - gr, p[1] - gr, gr * 2, gr * 2);
+  ctx.globalCompositeOperation = "source-over";
+  // sparks floating up from the near ones
+  if (t && r > 3) {
+    ctx.fillStyle = "#ffc36a";
+    for (let k = 0; k < 4; k++) {
+      const u = (t * 0.6 + k * 0.27) % 1;
+      ctx.globalAlpha = 1 - u;
+      ctx.fillRect(Math.round(p[0] + Math.sin(k * 2.3 + t * 2) * r * 1.6), Math.round(p[1] - r * 1.6 - u * r * 6), 1, 1);
+    }
+    ctx.globalAlpha = 1;
+  }
   if (string) { ctx.fillStyle = "#1a1210"; ctx.fillRect(p[0], p[1] - r * 4, Math.max(1, r * 0.15), r * 3); }
   ctx.fillStyle = "#d4352b";
   ctx.fillRect(p[0] - r, p[1] - r * 1.2, r * 2, r * 2.4);

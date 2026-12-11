@@ -1,6 +1,11 @@
 /* Las vías del Sótano: the tunnel canvas, the HUD, the panels and the on-screen pad. */
 .cv-stage > canvas { cursor: default; }
 .cv-stage { touch-action: none; user-select: none; -webkit-user-select: none; }
+/* warm light in the middle and dark corners, over the tunnel: done here, it costs the game nothing */
+.cv-vignette {
+  position: absolute; inset: 0; pointer-events: none; z-index: 1; border-radius: inherit;
+  background: radial-gradient(ellipse 75% 70% at 50% 45%, rgba(255, 150, 80, 0.06), rgba(0, 0, 0, 0) 55%, rgba(8, 4, 2, 0.55) 100%);
+}
 
 .cv-hud {
   position: absolute; top: 62px; left: 14px; right: 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
