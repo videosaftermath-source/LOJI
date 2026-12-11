@@ -267,6 +267,24 @@ pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings doble
   manda al webhook, y el Worker se lo pasa a la sala en vivo. Lo que pasa en el canal llega a la sala con
   `POST {WEB_PUBLIC_URL}/api/plaza/discord`, firmado con `WEB_SECRET`. La sala guarda los últimos 50 mensajes.
 
+### La Casa de té
+
+La puerta de la Casa de té (茶馆) en la calle de la Plaza abre su interior: una sala para pasear con los demás, como la
+Plaza, dentro de la misma dirección y la misma conexión (es la sala `te`). Inspirada en la distribución de una
+cafetería clásica de juegos de mundo abierto, pero con arte propio: la ventana redonda con las colinas de té, el sofá y
+la mesita sobre la tarima, la barra de los tés al fondo a la derecha, la alfombra grande y la puerta 出口 para volver.
+
+- **Xiao Yue sirve té** en su puesto (小月茶铺), a la izquierda. Al acercarte saluda con la mano; «Hablar» abre su carta:
+  jazmín, oolong, matcha, té con perlas, crisantemo y pu-erh. Cada té cuesta **60 monedas** y te deja **la taza en la
+  mano durante una hora**, en la Plaza y en sus salas, para que todos la vean (es solo de adorno).
+- **La esquina de la derecha** (el sofá, la mesita y los sacos de té) está reservada para un minijuego.
+- Código: `core/city/tea.py` (la carta y la compra, colección `plaza_tea`; rutas `GET /api/plaza/tea` y
+  `POST /api/plaza/tea/buy`), `web/src/pages/plaza/Tea.jsx` (el panel y la taza). El Worker avisa a la sala en vivo
+  de cada té comprado (`PlazaTea` en `web/worker/plaza.js`); `/api/plaza/me` dice el té que llevas al entrar.
+- La sala la dibuja `python -m core.city.tearoom` (escribe `web/public/plaza/te/`: fondo y objetos de día y de noche,
+  `room.json` con por dónde se camina, sus puertas y el NPC, y `xiaoyue.png`, su mini). La página carga ese mapa la
+  primera vez que entras y lo dibuja igual que la Plaza.
+
 ## Xiao Yue (小月), la guía
 
 Una chica de la ciudad que te enseña la web la primera vez que entras (perfil, casino, gacha, ranking, ciudad) y la
@@ -283,7 +301,7 @@ la llama otra vez: en `/ciudad` explica la ciudad; en el resto, la web.
 ## Lo que viene
 
 1. Sincronización completa del perfil web con el resto (Discord, ciudad, minijuegos).
-2. Dos escenarios nuevos: el Jardín y la zona del té.
+2. Dos escenarios nuevos: el Jardín y el Dojo (la Casa de té ya está; falta su minijuego).
 3. NPCs con sprite que pasean por la Plaza (y mascotas).
 4. Avatares: posturas (sentado en sofás y sillas, de lado).
 5. Funciones del Consejo Supremo, el Emperador y el Museo.

@@ -729,7 +729,7 @@ def teahouse(x0, x1):
     for x in (x0 + 52, x1 - 56):
         with prop(x - 6, 126, x + 7, 151, block=(x - 5, 144, x + 6, 152)):
             pine(x, 150)
-    DOORS.append({"x": cx - 24, "y": 150, "w": 48, "h": 14, "to": None, "label": "Casa de té · muy pronto", "icon": "🍵"})
+    DOORS.append({"x": cx - 24, "y": 150, "w": 48, "h": 14, "to": "/plaza/te", "label": "Casa de té", "icon": "🍵"})
 
 
 def dumplings(x0, x1):

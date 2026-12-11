@@ -200,6 +200,7 @@ export default function App() {
               {/* old links: these open inside the Plaza now, at the one address */}
               <Route path="/plaza/vias" element={<Navigate to="/plaza" replace state={{ sala: "vias" }} />} />
               <Route path="/plaza/ramen" element={<Navigate to="/plaza" replace state={{ sala: "ramen" }} />} />
+              <Route path="/plaza/te" element={<Navigate to="/plaza" replace state={{ sala: "te" }} />} />
               <Route path="/staff" element={me.access.staff ? <Staff /> : <Soon title="Solo staff" text="Esta sección es para el staff del servidor." />} />
               <Route path="*" element={<Soon title="No encontrado" text="Esta página no existe." />} />
             </Routes>

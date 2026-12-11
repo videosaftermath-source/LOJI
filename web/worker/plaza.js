@@ -13,6 +13,7 @@
 //   {t: "room", r, people}       you're now in room r, with these people
 //   {t: "join", p} {t: "leave", id} {t: "move", id, x, y, tx, ty} {t: "emote", id, e}
 //   {t: "say", m} {t: "delete", mids} {t: "chat", on, channel}
+//   {t: "tea", id, tea}       someone has a tea in their hand now ({id, until}; bought from Xiao Yue, see PlazaTea)
 //
 // Rooms: the square, its minigames and the places to walk in all share this one connection (and this one object),
 // so going through a door is one message, not a new connection. Moves, reactions and fishing reach only your
@@ -27,7 +28,7 @@ const MAX_PEOPLE = 60;
 const BURST = 12; // messages allowed per 4 seconds per person
 const FISH_STATES = new Set(["idle", "wait", "bite", "reel", "off"]);
 const HISTORY = 50;
-const ROOMS = new Set(["plaza", "vias", "ramen"]); // chat messages kept for whoever arrives
+const ROOMS = new Set(["plaza", "vias", "ramen", "te"]); // chat messages kept for whoever arrives
 
 const num = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : null);
 
@@ -81,7 +82,7 @@ export class Plaza {
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
     const spawn = [[512, 270], [470, 276], [556, 276], [430, 266], [600, 266], [512, 284]][Math.floor(Math.random() * 6)];
-    const me = { id: who.id, name: String(who.name || "Alguien").slice(0, 40), v: String(who.v || ""), avatar: Url(who.avatar), pet: PetId(who.pet), x: spawn[0], y: spawn[1],
+    const me = { id: who.id, name: String(who.name || "Alguien").slice(0, 40), v: String(who.v || ""), avatar: Url(who.avatar), pet: PetId(who.pet), tea: Tea(who.tea), x: spawn[0], y: spawn[1],
       tx: spawn[0], ty: spawn[1], room: "plaza", ready: true, n: 0, since: Date.now() };
     server.serializeAttachment(me);
     this.send(server, { t: "hi", me: Public(me), people: this.people(me.id, "plaza"), chat: (await this.ctx.storage.get("chat")) || [] });
@@ -104,6 +105,14 @@ export class Plaza {
       const chat = (await this.ctx.storage.get("chat")) || [];
       await this.ctx.storage.put("chat", chat.filter((m) => !mids.has(m.mid)));
       this.broadcast({ t: "delete", mids: [...mids] });
+    } else if (e?.t === "tea" && e.id) {
+      // a tea bought in the Casa de té (the bot said yes): in their hand, for everyone to see
+      const id = String(e.id), tea = Tea(e.tea);
+      for (const ws of this.ctx.getWebSockets()) {
+        const p = ws.deserializeAttachment();
+        if (p?.id === id) { p.tea = tea; ws.serializeAttachment(p); }
+      }
+      this.broadcast({ t: "tea", id, tea });
     } else if (e?.t === "chat") {
       if (!e.on) await this.ctx.storage.delete("chat");
       this.broadcast({ t: "chat", on: !!e.on, channel: e.channel ? String(e.channel).slice(0, 100) : null });
@@ -179,6 +188,11 @@ export class Plaza {
   }
 }
 
+// A tea in someone's hand: {id, until} (core/city/tea.py), or nothing
+function Tea(v) {
+  return v && typeof v.id === "string" && /^[a-z]{1,16}$/.test(v.id) && Number.isFinite(v.until) ? { id: v.id, until: v.until } : null;
+}
+
 function RoomOf(p) {
   return p?.room || "plaza";
 }
@@ -189,7 +203,7 @@ function PetId(v) {
 }
 
 function Public(p) {
-  return { id: p.id, name: p.name, v: p.v, avatar: p.avatar, pet: p.pet || null, x: p.x, y: p.y, tx: p.tx, ty: p.ty, fish: p.fish || null };
+  return { id: p.id, name: p.name, v: p.v, avatar: p.avatar, pet: p.pet || null, tea: p.tea || null, x: p.x, y: p.y, tx: p.tx, ty: p.ty, fish: p.fish || null };
 }
 
 // Only Discord's picture server (the page draws these pictures).
@@ -206,6 +220,15 @@ export async function PlazaSay(request, env, url, ask) {
   if (!answer.ok || !env.PLAZA) return answer;
   const m = await answer.clone().json().catch(() => null);
   if (m?.text) await Room(env).fetch("https://plaza/event", { method: "POST", body: JSON.stringify({ t: "say", m }) });
+  return answer;
+}
+
+//   POST /api/plaza/tea/buy from the page: the bot charges it; if it said yes, the room sees the cup in your hand.
+export async function PlazaTea(request, env, url, ask) {
+  const answer = await ask(request);
+  if (!answer.ok || !env.PLAZA) return answer;
+  const m = await answer.clone().json().catch(() => null);
+  if (m?.id && m.tea) await Room(env).fetch("https://plaza/event", { method: "POST", body: JSON.stringify({ t: "tea", id: m.id, tea: m.tea }) });
   return answer;
 }
 
