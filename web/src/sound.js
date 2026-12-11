@@ -328,29 +328,68 @@ export const ramenSfx = {
 };
 
 // Atrapabolsas: sacks caught and shelved, a knock, a peach, a cart unloaded.
+// Recorded sounds (small WAV files): loaded once, then played through the same volume as the rest. Until one has
+// loaded (or if it can't), the drawn sound stands in for it.
+const samples = new Map(); // url -> AudioBuffer, or null while loading / if it failed
+function load(url) {
+  const a = audio();
+  if (!a || samples.has(url)) return;
+  samples.set(url, null);
+  fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+    .then((b) => new Promise((ok, bad) => a.decodeAudioData(b, ok, bad)))
+    .then((buf) => samples.set(url, buf))
+    .catch(() => {});
+}
+function sample(url, { vol = 1, rate = 1 } = {}) {
+  const buf = samples.get(url);
+  if (!buf || !ready()) return false;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buf;
+  src.playbackRate.value = rate;
+  g.gain.value = vol;
+  src.connect(g).connect(master);
+  src.start();
+  return true;
+}
+
+// Atrapabolsas (web/public/plaza/sacos_sfx/): the sack landing on your head, put on the shelf, «splop» on the floor,
+// the hit, the iron teapot, the vase and the bonsai hitting the stones, and «boing» for a life back
+const SACKS = "/plaza/sacos_sfx/";
+const SACK_SOUNDS = ["land", "place", "splop", "toonhit", "anvil", "vase", "fish", "boing"];
+const vary = () => 0.94 + Math.random() * 0.12; // the same sound many times in a row: a little higher or lower each time
+
 export const sacksSfx = {
+  load() { // in the lobby, before playing
+    if (soundOn()) for (const n of SACK_SOUNDS) load(`${SACKS}${n}.wav`);
+  },
   catch() { // a sack lands on the stack
-    if (!ready()) return;
+    if (sample(`${SACKS}land.wav`, { vol: 1.3, rate: vary() }) || !ready()) return;
     noise({ dur: 0.08, vol: 0.14, freq: 420, q: 0.9, type: "lowpass" });
     tone({ freq: 220 + Math.random() * 40, type: "sine", dur: 0.08, vol: 0.1, slide: 150 });
   },
   shelve() { // one onto the shelf
-    if (!ready()) return;
+    if (sample(`${SACKS}place.wav`, { vol: 1.1, rate: vary() }) || !ready()) return;
     tone({ freq: NOTES.C5 * (1 + Math.random() * 0.05), type: "triangle", dur: 0.07, vol: 0.08 });
     noise({ dur: 0.05, vol: 0.06, freq: 700, q: 1, type: "lowpass" });
   },
-  thud() { // a sack missed, on the stones
-    if (!ready()) return;
+  thud() { // a sack missed: splop, on the stones
+    if (sample(`${SACKS}splop.wav`, { vol: 1.1, rate: vary() }) || !ready()) return;
     noise({ dur: 0.1, vol: 0.08, freq: 300, q: 0.8, type: "lowpass" });
   },
-  hurt() { // hit, or too many sacks
-    if (!ready()) return;
+  fall(kind) { // something to dodge hits the stones
+    const file = { tetera: "anvil", jarron: "vase", maceta: "fish" }[kind];
+    if ((file && sample(`${SACKS}${file}.wav`, { vol: 0.8, rate: vary() })) || !ready()) return;
+    noise({ dur: 0.12, vol: 0.1, freq: 380, q: 0.8, type: "lowpass" });
+  },
+  hurt(kind) { // hit by something, or too many sacks
+    if (kind && kind !== "sacks") this.fall(kind); // the thing itself, then the hit
+    if (sample(`${SACKS}toonhit.wav`, { vol: 1 }) || !ready()) return;
     noise({ dur: 0.25, vol: 0.2, freq: 260, q: 0.7, type: "lowpass" });
     tone({ freq: 196, type: "square", start: 0.05, dur: 0.16, vol: 0.06 });
     tone({ freq: 131, type: "square", start: 0.2, dur: 0.3, vol: 0.06 });
   },
-  peach() {
-    if (!ready()) return;
+  peach() { // a life back: boing
+    if (sample(`${SACKS}boing.wav`, { vol: 1 }) || !ready()) return;
     ["E5", "G5", "C6"].forEach((n, i) => tone({ freq: NOTES[n], type: "triangle", start: i * 0.07, dur: 0.2, vol: 0.11 }));
   },
   cart() { // a cart unloaded
@@ -359,6 +398,7 @@ export const sacksSfx = {
     coins(0.36, 4);
   },
   start() {
+    this.load();
     if (!ready()) return;
     ["G5", "C6"].forEach((n, i) => tone({ freq: NOTES[n], type: "triangle", start: i * 0.12, dur: 0.35, vol: 0.13 }));
   },

@@ -67,7 +67,7 @@ export default function Plaza() {
   fishingRef.current = fishing;
   const [chat, setChat] = useState([]);
   const [chatOn, setChatOn] = useState({ on: false });
-  const [chatOpen, setChatOpen] = useState(() => window.innerWidth > 900);
+  const [chatOpen, setChatOpen] = useState(false); // closed when the Plaza opens: 💬 opens it
   const [unread, setUnread] = useState(0);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
