@@ -1,4 +1,4 @@
-"""Atrapabolsas: the server checks the game's log, pays 1.7 a sack and a growing bonus per cart, up to 1500 a day."""
+"""Atrapabolsas: the server checks the game's log, pays 1 a sack and a growing bonus per cart (180 a whole game), up to 1000 a day."""
 
 import random
 
@@ -46,18 +46,18 @@ def test_the_log_must_be_a_possible_game():
 
 
 def test_a_game_pays_sacks_carts_and_the_bonus():
-    assert SK.Coins("BBBX") == 5                      # 3 x 1.7, rounded down
-    assert SK.Coins(CART) == 34 + 10                  # the first cart: 20 x 1.7 and its 10
-    assert SK.Coins(CART * 2) == 68 + 10 + 25         # each cart pays more than the one before
-    assert SK.Coins(WIN) == 170 + 10 + 25 + 45 + 70 + 100
+    assert SK.Coins("BBBX") == 3
+    assert SK.Coins(CART) == 20 + 5                   # the first cart: 20 sacks and its 5
+    assert SK.Coins(CART * 2) == 40 + 5 + 10          # each cart pays more than the one before
+    assert SK.Coins(WIN) == 180
     # starting over after the first cart pays less, a sack at a time, than playing on
     assert SK.Coins(CART) / 20 < SK.Coins(WIN) / 100
     sacks, db, clock = Setup()
     R = Game(sacks, clock, WIN)
-    assert R["won"] and R["carts"] == 5 and R["sacks"] == 100 and R["coins"] == 420 and R["new_best"]
-    assert Balance(db, 1) == 420
+    assert R["won"] and R["carts"] == 5 and R["sacks"] == 100 and R["coins"] == 180 and R["new_best"]
+    assert Balance(db, 1) == 180
     S = Run(sacks.State(G, 1))
-    assert S["best"] == 420 and S["earned_today"] == 420 and S["carts"] == 5
+    assert S["best"] == 180 and S["earned_today"] == 180 and S["carts"] == 5
 
 
 def test_too_fast_or_unknown_games_are_refused():
@@ -71,10 +71,10 @@ def test_too_fast_or_unknown_games_are_refused():
 
 def test_the_daily_limit():
     sacks, db, clock = Setup()
-    for _ in range(3):
+    for _ in range(5):
         Game(sacks, clock, WIN)
     R = Game(sacks, clock, WIN)
-    assert R["coins"] == SK.CAP - 3 * 420 and R["earned_today"] == SK.CAP
+    assert R["coins"] == SK.CAP - 5 * 180 and R["earned_today"] == SK.CAP
     assert Game(sacks, clock, CART)["coins"] == 0
     assert Balance(db, 1) == SK.CAP
 

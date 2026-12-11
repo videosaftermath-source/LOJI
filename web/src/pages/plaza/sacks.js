@@ -20,11 +20,12 @@ export const LANDS = { sack: [94, 226], tetera: [190, 226], maceta: [140, 178], 
 
 export const NAMES = { tetera: "una tetera de hierro", jarron: "un jarrón", maceta: "un bonsái" };
 
-// 1.7 a sack (rounded down at the end), and a bonus per cart that grows: the later carts pay the most
-export const CART_BONUS = [10, 25, 45, 70, 100];
+// 1 a sack, and a bonus per cart that grows: the later carts pay the most (180 for a whole game)
+export const PER_SACK = 1;
+export const CART_BONUS = [5, 10, 15, 20, 30];
 export function coins(log) {
   const carts = Math.min(count(log, "C"), CARTS);
-  return Math.floor((count(log, "B") * 17) / 10) + CART_BONUS.slice(0, carts).reduce((a, b) => a + b, 0);
+  return count(log, "B") * PER_SACK + CART_BONUS.slice(0, carts).reduce((a, b) => a + b, 0);
 }
 
 export const count = (s, c) => s.split(c).length - 1;

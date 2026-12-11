@@ -6,10 +6,10 @@ A game is played on the page; the server starts it and, at the end, gets back wh
 - "B" a sack put on the shelf, "C" a cart unloaded (GOAL sacks), "X" a life lost, "+" a life won (a peach).
 
 It checks the log is a possible game and could have been played in the time it took, then pays:
-- 1.7 coins a sack (rounded down at the end), and a bonus for each cart unloaded that grows cart by cart: 10, 25, 45,
-  70 and 100. The later carts pay the most, so starting over after the first one doesn't pay.
+- 1 coin a sack, and a bonus for each cart unloaded that grows cart by cart: 5, 10, 15, 20 and 30 (180 for a whole
+  game). The later carts pay the most, so starting over after the first one doesn't pay.
 - Three lives; a peach (one, in carts 3 and 5) gives one back. The game ends with no lives, or the fifth cart.
-- Up to 1500 coins a day from Atrapabolsas (its own limit, apart from the ramen stall and the cart).
+- Up to 1000 coins a day from Atrapabolsas (its own limit, apart from the ramen stall and the cart).
 """
 
 import random
@@ -20,13 +20,13 @@ from core.city.rules import CityError
 from core.economy.activity import LocalDay
 
 COLLECTION = "plaza_sacks"
-CAP = 1500
+CAP = 1000
 CARTS = 5
 GOAL = 20           # sacks on the shelf to unload a cart
 LIVES = 3
 PEACH_CARTS = (2, 4)  # 0-based: the 3rd and 5th carts bring a peach
-PER_SACK = 1.7
-CART_BONUS = (10, 25, 45, 70, 100)
+PER_SACK = 1
+CART_BONUS = (5, 10, 15, 20, 30)
 SACK_MIN = 0.5      # seconds: nobody shelves sacks faster
 GAME_MAX = 40 * 60
 
@@ -34,7 +34,7 @@ GAME_MAX = 40 * 60
 def Coins(log: str) -> int:
     """What a game pays, from its log (before the daily limit)."""
     Carts = min(log.count("C"), CARTS)
-    return log.count("B") * 17 // 10 + sum(CART_BONUS[:Carts])
+    return log.count("B") * PER_SACK + sum(CART_BONUS[:Carts])
 
 
 def Valid(log) -> bool:
