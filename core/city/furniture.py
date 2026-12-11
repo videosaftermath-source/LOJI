@@ -525,6 +525,9 @@ CATALOG = {
     "letrero-loji": ("Letrero LOJI", 2000, "wall", (4, 1), lambda: Make(neon_word)),
     "aro-neon": ("Aro de neón", 1000, "wall", (2, 1), lambda: Make(neon_ring)),
 }
+# Every piece 300 dearer (December 2026, against inflation).
+RAISE = 300
+CATALOG = {K: (V[0], V[1] + RAISE if V[1] else 0, *V[2:]) for K, V in CATALOG.items()}
 GROUPS = [("Básicos", ["cama", "cama-roja", "mesa", "mesa-comedor", "silla", "silla-verde", "sofa", "sofa-crema", "libreria",
                        "tele", "cocina", "planta", "planta-grande", "lampara", "chimenea", "alfombra-roja", "alfombra-azul",
                        "cuadro", "tocadiscos", "vitrina-medallas"]),

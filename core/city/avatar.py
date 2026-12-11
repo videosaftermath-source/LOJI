@@ -672,6 +672,10 @@ for _k, (_set, (_h, _hs), _t, _b, _s, _m, _2, _w) in SETS.items():
     ITEMS[f"{_k}-shoes"] = (f"{'Botas' if 'botas' in _s else 'Botines' if _s == 'botines' else 'Zapatillas'} {_set}", "shoes", 500,
                             "urbana", _s, {"3": _m if _k not in ("bosque",) else _2, "k": _2, "w": _w})
 
+# Prices up 15 % (December 2026, against inflation), rounded to 50; the free starter clothes stay free.
+RAISE = 0.15
+ITEMS = {K: (V[0], V[1], (round(V[2] * (1 + RAISE) / 50) * 50 if V[2] else 0), *V[3:]) for K, V in ITEMS.items()}
+
 LINES = {"basico": "Básicos", "urbana": "Urbana", "lujo": "Lujo", "vibe": "Vibe (boosters)", "exclusivo": "Solo tuyo"}
 SLOTS = ("top", "bottom", "shoes", "outfit", "head", "face")
 

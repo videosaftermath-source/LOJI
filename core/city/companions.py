@@ -14,7 +14,7 @@ from core.city import wallet as J
 from core.economy.service import InsufficientFunds
 
 COLLECTION = "city_companions"
-PRICE = 3500
+PRICE = 4000
 GROUPS = {"todos": "Para todos", "booster": "Boosters", "vip": "VIP"}
 
 # id, name, group

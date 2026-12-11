@@ -56,16 +56,16 @@ def test_the_atlas_has_every_room_and_piece():
         Names = json.load(f)["sprites"]
     assert all(f"room:{K}" in Names for K in F.ROOMS)
     for Id, (_, Price, Kind, _, _) in F.CATALOG.items():
-        assert 500 <= Price <= 2500
+        assert 800 <= Price <= 2800
         assert all(f"item:{Id}:{r}" in Names for r in (("x", "y") if Kind == "wall" else range(2)))  # 2 and 3 would show its back
-    assert F.CATALOG["cuadro"][1] == 2500
+    assert F.CATALOG["cuadro"][1] == 2800
 
 
 # ---------------- service ----------------
 def test_buy_place_move_store():
     db, C, H = Setup()
     Out = Run(H.Buy(G, 1, "cama", {}))
-    assert Out["balance"] == 50_000 - 3000 - 1200 and Out["item"]["x"] is None
+    assert Out["balance"] == 50_000 - 3000 - 1500 and Out["item"]["x"] is None
     Id = Out["item"]["id"]
     assert [I["id"] for I in Run(H.Storage(G, 1))] == [Id]
     Run(H.Place(G, 1, Id, "xicheng-1", 0, 0, 0, {}))
@@ -233,10 +233,10 @@ def test_the_palace_comes_furnished_once():
 # ---------------- selling back to LOJI ----------------
 def test_furniture_sells_back_at_90_minus_tax():
     db, C, H = Setup()
-    Bed = Run(H.Buy(G, 1, "cama", {}))["item"]["id"]  # 1.200
+    Bed = Run(H.Buy(G, 1, "cama", {}))["item"]["id"]  # 1.500
     Run(H.Place(G, 1, Bed, "xicheng-1", 0, 0, 0, {}))  # placed pieces can be sold too
     Out = Run(H.Sell(G, 1, Bed))
-    assert Out["paid"] == 1047 and Out["tax"] == 33 and Out["balance"] == 50_000 - 3000 - 1200 + 1047
+    assert Out["paid"] == 1309 and Out["tax"] == 41 and Out["balance"] == 50_000 - 3000 - 1500 + 1309
     assert db.db[R.ITEMS].count_documents({}) == 0
     try:
         Run(H.Sell(G, 1, Bed))
@@ -265,4 +265,4 @@ def test_website_sells_a_piece():
     Bed = client.post("/api/city/home/xicheng-1/buy", json={"item": "cama"}).json()["item"]["id"]
     R_ = client.post("/api/city/home/xicheng-1/sell", json={"id": Bed})
     assert R_.status_code == 200, R_.text
-    assert R_.json()["paid"] == 1047
+    assert R_.json()["paid"] == 1309

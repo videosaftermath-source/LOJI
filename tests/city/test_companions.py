@@ -1,4 +1,4 @@
-"""Companions (core/city/companions.py): buying for 3500, taking one out, booster and VIP pets, the website."""
+"""Companions (core/city/companions.py): buying for 4000, taking one out, booster and VIP pets, the website."""
 import json
 import os
 
@@ -24,7 +24,7 @@ def Pets():
 def test_catalog_23_pets_in_three_groups():
     assert len(C.CATALOG) == 23 and len(C.BY_ID) == 23
     Count = {G_: sum(1 for _, _, g in C.CATALOG if g == G_) for G_ in C.GROUPS}
-    assert Count["booster"] == 5 and sum(Count.values()) == 23 and C.PRICE == 3500
+    assert Count["booster"] == 5 and sum(Count.values()) == 23 and C.PRICE == 4000
 
 
 def test_every_pet_has_both_sprites():
@@ -48,22 +48,22 @@ def test_who_may_have_which():
 
 
 # ---------------- service ----------------
-def test_buy_charges_3500_and_the_first_comes_out():
+def test_buy_charges_4000_and_the_first_comes_out():
     db, P = Pets()
     Rich(db, 1, 10_000)
     Out = Run(P.Buy(G, 1, "koala", False, None))
-    assert Out["pet"] == "koala" and Out["balance"] == 6500 and Balance(db, 1) == 6500
+    assert Out["pet"] == "koala" and Out["balance"] == 6000 and Balance(db, 1) == 6000
     assert Run(P.Get(G, 1))["active"] == "koala"
     assert db.db[LEDGER].find_one({"ref": "pet:koala"})
     Run(P.Buy(G, 1, "shiba", False, None))
     D = Run(P.Get(G, 1))
     assert D["owned"] == ["koala", "shiba"] and D["active"] == "koala"  # the second waits at home
-    assert Balance(db, 1) == 3000
+    assert Balance(db, 1) == 2000
 
 
 def test_cannot_buy_twice_nor_without_money():
     db, P = Pets()
-    Rich(db, 1, 4000)
+    Rich(db, 1, 4500)
     Run(P.Buy(G, 1, "koala", False, None))
     for Pet, Code in (("koala", 400), ("shiba", 402), ("dragon", 404)):
         try:
@@ -124,14 +124,14 @@ def test_website_shop_buy_and_use():
     client, db = Site()
     Rich(db, 1, 8000)
     D = client.get("/api/city/pets").json()
-    assert D["price"] == 3500 and D["balance"] == 8000 and D["active"] is None and D["booster"] is False and not D["vip"]
+    assert D["price"] == 4000 and D["balance"] == 8000 and D["active"] is None and D["booster"] is False and not D["vip"]
     assert len(D["list"]) == 23 and D["groups"] == C.GROUPS
     Locked = {P["id"] for P in D["list"] if not P["allowed"]}
     assert Locked == {I for I, _, g in C.CATALOG if g != "todos"}
     R_ = client.post("/api/city/pets/buy", json={"pet": "shiba"})
     assert R_.status_code == 200, R_.text
     D = R_.json()
-    assert D["balance"] == 4500 and D["active"] == "shiba" and next(P for P in D["list"] if P["id"] == "shiba")["owned"]
+    assert D["balance"] == 4000 and D["active"] == "shiba" and next(P for P in D["list"] if P["id"] == "shiba")["owned"]
     assert client.post("/api/city/pets/buy", json={"pet": next(iter(Locked))}).status_code == 403
     assert client.post("/api/city/pets/use", json={"pet": None}).json()["active"] is None
     assert client.post("/api/city/pets/use", json={"pet": "shiba"}).json()["active"] == "shiba"
