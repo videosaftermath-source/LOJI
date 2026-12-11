@@ -309,6 +309,9 @@ acelera un 25 % según se llena su estantería. Con 5 sacos en la cabeza hay que
 - Paga **1 moneda por saco** y un **premio por carreta que crece**: 5, 10, 15, 20 y 30 (**180** por una partida
   completa). Las últimas carretas son las que más pagan, así que reiniciar tras la primera no compensa. Hasta
   **1000 al día** (su propio límite, aparte del ramen y las vías).
+- **Sonidos grabados** (`web/public/plaza/sacos_sfx/`): el saco que cae en la cabeza, el que se deja en la estantería,
+  el «splop» del saco en el suelo, el golpe (`toonhit`, al recibir un golpe o caerte por exceso), la tetera de hierro,
+  el jarrón y el bonsái al dar en el suelo, y «boing» al ganar una vida (el melocotón). Se cargan en el lobby; mientras no están, suenan los sonidos sintetizados.
 - Se juega con las flechas (o A y D), el ratón o el dedo, y en el móvil con dos botones grandes abajo de la pantalla, bajo los pulgares. Hacia el ratón vas
   rápido y frenas suave, sin retraso. Los sacos se atrapan si su parte de abajo llega a lo alto de tu pila en cualquier
   punto sobre tu cabeza; lo que hay que esquivar te da desde lo alto de la pila hasta los pies.

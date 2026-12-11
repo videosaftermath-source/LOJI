@@ -59,6 +59,7 @@ export default function Sacks({ me, onExit }) {
   useEffect(() => {
     let dead = false;
     api("/plaza/sacks").then((s) => !dead && setState(s)).catch((e) => !dead && setError(e.message));
+    sacksSfx.load(); // the recorded sounds, ready before the first sack
     const bg = new Image(), sp = new Image();
     let left = 2;
     const ready = () => { if (--left === 0 && !dead) art.current = { bg, sp }; };
@@ -290,7 +291,7 @@ const topOf = (G) => HEAD + 2 - G.stack * SACK_H;
 function hurt(G, how) {
   G.log += "X"; G.lives -= 1; G.stun = STUN; G.hurt = { how, stack: G.stack }; G.stack = 0; G.target = null; G.vx = 0;
   G.shake = 0.35; G.flash = 1;
-  sacksSfx.hurt();
+  sacksSfx.hurt(how);
   burst(G, G.x, GROUND - 14, 14, how === "sacks" ? FLUFF : DUST, { up: 50, spread: 50, life: 0.6 });
   popup(G, how === "sacks" ? "¡Demasiados sacos!" : `¡Te dio ${NAMES[how]}!`, Math.max(70, Math.min(W - 70, G.x)), HEAD - 14, "#ff6b5b");
   if (G.lives <= 0) G.over = true;
@@ -375,7 +376,7 @@ function step(G, dt) {
     if (it.y >= GROUND - 10) {
       it.y = GROUND - 10; it.landed = 0.001; it.done = true;
       if (it.kind === "sack") { sacksSfx.thud(); burst(G, it.x, GROUND - 2, 6, DUST, { up: 22, spread: 26, life: 0.45, fall: 60 }); }
-      else if (it.kind !== "melocoton") burst(G, it.x, GROUND - 2, 10, DUST, { up: 34, spread: 34, life: 0.5, fall: 60 });
+      else if (it.kind !== "melocoton") { sacksSfx.fall(it.kind); burst(G, it.x, GROUND - 2, 10, DUST, { up: 34, spread: 34, life: 0.5, fall: 60 }); }
       continue;
     }
     if (it.done || G.stun > 0 || k < 0.6) continue;
