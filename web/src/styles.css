@@ -333,7 +333,13 @@ table.recent { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--line);
     background: rgba(14, 11, 13, 0.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   }
-  .side a { flex-direction: column; gap: 3px; padding: 6px 4px; font-size: 0.68rem; flex: 1; text-align: center; }
+  .side a { flex-direction: column; gap: 3px; padding: 6px 4px; font-size: 0.68rem; flex: 1 0 auto; min-width: 58px; text-align: center; }
+  /* too many sections for a narrow phone: the bar slides sideways (no scrollbar), with a fade where there's more */
+  .side { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; justify-content: flex-start; }
+  .side::-webkit-scrollbar { display: none; }
+  .side.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); }
+  .side.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%); mask-image: linear-gradient(90deg, transparent, #000 14%); }
+  .side.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
   .side a.active { box-shadow: none; background: transparent; }
   main { padding: 18px 16px 110px; }
   .me-name { display: none; }
