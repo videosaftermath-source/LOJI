@@ -256,7 +256,11 @@ export async function PlazaLive(request, env, url, ask) {
   if (request.headers.get("upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
   if (request.headers.get("origin") !== url.origin) return new Response("Origen no permitido", { status: 403 });
   if (!env.PLAZA) return new Response("La Plaza no está disponible", { status: 503 });
-  const answer = await ask(new Request(new URL("/api/plaza/me", url), { headers: { cookie: request.headers.get("cookie") || "" } }));
+  // who you are, asked to the bot; if it doesn't answer soon (restarting), say so: the page tries again by itself
+  const answer = await Promise.race([
+    ask(new Request(new URL("/api/plaza/me", url), { headers: { cookie: request.headers.get("cookie") || "" } })),
+    new Promise((ok) => setTimeout(() => ok(new Response("El bot tarda en contestar", { status: 504 })), 8000)),
+  ]);
   if (!answer.ok) return new Response("Entra con Discord", { status: answer.status === 401 ? 401 : 502 });
   const who = await answer.json();
   const stub = Room(env);

@@ -23,6 +23,7 @@ const WAVE = 1.6;
 const SAY = (text) => Math.min(9, 4 + text.length / 25); // seconds a chat bubble stays
 const CHAT_MAX = 200;
 const TOAST = 4500; // ms a new message shows at the top while the chat is closed (immersive mode)
+const CONNECT_WAIT = 10_000; // ms to get into the live room before trying again
 const TIP = "loji:install-tip"; // you closed the "install it as an app" card
 const SEA_H = 24; // the bottom 24 px of the map are open water, below the piers
 
@@ -109,7 +110,7 @@ export default function Plaza() {
     const spawn = map.spawn[Math.floor(Math.random() * map.spawn.length)];
     W.me = person({ ...me, x: spawn[0], y: spawn[1] });
     W.people = new Map([[me.id, W.me]]);
-    let ws = null, closed = false, retry = 0, timer = null, ping = null;
+    let ws = null, closed = false, retry = 0, timer = null, ping = null, stuck = null;
     const sync = () => setCount(W.people.size);
 
     const open = () => {
@@ -117,10 +118,15 @@ export default function Plaza() {
       const proto = location.protocol === "https:" ? "wss:" : "ws:";
       try { ws = new WebSocket(`${proto}//${location.host}/api/plaza/live`); } catch { return later(); }
       sock.current = ws;
+      // never stuck on "Conectando…": no hello from the room in a while (the bot restarting, a lost line), try again
+      const mine_ = ws;
+      clearTimeout(stuck);
+      stuck = setTimeout(() => { if (sock.current === mine_ && !mine_.hello) { try { mine_.close(); } catch { /* gone */ } } }, CONNECT_WAIT);
       ws.onmessage = (ev) => {
         let m;
         try { m = JSON.parse(ev.data); } catch { return; }
         if (m.t === "hi") {
+          ws.hello = true; clearTimeout(stuck);
           retry = 0;
           setStatus("live");
           const mine = W.me;
@@ -193,6 +199,7 @@ export default function Plaza() {
         }
       };
       ws.onclose = (ev) => {
+        clearTimeout(stuck);
         if (sock.current === ws) sock.current = null;
         clearInterval(ping);
         if (closed) return;
@@ -210,7 +217,7 @@ export default function Plaza() {
     let away = null;
     const onVisible = () => {
       if (document.hidden) {
-        away = setTimeout(() => { away = null; closed = true; clearTimeout(timer); clearInterval(ping); ws?.close(1000); sock.current = null; setStatus("away"); }, 60_000);
+        away = setTimeout(() => { away = null; closed = true; clearTimeout(timer); clearTimeout(stuck); clearInterval(ping); ws?.close(1000); sock.current = null; setStatus("away"); }, 60_000);
       } else {
         clearTimeout(away); away = null;
         if (closed) { closed = false; retry = 0; open(); }
@@ -220,7 +227,7 @@ export default function Plaza() {
     open();
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
-      clearTimeout(away); closed = true; clearTimeout(timer); clearInterval(ping); ws?.close(1000); sock.current = null;
+      clearTimeout(away); clearTimeout(stuck); closed = true; clearTimeout(timer); clearInterval(ping); ws?.close(1000); sock.current = null;
     };
   }, [me, plaza]);
 
