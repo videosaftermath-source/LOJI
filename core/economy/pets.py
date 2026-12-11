@@ -240,16 +240,18 @@ class Pets:
 
     async def Grant(self, guild_id: int, user_id: int, species_id: str, source: str, config: dict) -> tuple[dict, bool]:
         """
-        Gives a pet. If they already have that species it gets XP instead (duplicate).
-        Returns (pet, is_new). Their first pet becomes the active one.
+        Gives a pet. If they already have that species they get a card of it instead (duplicate): they choose later
+        whether to give it to the pet (XP) or sell it (SellCards). Returns (pet, is_new). Their first pet becomes the
+        active one.
         """
         Species = await self.GetSpecies(guild_id, species_id)
         if not Species:
             raise PetError("Esa especie no existe.")
         Owned = await self.pets.find_one({"guild_id": guild_id, "user_id": user_id, "species_id": species_id})
         if Owned:
-            Pet, _, _ = await self.GainXp(Owned, config["pets"]["xp_duplicate"], config)
-            return Pet, False
+            await self.economy.Account(guild_id, user_id)
+            await self.users.update_one({"guild_id": guild_id, "user_id": user_id}, {"$inc": {f"pet_cards.{species_id}": 1}})
+            return Owned, False
         if await self.pets.count_documents({"guild_id": guild_id, "user_id": user_id}) >= MAX_PETS:
             raise PetError(f"Ya tienes {MAX_PETS} mascotas, no caben más 🏠")
         Pet = {
@@ -297,16 +299,22 @@ class Pets:
 
     # ---- care ----
 
-    async def Care(self, guild_id: int, user_id: int, kind: str, config: dict) -> tuple[PetView, int, int]:
-        """Feeds (`food`) or plays with (`play`) the active pet. Returns (view, old level, new level)."""
+    async def Mine(self, guild_id: int, user_id: int, pet_id: str | None = None) -> dict | None:
+        """One of their pets (by id), or the active one."""
+        if not pet_id:
+            return await self.Active(guild_id, user_id)
+        return await self.pets.find_one({"guild_id": guild_id, "user_id": user_id, "pet_id": str(pet_id)})
+
+    async def Care(self, guild_id: int, user_id: int, kind: str, config: dict, pet_id: str | None = None) -> tuple[PetView, int, int]:
+        """Feeds (`food`) or plays with (`play`) a pet (the active one by default). Returns (view, old level, new level)."""
         Stat = CARE_KINDS[kind]
         Settings = config["pets"]
         Price = await self.Cost(guild_id, Settings["food_price" if kind == "food" else "play_price"], config)
         Amount = Settings["food_amount" if kind == "food" else "play_amount"]
         async with self.economy.Lock(guild_id, user_id):
-            Pet = await self.Active(guild_id, user_id)
+            Pet = await self.Mine(guild_id, user_id, pet_id)
             if not Pet:
-                raise PetError("No tienes una mascota activa.")
+                raise PetError("Esa mascota no es tuya." if pet_id else "No tienes una mascota activa.")
             Now_ = Now()
             Hunger, Happiness = CurrentCare(Pet, Now_, config)
             Current = {"hunger": Hunger, "happiness": Happiness}
@@ -335,21 +343,21 @@ class Pets:
         View.gained = Gained
         return View, Old, New
 
-    async def Rename(self, guild_id: int, user_id: int, name: str) -> dict:
+    async def Rename(self, guild_id: int, user_id: int, name: str, pet_id: str | None = None) -> dict:
         Name = " ".join(name.replace("@", "").replace("`", "").split())[:NICKNAME_MAX]
-        Pet = await self.Active(guild_id, user_id)
+        Pet = await self.Mine(guild_id, user_id, pet_id)
         if not Pet:
-            raise PetError("No tienes una mascota activa.")
+            raise PetError("Esa mascota no es tuya." if pet_id else "No tienes una mascota activa.")
         await self.pets.update_one({"_id": Pet["_id"]}, {"$set": {"nickname": Name or None}})
         Pet["nickname"] = Name or None
         return Pet
 
-    async def Evolve(self, guild_id: int, user_id: int, config: dict) -> tuple[dict, dict]:
-        """Evolves the active pet. Returns (old species, new species)."""
+    async def Evolve(self, guild_id: int, user_id: int, config: dict, pet_id: str | None = None) -> tuple[dict, dict]:
+        """Evolves a pet (the active one by default). Returns (old species, new species)."""
         async with self.economy.Lock(guild_id, user_id):
-            Pet = await self.Active(guild_id, user_id)
+            Pet = await self.Mine(guild_id, user_id, pet_id)
             if not Pet:
-                raise PetError("No tienes una mascota activa.")
+                raise PetError("Esa mascota no es tuya." if pet_id else "No tienes una mascota activa.")
             Species = await self.GetSpecies(guild_id, Pet["species_id"])
             Target = await self.GetSpecies(guild_id, Species.get("evolves_to") or "") if Species else None
             if not Species or not Target or Species.get("exclusive") or Target.get("exclusive"):
@@ -369,6 +377,81 @@ class Pets:
     async def Cost(self, guild_id: int, base: int, config: dict) -> int:
         """A pet price after inflation."""
         return await self.economics.Price(guild_id, base, config, "pets") if self.economics and base else base
+
+    # ---- selling and cards ----
+
+    async def SellPrice(self, guild_id: int, species: dict, level: int, config: dict) -> int:
+        """What LOJI pays for a pet of this species and level (after inflation)."""
+        Settings = config["pets"]
+        Base = int(Settings.get(f"sell_{species['rarity']}") or 0)
+        return await self.Cost(guild_id, round(Base * (1 + Settings.get("sell_per_level", 0) * max(0, level - 1))), config)
+
+    async def CardPrice(self, guild_id: int, species: dict, config: dict) -> int:
+        """What LOJI pays for one repeated card: a share of the pet's price at level 1."""
+        return round(await self.SellPrice(guild_id, species, 1, config) * config["pets"].get("card_percent", 0))
+
+    async def Cards(self, guild_id: int, user_id: int) -> dict[str, int]:
+        """species id -> how many repeated cards they keep."""
+        Account = await self.users.find_one({"guild_id": guild_id, "user_id": user_id}, {"pet_cards": 1})
+        return {K: int(V) for K, V in ((Account or {}).get("pet_cards") or {}).items() if int(V) > 0}
+
+    async def TakeCards(self, guild_id: int, user_id: int, species_id: str, count: int, session=None):
+        if count < 1:
+            raise PetError("Elige cuántas cartas.")
+        Field = f"pet_cards.{species_id}"
+        Done = await self.users.update_one({"guild_id": guild_id, "user_id": user_id, Field: {"$gte": count}},
+                                           {"$inc": {Field: -count}}, session=session)
+        if not Done.modified_count:
+            raise PetError("No tienes tantas cartas de esa mascota.")
+
+    async def UseCards(self, guild_id: int, user_id: int, species_id: str, count: int, config: dict) -> tuple[PetView, int, int, int]:
+        """Gives `count` cards to their pet of that species. Returns (view, old level, new level, XP gained)."""
+        async with self.economy.Lock(guild_id, user_id):
+            Pet = await self.pets.find_one({"guild_id": guild_id, "user_id": user_id, "species_id": species_id})
+            if not Pet:
+                raise PetError("No tienes esa mascota: véndelas, o espera a que te vuelva a salir.")
+            Gained = config["pets"]["xp_duplicate"] * count
+            async with self.economy.Transaction() as Session:
+                await self.TakeCards(guild_id, user_id, species_id, count, session=Session)
+                Pet, Old, New = await self.GainXp(Pet, Gained, config, session=Session)
+        View = await self.View(Pet, config)
+        View.gained = Gained
+        return View, Old, New, Gained
+
+    async def SellCards(self, guild_id: int, user_id: int, species_id: str, count: int, config: dict) -> int:
+        """Sells `count` cards to LOJI. Returns the coins paid."""
+        Species = await self.GetSpecies(guild_id, species_id)
+        if not Species:
+            raise PetError("Esa especie ya no existe.")
+        Paid = await self.CardPrice(guild_id, Species, config) * count
+        async with self.economy.Lock(guild_id, user_id):
+            async with self.economy.Transaction() as Session:
+                await self.TakeCards(guild_id, user_id, species_id, count, session=Session)
+                if Paid:
+                    await self.economy.Add(guild_id, user_id, Paid, f"Vendiste {count} carta{'s' if count != 1 else ''} de {Species['name']}",
+                                           ref=f"petcard:{species_id}", session=Session)
+        return Paid
+
+    async def Sell(self, guild_id: int, user_id: int, pet_id: str, config: dict) -> tuple[dict, int]:
+        """Sells a pet to LOJI. Not the active one, nor the last one they have. Returns (species, coins paid)."""
+        async with self.economy.Lock(guild_id, user_id):
+            Pet = await self.Mine(guild_id, user_id, pet_id) if pet_id else None
+            if not Pet:
+                raise PetError("Esa mascota no es tuya.")
+            if await self.pets.count_documents({"guild_id": guild_id, "user_id": user_id}) <= 1:
+                raise PetError("Es la única que tienes, no la puedes vender.")
+            if Pet["pet_id"] == await self.ActiveId(guild_id, user_id):
+                raise PetError("Es tu mascota activa: elige otra antes de venderla.")
+            Species = await self.GetSpecies(guild_id, Pet["species_id"]) or {"name": "Mascota", "rarity": "common"}
+            Paid = await self.SellPrice(guild_id, Species, LevelFor(Pet.get("xp", 0), config)[0], config)
+            async with self.economy.Transaction() as Session:
+                Gone = await self.pets.delete_one({"_id": Pet["_id"]}, session=Session)
+                if not Gone.deleted_count:
+                    raise PetError("Esa mascota ya no está.")
+                if Paid:
+                    await self.economy.Add(guild_id, user_id, Paid, f"Vendiste a {Pet.get('nickname') or Species['name']}",
+                                           ref=f"pet:{Pet['pet_id']}", session=Session)
+        return Species, Paid
 
     # ---- perks ----
 

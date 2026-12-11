@@ -11,6 +11,9 @@ export const Icon = {
   gacha: (p) => (
     <svg viewBox="0 0 24 24" {...p}><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z" {...P} /></svg>
   ),
+  pets: (p) => (
+    <svg viewBox="0 0 24 24" {...p}><ellipse cx="12" cy="16" rx="4.5" ry="3.8" {...P} /><circle cx="6" cy="10.5" r="1.9" {...P} /><circle cx="9.5" cy="6.5" r="1.9" {...P} /><circle cx="14.5" cy="6.5" r="1.9" {...P} /><circle cx="18" cy="10.5" r="1.9" {...P} /></svg>
+  ),
   ranking: (p) => (
     <svg viewBox="0 0 24 24" {...p}><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 01-10 0V4zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4" {...P} /></svg>
   ),

@@ -10,7 +10,34 @@ import "./city.css";
 const NEEDS = { booster: "Solo para boosters del servidor", vip: "Solo para miembros VIP" };
 
 // The companions shop: every pet costs the same; some are only for boosters or VIP members. They're just for show.
-export default function PetsPage() {
+// Their story, one line each: they are trained to look cute next to you, and that's all they do.
+const LORE = {
+  "perrito": "Graduado con honores en «Mover la cola en el momento justo».",
+  "koala": "Duerme 20 horas al día. Las otras 4 posa a tu lado.",
+  "gato-naranja": "Sus rayas están peinadas una a una cada mañana.",
+  "oso-miel": "Huele a miel. Nadie sabe por qué, y nadie pregunta.",
+  "zorro-panuelo": "Se anuda el pañuelo él solo. Tardó tres años en aprender.",
+  "conejo-blanco": "Entrenado para brillar en la nieve y en cualquier foto.",
+  "shiba": "Su cara de «¿yo?» es 100 % profesional.",
+  "hamster-bellota": "Guarda una bellota de emergencia. Nunca la usa.",
+  "hamster-rojo": "Pelirrojo natural, y lo sabe.",
+  "gato-azul": "Experto en sentarse justo donde mejor queda.",
+  "dino": "El último de su especie en tomarse la ternura en serio.",
+  "ajolote": "Sonríe siempre. Es su único trabajo y lo borda.",
+  "gata-luna": "Aparece en las noches de luna llena… y en las otras también.",
+  "zorro-fresa": "Huele a fresa. Ha ganado tres concursos de adorabilidad.",
+  "hamster-bollo": "Tan redondo que rueda cuando se ríe.",
+  "gato-pudding": "Tiembla un poquito, como un buen pudin.",
+  "gato-cupcake": "Viene con su propio envoltorio de magdalena.",
+  "conejo-macaron": "Dulce por fuera, más dulce por dentro.",
+  "erizo-tarta": "Sus púas son de nata. No pinchan, decoran.",
+  "oso-chocolate": "No se derrite al sol: lo entrenaron para eso.",
+  "gata-rosa": "Rosa de nacimiento, elegante por vocación.",
+  "conejita-rosa": "Se arregla el lazo antes de cada paseo.",
+  "zorrita-flores": "Lleva flores nuevas cada día. Nadie la ha visto cogerlas.",
+};
+
+export default function PetsPage({ embedded = false }) {
   const { setBalance } = useMe();
   const [data, setData] = useState(null);
   const [ready, setReady] = useState(false);
@@ -34,21 +61,31 @@ export default function PetsPage() {
     } catch (e) { setNotice({ ok: false, text: e.message }); } finally { setBusy(false); }
   };
 
-  if (error) return <div className="ct"><p className="alert">{error}</p><Link to="/ciudad" className="ct-back-link">← Volver a la ciudad</Link></div>;
+  if (error) return <div className="ct"><p className="alert">{error}</p>{!embedded && <Link to="/ciudad" className="ct-back-link">← Volver a la ciudad</Link>}</div>;
   if (!data || !ready) return <div className="loading" aria-busy="true"><span className="spinner" /></div>;
 
   const shown = data.list.find((p) => p.id === (picked || data.active)) || null;
   const owned = data.list.filter((p) => p.owned).length;
   return (
     <div className="ct pt">
-      <header className="ct-head">
-        <div>
-          <Link to="/ciudad" className="ct-back-link">← Ciudad</Link>
-          <h1 className="sx-title">Compañeros</h1>
-          <p className="ct-muted">Una mascota que te sigue por la Plaza y te acompaña en las casas. Todas cuestan lo mismo y son solo de adorno.</p>
-        </div>
-        <Balance wallet={data} currency={data.currency} />
-      </header>
+      {embedded ? (
+        <header className="ct-head">
+          <div className="pz-lore">
+            <p><b>Academia de Compañeros de LOJI.</b> Estas mascotas han pasado años entrenando para una sola cosa: verse bonitas a tu lado.</p>
+            <p className="ct-muted">No dan monedas, no suben de nivel y no hacen nada útil… y lo hacen de maravilla. Te siguen por la Plaza y te acompañan en las casas. Todas cuestan lo mismo.</p>
+          </div>
+          <Balance wallet={data} currency={data.currency} />
+        </header>
+      ) : (
+        <header className="ct-head">
+          <div>
+            <Link to="/ciudad" className="ct-back-link">← Ciudad</Link>
+            <h1 className="sx-title">Compañeros</h1>
+            <p className="ct-muted">Una mascota que te sigue por la Plaza y te acompaña en las casas. Todas cuestan lo mismo y son solo de adorno.</p>
+          </div>
+          <Balance wallet={data} currency={data.currency} />
+        </header>
+      )}
 
       <div className="av-main">
         <section className="ct-stage pt-stage">
@@ -67,6 +104,7 @@ export default function PetsPage() {
               )}
             </div>
           )}
+          {shown && LORE[shown.id] && <p className="pt-lore">«{LORE[shown.id]}»</p>}
           {shown && !shown.allowed && <p className="ct-hint">{NEEDS[shown.group]}. {shown.owned ? "Sigue siendo tuya: volverá a salir contigo cuando lo seas." : ""}</p>}
           {notice && <p className={`ct-hint hm-notice${notice.ok ? "" : " bad"}`}>{notice.text}</p>}
         </section>

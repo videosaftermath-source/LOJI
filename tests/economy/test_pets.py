@@ -84,12 +84,12 @@ def test_seed_catalog_and_evolution_chain():
     assert run(s.pets.SeedStarter(G)) == 0  # loading twice adds nothing
 
 
-def test_grant_first_pet_becomes_active_and_duplicate_gives_xp():
+def test_grant_first_pet_becomes_active_and_duplicate_is_a_card():
     s = services()
     pet, new = run(s.pets.Grant(G, 5, "HAMSTER", "test", CONFIG))
     assert new and run(s.pets.ActiveId(G, 5)) == pet["pet_id"]
     again, new = run(s.pets.Grant(G, 5, "HAMSTER", "test", CONFIG))
-    assert not new and again["xp"] == P["xp_duplicate"]
+    assert not new and again["xp"] == 0 and run(s.pets.Cards(G, 5)) == {"HAMSTER": 1}
     other, _ = run(s.pets.Grant(G, 5, "PARROT", "test", CONFIG))
     assert run(s.pets.ActiveId(G, 5)) == pet["pet_id"]  # still the first one
     assert len(run(s.pets.List(G, 5))) == 2
@@ -334,3 +334,70 @@ def test_every_starter_has_a_drawing_and_old_species_get_it():
     run(s.pets.species.insert_many(old))
     run(s.pets.Setup())
     assert run(s.pets.species.find_one({"guild_id": G, "species_id": "HAMSTER"}))["art"] == "hamster"
+
+
+# ---- selling and repeated cards ----
+
+def test_selling_a_pet_pays_its_rarity_and_level_but_not_the_active_or_last():
+    s = services()
+    first, _ = run(s.pets.Grant(G, 7, "DRAGON", "test", CONFIG))
+    other, _ = run(s.pets.Grant(G, 7, "HAMSTER", "test", CONFIG))
+    with pytest.raises(PetError, match="activa"):
+        run(s.pets.Sell(G, 7, first["pet_id"], CONFIG))
+    run(s.pets.SetActive(G, 7, other["pet_id"]))
+    Before = run(s.economy.Balance(G, 7))
+    species, paid = run(s.pets.Sell(G, 7, first["pet_id"], CONFIG))
+    assert species["species_id"] == "DRAGON" and paid == P["sell_legendary"]
+    assert run(s.economy.Balance(G, 7)) == Before + paid
+    with pytest.raises(PetError, match="única"):
+        run(s.pets.Sell(G, 7, other["pet_id"], CONFIG))
+    with pytest.raises(PetError):
+        run(s.pets.Sell(G, 7, "nope", CONFIG))
+
+
+def test_sell_price_grows_two_percent_a_level():
+    s = services()
+    dragon = run(s.pets.GetSpecies(G, "DRAGON"))
+    assert run(s.pets.SellPrice(G, dragon, 1, CONFIG)) == 4000
+    assert run(s.pets.SellPrice(G, dragon, 30, CONFIG)) == 6320
+    assert run(s.pets.CardPrice(G, dragon, CONFIG)) == 1600
+
+
+def test_cards_go_to_the_pet_or_get_sold():
+    s = services()
+    run(s.pets.Grant(G, 8, "PARROT", "test", CONFIG))
+    for _ in range(3):
+        run(s.pets.Grant(G, 8, "PARROT", "test", CONFIG))
+    assert run(s.pets.Cards(G, 8)) == {"PARROT": 3}
+    view, _, _, gained = run(s.pets.UseCards(G, 8, "PARROT", 2, CONFIG))
+    assert gained == 2 * P["xp_duplicate"] and view.pet["xp"] == gained
+    with pytest.raises(PetError, match="tantas"):
+        run(s.pets.UseCards(G, 8, "PARROT", 2, CONFIG))
+    Before = run(s.economy.Balance(G, 8))
+    paid = run(s.pets.SellCards(G, 8, "PARROT", 1, CONFIG))
+    assert paid == round(P["sell_common"] * P["card_percent"]) and run(s.economy.Balance(G, 8)) == Before + paid
+    assert run(s.pets.Cards(G, 8)) == {}
+    with pytest.raises(PetError):
+        run(s.pets.SellCards(G, 8, "PARROT", 1, CONFIG))
+
+
+def test_cards_without_the_pet_can_only_be_sold():
+    s = services()
+    run(s.pets.Grant(G, 9, "HAMSTER", "test", CONFIG))
+    run(s.pets.users.update_one({"guild_id": G, "user_id": 9}, {"$inc": {"pet_cards.OWL": 2}}))
+    with pytest.raises(PetError, match="No tienes esa mascota"):
+        run(s.pets.UseCards(G, 9, "OWL", 1, CONFIG))
+    assert run(s.pets.SellCards(G, 9, "OWL", 2, CONFIG)) == 2 * round(P["sell_epic"] * P["card_percent"])
+
+
+def test_caring_for_a_pet_that_isnt_active():
+    s = services()
+    first, _ = run(s.pets.Grant(G, 10, "HAMSTER", "test", CONFIG))
+    other, _ = run(s.pets.Grant(G, 10, "PARROT", "test", CONFIG))
+    run(s.economy.Add(G, 10, 1000, "test"))
+    run(s.pets.pets.update_one({"pet_id": other["pet_id"]}, {"$set": {"hunger": 10.0}}))
+    view, _, _ = run(s.pets.Care(G, 10, "food", CONFIG, pet_id=other["pet_id"]))
+    assert view.pet["pet_id"] == other["pet_id"] and view.hunger > 10
+    assert run(s.pets.ActiveId(G, 10)) == first["pet_id"]
+    with pytest.raises(PetError, match="no es tuya"):
+        run(s.pets.Care(G, 10, "play", CONFIG, pet_id="nope"))

@@ -63,7 +63,7 @@ Las mascotas salen del gacha. La **activa** te da una ventaja según su tipo:
 • **Épica o mejor asegurada** cada 10 tiradas.
 • **Legendaria asegurada** a las 90 tiradas. Desde la 74 la probabilidad sube mucho.
 • **50/50:** si la legendaria no es la destacada del banner, la siguiente sí lo será.
-• Si te sale una mascota repetida, la que ya tienes gana XP.
+• Si te sale una mascota repetida, te llega como carta: en la web (pestaña Mascotas) se la das a tu mascota para que gane XP o la vendes.
 Las tiradas se cuentan por banner, y en el banner se ve cuánto te falta.
 
 ## 🎲 Casino

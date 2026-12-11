@@ -309,7 +309,7 @@ class Gacha:
             if Species:
                 try:
                     _, Result.new = await self.pets.Grant(Guild.id, member.id, prize["ref"], "gacha", config)
-                    Result.detail = "¡NUEVA!" if Result.new else f"+{config['pets']['xp_duplicate']} XP"
+                    Result.detail = "¡NUEVA!" if Result.new else "Carta repetida"
                 except EconomyError:
                     # Collection full: pay it out instead of losing it.
                     Amount = round(int(prize.get("amount") or 0) or config["gacha"]["cost"] * FILLER_CREDITS[rarity])
