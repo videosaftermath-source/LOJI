@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { api } from "../../api.js";
 import { BUZZ, buzz } from "../../buzz.js";
 import { goReal, useImmersive } from "../../immersive.js";
@@ -34,9 +33,10 @@ function newGame(seed, run, demo = false) {
     wheelie: 0, popups: [], dead: null, crashT: 0, stopped: false, stations: 0 };
 }
 
-export default function Cart() {
+// Opened inside the Plaza (Plaza.jsx), which stays connected behind it: onExit goes back to the square.
+export default function Cart({ me: given = null, onExit }) {
   useImmersive({ auto: true }); // on a phone, opened straight (or reloaded), it fills the screen too
-  const [me, setMe] = useState(null);
+  const [me, setMe] = useState(given);
   const [state, setState] = useState(null);
   const [error, setError] = useState(null);
   const [phase, setPhase] = useState("lobby"); // lobby, ride, station, end
@@ -52,7 +52,8 @@ export default function Cart() {
 
   useEffect(() => {
     let dead = false;
-    Promise.all([api("/plaza/me"), api("/plaza/cart")])
+    // who you are comes from the Plaza: only the ride's own state is asked here
+    Promise.all([given ? given : api("/plaza/me"), api("/plaza/cart")])
       .then(([m, s]) => { if (!dead) { setMe(m); setState(s); } })
       .catch((e) => !dead && setError(e.message));
     return () => { dead = true; };
@@ -189,7 +190,7 @@ export default function Cart() {
       <div className="ct-stage pz-stage cv-stage" ref={stage}>
         <canvas ref={canvas} aria-label="El túnel de las vías" />
         <div className="ct-tools">
-          <Link className="ct-back" to="/plaza">← Plaza</Link>
+          <button type="button" className="ct-back" onClick={onExit}>← Plaza</button>
         </div>
 
         {phase === "ride" && hud && (
@@ -247,7 +248,7 @@ export default function Cart() {
             )}
             <div className="cv-row">
               <button type="button" className="ct-buy" onClick={start} disabled={busy}>Otra vez</button>
-              <Link className="cv-off" to="/plaza">Volver a la Plaza</Link>
+              <button type="button" className="cv-off" onClick={onExit}>Volver a la Plaza</button>
             </div>
           </section>
         )}

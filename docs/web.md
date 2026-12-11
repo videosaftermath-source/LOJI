@@ -155,7 +155,8 @@ Para **apagar la web**, borra `WEB_SECRET` del `.env` y reinicia. El bot sigue f
 - La Plaza en vivo usa un Durable Object (`Plaza`, binding `PLAZA`, en `web/wrangler.jsonc` con su migración `plaza-1`); Cloudflare lo crea solo al publicar. `/api/plaza/live` es un WebSocket que no pasa por el bot. Para gastar poco del plan gratis:
   - el «ping» que mantiene viva la conexión (cada 30 s) lo contesta Cloudflare sin despertar la sala;
   - una pestaña de la Plaza escondida se desconecta al minuto y se vuelve a conectar al volver a ella;
-  - al pescar algo, la caña se baja con el mismo mensaje de la captura.
+  - al pescar algo, la caña se baja con el mismo mensaje de la captura;
+  - **todo pasa en una sola dirección, `/plaza`, como en Club Penguin**: Vías y Ramen se abren dentro de la Plaza, sin cambiar de página, y la conexión sigue abierta detrás. Entrar o salir por una puerta es un mensaje (`{t: "room"}`) por esa misma conexión, no una conexión nueva, y no vuelve a pedir tu ficha al bot. Cada sitio es una *sala* del mismo objeto: los movimientos y reacciones solo llegan a los de tu sala, y el chat a todos. Los sitios nuevos para pasear (Dojo, Casa de té) serán salas nuevas, sin gasto fijo. Los enlaces viejos `/plaza/vias` y `/plaza/ramen` llevan a `/plaza` y abren ese sitio.
 - Prueba local: arranca la API en el puerto 8080; crea `web/.dev.vars` con `WEB_SECRET=...`; ejecuta `npx wrangler dev` con una config que use `"vars": {"LOJI_API_URL": "http://127.0.0.1:8080"}` en lugar de `vpc_services`.
 
 ## Qué hay ya

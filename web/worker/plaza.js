@@ -7,10 +7,16 @@
 //   {t: "move", x, y, tx, ty}  where you are and where you're walking to (each browser finds the path itself)
 //   {t: "emote", e}           a reaction from EMOTES, or "wave"
 //   {t: "fish", s, side, fx, fy}  fishing at a pier's end (s: idle, wait, bite, reel, off); {t: "catch", f} what you caught
+//   {t: "room", r, x, y}      you went into another room (ROOMS) through the same connection, standing at x, y
 // Plaza -> browser:
 //   {t: "hi", me, people, chat}  on arrival: everyone who's here, and the last chat messages
+//   {t: "room", r, people}       you're now in room r, with these people
 //   {t: "join", p} {t: "leave", id} {t: "move", id, x, y, tx, ty} {t: "emote", id, e}
 //   {t: "say", m} {t: "delete", mids} {t: "chat", on, channel}
+//
+// Rooms: the square, its minigames and the places to walk in all share this one connection (and this one object),
+// so going through a door is one message, not a new connection. Moves, reactions and fishing reach only your
+// room; the chat reaches everyone.
 //
 // Chat messages don't come through the socket: the bot checks them (POST /api/plaza/say, or a message in the
 // Discord channel) and the Worker hands them here with POST /event. See core/city/chat.py.
@@ -20,7 +26,8 @@ const SIZE = [1024, 640];
 const MAX_PEOPLE = 60;
 const BURST = 12; // messages allowed per 4 seconds per person
 const FISH_STATES = new Set(["idle", "wait", "bite", "reel", "off"]);
-const HISTORY = 50; // chat messages kept for whoever arrives
+const HISTORY = 50;
+const ROOMS = new Set(["plaza", "vias", "ramen"]); // chat messages kept for whoever arrives
 
 const num = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : null);
 
@@ -32,11 +39,11 @@ export class Plaza {
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
-  people(except) {
+  people(except, room) {
     const out = [];
     for (const ws of this.ctx.getWebSockets()) {
       const p = ws.deserializeAttachment();
-      if (p && p.id !== except && p.ready) out.push(Public(p));
+      if (p && p.id !== except && p.ready && RoomOf(p) === room) out.push(Public(p));
     }
     return out;
   }
@@ -45,10 +52,12 @@ export class Plaza {
     try { ws.send(JSON.stringify(msg)); } catch { /* gone */ }
   }
 
-  broadcast(msg, except) {
+  // to everyone, or only to those in one room
+  broadcast(msg, except, room) {
     const text = JSON.stringify(msg);
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === except) continue;
+      if (room && RoomOf(ws.deserializeAttachment()) !== room) continue;
       try { ws.send(text); } catch { /* gone */ }
     }
   }
@@ -73,10 +82,10 @@ export class Plaza {
     this.ctx.acceptWebSocket(server);
     const spawn = [[512, 270], [470, 276], [556, 276], [430, 266], [600, 266], [512, 284]][Math.floor(Math.random() * 6)];
     const me = { id: who.id, name: String(who.name || "Alguien").slice(0, 40), v: String(who.v || ""), avatar: Url(who.avatar), pet: PetId(who.pet), x: spawn[0], y: spawn[1],
-      tx: spawn[0], ty: spawn[1], ready: true, n: 0, since: Date.now() };
+      tx: spawn[0], ty: spawn[1], room: "plaza", ready: true, n: 0, since: Date.now() };
     server.serializeAttachment(me);
-    this.send(server, { t: "hi", me: Public(me), people: this.people(me.id), chat: (await this.ctx.storage.get("chat")) || [] });
-    this.broadcast({ t: "join", p: Public(me) }, server);
+    this.send(server, { t: "hi", me: Public(me), people: this.people(me.id, "plaza"), chat: (await this.ctx.storage.get("chat")) || [] });
+    this.broadcast({ t: "join", p: Public(me) }, server, "plaza");
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -116,22 +125,35 @@ export class Plaza {
       if ([x, y, tx, ty].some((v) => v === null)) return;
       Object.assign(me, { x, y, tx, ty });
       ws.serializeAttachment(me);
-      this.broadcast({ t: "move", id: me.id, x, y, tx, ty }, ws);
+      this.broadcast({ t: "move", id: me.id, x, y, tx, ty }, ws, RoomOf(me));
     } else if (m?.t === "emote" && EMOTES.has(m.e)) {
       ws.serializeAttachment(me);
-      this.broadcast({ t: "emote", id: me.id, e: m.e }, ws);
+      this.broadcast({ t: "emote", id: me.id, e: m.e }, ws, RoomOf(me));
     } else if (m?.t === "fish" && FISH_STATES.has(m.s)) {
       // fishing at the end of a pier: others see the rod, the float and the fight
       const side = m.side === "left" ? "left" : "right";
       const fx = num(m.fx, SIZE[0]), fy = num(m.fy, SIZE[1]);
       me.fish = m.s === "off" ? null : { s: m.s, side, fx, fy };
       ws.serializeAttachment(me);
-      this.broadcast({ t: "fish", id: me.id, s: m.s, side, fx, fy }, ws);
+      this.broadcast({ t: "fish", id: me.id, s: m.s, side, fx, fy }, ws, RoomOf(me));
     } else if (m?.t === "catch" && typeof m.f === "string") {
       // a catch also puts the rod back up (one message instead of two)
       if (me.fish) me.fish = { ...me.fish, s: "idle", fx: null, fy: null };
       ws.serializeAttachment(me);
-      this.broadcast({ t: "catch", id: me.id, f: m.f.slice(0, 48) }, ws);
+      this.broadcast({ t: "catch", id: me.id, f: m.f.slice(0, 48) }, ws, RoomOf(me));
+    } else if (m?.t === "room" && ROOMS.has(m.r)) {
+      // through a door: the old room sees you leave, the new one sees you arrive
+      const from = RoomOf(me);
+      const x = num(m.x, SIZE[0]), y = num(m.y, SIZE[1]);
+      if (x !== null && y !== null) Object.assign(me, { x, y, tx: x, ty: y });
+      me.room = m.r;
+      me.fish = null;
+      ws.serializeAttachment(me);
+      if (from !== m.r) {
+        this.broadcast({ t: "leave", id: me.id }, ws, from);
+        this.broadcast({ t: "join", p: Public(me) }, ws, m.r);
+      }
+      this.send(ws, { t: "room", r: m.r, people: this.people(me.id, m.r) });
     } else if (m?.t === "ping") {
       ws.serializeAttachment(me);
       this.send(ws, { t: "pong" });
@@ -152,9 +174,13 @@ export class Plaza {
     ws.serializeAttachment(null);
     // the same person may still be here in a newer window
     const still = this.ctx.getWebSockets().some((o) => o !== ws && o.deserializeAttachment()?.id === me.id);
-    if (!still) this.broadcast({ t: "leave", id: me.id }, ws);
+    if (!still) this.broadcast({ t: "leave", id: me.id }, ws, RoomOf(me));
     try { ws.close(1000, "bye"); } catch { /* already closed */ }
   }
+}
+
+function RoomOf(p) {
+  return p?.room || "plaza";
 }
 
 // The pet walking with someone (core/city/companions.py): a plain id, or nothing

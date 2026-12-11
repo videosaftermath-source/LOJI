@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../../api.js";
 import { useMe } from "../../App.jsx";
 import Money from "../../components/Money.jsx";
@@ -11,6 +11,8 @@ import { MINI, findPath, frame, goTo, loadMap, person, picOf, sheetOf, step, wra
 import "../staff/staff.css";
 import "../city/city.css";
 import Fishing from "./Fishing.jsx";
+import Cart from "./Cart.jsx";
+import Ramen from "./Ramen.jsx";
 import { drawPet, follow, loadPets, petsReady } from "../city/pets.js";
 import "./plaza.css";
 
@@ -22,6 +24,10 @@ const CHAT_MAX = 200;
 const TOAST = 4500; // ms a new message shows at the top while the chat is closed (immersive mode)
 const TIP = "loji:install-tip"; // you closed the "install it as an app" card
 const SEA_H = 24; // the bottom 24 px of the map are open water, below the piers
+
+// Places behind a door that open right here, without leaving /plaza: the live connection stays open behind them
+// and going in or out is one message through it (see web/worker/plaza.js, rooms). Other doors go to other pages.
+const SCENES = { "/plaza/vias": "vias", "/plaza/ramen": "ramen" };
 
 // Socket states shown in the corner
 const STATUS = {
@@ -57,6 +63,12 @@ export default function Plaza() {
   const openRef = useRef(chatOpen);
   openRef.current = chatOpen;
   const navigate = useNavigate();
+  const location = useLocation();
+  // which room you're in: the square, or a place behind one of its doors (an old /plaza/vias link lands here too)
+  const [scene, setScene] = useState(() => (Object.values(SCENES).includes(location.state?.sala) ? location.state.sala : "plaza"));
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
+  const cameFrom = useRef(null); // the door you went in by: you come back out in front of it
   const { me: account } = useMe() || {};
   const [full, enterFull, exitFull] = useImmersive({ auto: true });
   const installKind = useInstall();
@@ -109,8 +121,14 @@ export default function Plaza() {
           if (m.me && "pet" in m.me) mine.pet = m.me.pet || null;
           setChat(m.chat || []);
           sync();
-          // tell everyone where I really am (the server picked a spot for me before it knew)
-          send({ t: "move", x: mine.x, y: mine.y, tx: mine.path.at(-1)?.[0] ?? mine.x, ty: mine.path.at(-1)?.[1] ?? mine.y });
+          // (re)connected while inside a place: back into it; else tell everyone where I really am
+          if (sceneRef.current !== "plaza") send({ t: "room", r: sceneRef.current });
+          else send({ t: "move", x: mine.x, y: mine.y, tx: mine.path.at(-1)?.[0] ?? mine.x, ty: mine.path.at(-1)?.[1] ?? mine.y });
+        } else if (m.t === "room") {
+          // through a door: who's in the room I'm in now
+          W.people = new Map([[me.id, W.me]]);
+          for (const p of m.people) { const o = person(p); W.people.set(p.id, o); if (p.tx !== p.x || p.ty !== p.y) goTo(map, o, p.tx, p.ty); }
+          sync();
         } else if (m.t === "join") {
           if (m.p.id === me.id) return;
           W.people.set(m.p.id, person(m.p)); sync();
@@ -224,6 +242,26 @@ export default function Plaza() {
     return () => window.removeEventListener("loji:keyboard", keep);
   }, []);
 
+  // through a door into a place that opens here (SCENES)
+  function enter(d) {
+    const W = world.current;
+    cameFrom.current = d;
+    W.me.path = []; W.me.walking = false;
+    setDoor(null);
+    setScene(SCENES[d.to]);
+    send({ t: "room", r: SCENES[d.to] });
+  }
+
+  // back out onto the square, in front of the door you went in by
+  function leaveScene() {
+    const W = world.current, d = cameFrom.current || map?.doors.find((x) => SCENES[x.to] === sceneRef.current);
+    if (W.me && d) {
+      W.me.x = Math.round(d.x + d.w / 2); W.me.y = Math.round(d.y + d.h - 2); W.me.path = []; W.me.walking = false; W.me.dir = "down";
+    }
+    setScene("plaza");
+    if (W.me) send({ t: "room", r: "plaza", x: Math.round(W.me.x), y: Math.round(W.me.y) });
+  }
+
   function startFishing(i) {
     const W = world.current;
     const [x, y] = map.fishing[i];
@@ -271,7 +309,7 @@ export default function Plaza() {
         if (p.say && (p.say.t -= dt) <= 0) p.say = null;
       }
       if (W.mark && (W.mark.t -= dt) <= 0) W.mark = null;
-      draw(ctx, cv, W, map);
+      if (sceneRef.current === "plaza") draw(ctx, cv, W, map); // nothing to draw while you're inside a place
       // the door you're standing at
       const d = W.me && map.doors.find((d) => W.me.x > d.x - 6 && W.me.x < d.x + d.w + 6 && W.me.y > d.y - 6 && W.me.y < d.y + d.h + 16);
       if (d !== doorShown) { doorShown = d; setDoor(d || null); if (d) buzz(BUZZ.tick); }
@@ -322,7 +360,10 @@ export default function Plaza() {
   );
   const closeTip = () => { localStorage.setItem(TIP, "1"); setTip(false); };
   return (
-    <div className={`sx ct pz${full ? " pz-full" : ""}`}>
+    <>
+    {scene === "vias" && <Cart me={me} onExit={leaveScene} />}
+    {scene === "ramen" && <Ramen onExit={leaveScene} />}
+    <div className={`sx ct pz${full ? " pz-full" : ""}`} style={scene === "plaza" ? undefined : { display: "none" }}>
       {!full && <header className="ct-head">
         <div>
           <span className="eyebrow">Ciudad del Sótano</span>
@@ -392,7 +433,7 @@ export default function Plaza() {
           <div className="pz-door">
             <span className="pz-door-icon" aria-hidden>{door.icon}</span>
             <b>{door.label}</b>
-            {door.to ? <button type="button" className="ct-buy" onClick={() => navigate(door.to)}>Entrar</button> : <span className="ct-muted">Muy pronto</span>}
+            {door.to ? <button type="button" className="ct-buy" onClick={() => (SCENES[door.to] ? enter(door) : navigate(door.to))}>Entrar</button> : <span className="ct-muted">Muy pronto</span>}
           </div>
         )}
         <div className="pz-react" hidden={!!fishing}>
@@ -437,6 +478,7 @@ export default function Plaza() {
         )}
       </div>
     </div>
+    </>
   );
 }
 

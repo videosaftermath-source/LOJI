@@ -163,7 +163,7 @@ Al final de los dos muelles del puerto puedes pescar («Pescar» cuando llegas a
 
 ### Las vías del Sótano
 
-En la calle de la Plaza hay una boca de mina (el letrero 隧道). «Entrar» lleva a `/plaza/vias`: bajas en vagoneta por
+En la calle de la Plaza hay una boca de mina (el letrero 隧道). «Entrar» abre Las vías dentro de la misma Plaza (sin cambiar de dirección ni cortar la conexión en vivo): bajas en vagoneta por
 los túneles, visto desde detrás, con tu avatar dentro.
 
 - **Curvas:** antes de cada una parpadea un farol rojo con flecha. Inclínate hacia ese lado (← →, o los botones ◀ ▶)
@@ -184,7 +184,7 @@ los túneles, visto desde detrás, con tu avatar dentro.
 
 ### El puesto de ramen
 
-El puesto de fideos de la Plaza (面汤) abre la cocina: `/plaza/ramen`. Los cuencos llegan por una cinta y en la
+El puesto de fideos de la Plaza (面汤) abre la cocina, dentro de la misma Plaza. Los cuencos llegan por una cinta y en la
 pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings dobles).
 
 - **Cocinar:** toca (o arrastra al cuenco) el caldo de las ollas y los ingredientes de las bandejas. Con teclado,
@@ -248,7 +248,7 @@ pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings doble
   dibuja los mini avatares (16×28, 4 direcciones × quieto, paso, paso, saludo) a partir del look: rutas
   `/api/plaza/me` y `/api/plaza/mini/{id}.png`. Lo «en vivo» es un Durable Object de Cloudflare (`web/worker/plaza.js`,
   ruta `/api/plaza/live`, WebSocket): el Worker pregunta al bot quién eres y el objeto reenvía a los demás hacia dónde
-  caminas y tus reacciones. Cada navegador calcula el camino (A*, `web/src/pages/plaza/engine.js`).
+  caminas y tus reacciones, solo a los de tu misma sala (la Plaza, Vías, Ramen…; ver `ROOMS`). Cada navegador calcula el camino (A*, `web/src/pages/plaza/engine.js`).
 - Los compañeros: `core/city/companions.py` (catálogo, precio, grupos, colección `city_companions`); rutas
   `GET /api/city/pets` y `POST /api/city/pets/{buy,use}`; la mascota sale en `/api/plaza/me` (`pet`) y en la casa
   (`pets`). Los dibujos (`web/public/pets/sheet.png` + `atlas.json`, versión grande y mini) salen de

@@ -33,8 +33,6 @@ import CityAvatar from "./pages/city/Avatar.jsx";
 import PetsTab from "./pages/pets/Pets.jsx";
 import Plaza from "./pages/plaza/Plaza.jsx";
 import { leaveOutside } from "./immersive.js";
-import CartRide from "./pages/plaza/Cart.jsx";
-import RamenStall from "./pages/plaza/Ramen.jsx";
 
 const MeContext = createContext(null);
 export const useMe = () => useContext(MeContext);
@@ -199,8 +197,9 @@ export default function App() {
               <Route path="/ciudad/mascotas" element={<Navigate to="/mascotas?ver=companeros" replace />} />
               <Route path="/mascotas" element={<PetsTab />} />
               <Route path="/plaza" element={<Plaza />} />
-              <Route path="/plaza/vias" element={<CartRide />} />
-              <Route path="/plaza/ramen" element={<RamenStall />} />
+              {/* old links: these open inside the Plaza now, at the one address */}
+              <Route path="/plaza/vias" element={<Navigate to="/plaza" replace state={{ sala: "vias" }} />} />
+              <Route path="/plaza/ramen" element={<Navigate to="/plaza" replace state={{ sala: "ramen" }} />} />
               <Route path="/staff" element={me.access.staff ? <Staff /> : <Soon title="Solo staff" text="Esta sección es para el staff del servidor." />} />
               <Route path="*" element={<Soon title="No encontrado" text="Esta página no existe." />} />
             </Routes>

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { api } from "../../api.js";
 import { goReal, useImmersive } from "../../immersive.js";
 import { ramenSfx } from "../../sound.js";
@@ -47,7 +46,8 @@ function hitTest(x, y) {
   return null;
 }
 
-export default function Ramen() {
+// Opened inside the Plaza (Plaza.jsx), which stays connected behind it: onExit goes back to the square.
+export default function Ramen({ onExit }) {
   useImmersive({ auto: true }); // on a phone, opened straight (or reloaded), it fills the screen too
   const [state, setState] = useState(null);
   const [error, setError] = useState(null);
@@ -196,7 +196,7 @@ export default function Ramen() {
           <canvas ref={canvas} aria-label="La cocina del puesto de ramen" onPointerDown={onDown} onPointerMove={onMove}
             onPointerUp={onUp} onPointerCancel={() => game.current && (game.current.drag = null)} />
           <div className="rm-tools">
-            <Link className="ct-back" to="/plaza">← Plaza</Link>
+            <button type="button" className="ct-back" onClick={onExit}>← Plaza</button>
             {phase === "play" && <button type="button" className="ct-back" onClick={finish}>Terminar turno</button>}
           </div>
           {phase === "play" && hud && <Order hud={hud} className="rm-board" />}
@@ -253,7 +253,7 @@ export default function Ramen() {
             )}
             <div className="cv-row">
               <button type="button" className="ct-buy" onClick={start} disabled={busy}>Otro turno</button>
-              <Link className="cv-off" to="/plaza">Volver a la Plaza</Link>
+              <button type="button" className="cv-off" onClick={onExit}>Volver a la Plaza</button>
             </div>
           </section>
         )}
