@@ -353,9 +353,9 @@ function sample(url, { vol = 1, rate = 1 } = {}) {
 }
 
 // Atrapabolsas (web/public/plaza/sacos_sfx/): the sack landing on your head, put on the shelf, «splop» on the floor,
-// the hit, and the iron teapot and the vase hitting the stones
+// the hit, the iron teapot, the vase and the bonsai hitting the stones, and «boing» for a life back
 const SACKS = "/plaza/sacos_sfx/";
-const SACK_SOUNDS = ["land", "place", "splop", "toonhit", "anvil", "vase"];
+const SACK_SOUNDS = ["land", "place", "splop", "toonhit", "anvil", "vase", "fish", "boing"];
 const vary = () => 0.94 + Math.random() * 0.12; // the same sound many times in a row: a little higher or lower each time
 
 export const sacksSfx = {
@@ -377,7 +377,7 @@ export const sacksSfx = {
     noise({ dur: 0.1, vol: 0.08, freq: 300, q: 0.8, type: "lowpass" });
   },
   fall(kind) { // something to dodge hits the stones
-    const file = { tetera: "anvil", jarron: "vase" }[kind];
+    const file = { tetera: "anvil", jarron: "vase", maceta: "fish" }[kind];
     if ((file && sample(`${SACKS}${file}.wav`, { vol: 0.8, rate: vary() })) || !ready()) return;
     noise({ dur: 0.12, vol: 0.1, freq: 380, q: 0.8, type: "lowpass" });
   },
@@ -388,8 +388,8 @@ export const sacksSfx = {
     tone({ freq: 196, type: "square", start: 0.05, dur: 0.16, vol: 0.06 });
     tone({ freq: 131, type: "square", start: 0.2, dur: 0.3, vol: 0.06 });
   },
-  peach() { // a life back
-    if (!ready()) return;
+  peach() { // a life back: boing
+    if (sample(`${SACKS}boing.wav`, { vol: 1 }) || !ready()) return;
     ["E5", "G5", "C6"].forEach((n, i) => tone({ freq: NOTES[n], type: "triangle", start: i * 0.07, dur: 0.2, vol: 0.11 }));
   },
   cart() { // a cart unloaded
