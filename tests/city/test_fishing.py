@@ -45,7 +45,7 @@ def test_the_catalog_is_sound():
     for R in F.RARITY:  # by day and by night there's always something of every rarity
         assert any(F.FISH[I][1] == R and F.FISH[I][4] != "noche" for I in F.ORDER)
         assert any(F.FISH[I][1] == R and F.FISH[I][4] != "dia" for I in F.ORDER)
-    assert [F.RODS[L]["price"] for L in (2, 3)] == [1000, 1500]
+    assert [F.RODS[L]["price"] for L in (2, 3)] == [1500, 2000]
     assert [F.RODS[L]["cap"] for L in (1, 2, 3)] == [1500, 2000, 2500]
 
 
@@ -134,9 +134,9 @@ def test_a_new_day_resets_the_limit():
 
 
 def test_rod_upgrades_cost_coins_and_raise_the_limit():
-    fishing, db, _ = Setup(balance=3000)
+    fishing, db, _ = Setup(balance=4000)
     S = Run(fishing.Upgrade(G, 1))
-    assert S["rod"]["level"] == 2 and S["cap"] == 2000 and Balance(db, 1) == 2000
+    assert S["rod"]["level"] == 2 and S["cap"] == 2000 and Balance(db, 1) == 2500
     S = Run(fishing.Upgrade(G, 1))
     assert S["rod"]["level"] == 3 and S["cap"] == 2500 and Balance(db, 1) == 500 and S["next"] is None
     with pytest.raises(CityError, match="máximo"):

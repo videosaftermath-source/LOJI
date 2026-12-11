@@ -26,11 +26,11 @@ def test_prices_follow_the_lines():
         if Line in ("inicial", "exclusivo"):
             assert Price == 0
         elif Slot == "shoes":
-            assert Price == 500, Id
+            assert Price == 600, Id
         elif Line == "lujo":
-            assert Slot == "outfit" and Price == 10_000
+            assert Slot == "outfit" and Price == 11_500
         else:
-            assert 1000 <= Price <= 5000, Id
+            assert 1150 <= Price <= 5750, Id
 
 
 def Setup(balance=50_000):
@@ -62,7 +62,7 @@ def test_free_changes_and_buying_clothes():
         assert e.status == 403
     Run(W.Buy(G, 1, "chaqueta-tang", False))
     Run(W.Buy(G, 1, "smoking-noir", False))
-    assert Balance(db, 1) == 50_000 - 5000 - 10_000
+    assert Balance(db, 1) == 50_000 - 5750 - 11_500
     L = Run(W.SetLook(G, 1, {"outfit": "smoking-noir"}, False))["look"]
     assert L["outfit"] == "smoking-noir"
     L = Run(W.SetLook(G, 1, {"top": "chaqueta-tang"}, False))["look"]
@@ -93,8 +93,8 @@ def test_website_avatar_and_the_owner_in_the_house():
     Rich(db, 1)
     D = client.get("/api/city/avatar").json()
     assert D["look"]["body"] in ("a", "b") and D["options"]["hair"]["afro"] == "Afro" and not D["booster"]
-    assert any(C["id"] == "vestido-barroco" and C["price"] == 10_000 for C in D["catalog"])
-    assert client.post("/api/city/avatar/buy", json={"item": "zapatillas-blancas"}).json()["balance"] == 20_000 - 500
+    assert any(C["id"] == "vestido-barroco" and C["price"] == 11_500 for C in D["catalog"])
+    assert client.post("/api/city/avatar/buy", json={"item": "zapatillas-blancas"}).json()["balance"] == 20_000 - 600
     R_ = client.post("/api/city/avatar/look", json={"shoes": "zapatillas-blancas", "hair_color": "azul"})
     assert R_.status_code == 200 and R_.json()["look"]["shoes"] == "zapatillas-blancas"
     assert client.post("/api/city/avatar/look", json={"skin": "verde"}).status_code == 400

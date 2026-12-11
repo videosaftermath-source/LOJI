@@ -89,7 +89,7 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 
 ## Compañeros (mascotas)
 
-- Pestaña «Compañeros» dentro de la página **Mascotas** (`/mascotas?ver=companeros`; el enlace viejo `/ciudad/mascotas` lleva ahí). Cada una tiene una frase de lore. Hay 23 y **todas cuestan 3.500 monedas**; se compran una vez y son tuyas.
+- Pestaña «Compañeros» dentro de la página **Mascotas** (`/mascotas?ver=companeros`; el enlace viejo `/ciudad/mascotas` lleva ahí). Cada una tiene una frase de lore. Hay 23 y **todas cuestan 4.000 monedas**; se compran una vez y son tuyas.
   Son solo de adorno.
 - **Para todos** (10), **Boosters** (5) y **VIP** (8). Si dejas de ser booster o VIP, la mascota sigue siendo tuya
   pero se queda en casa hasta que vuelvas a serlo.
@@ -156,7 +156,7 @@ Al final de los dos muelles del puerto puedes pescar («Pescar» cuando llegas a
 - Los épicos y legendarios pelean algo más fuerte que el resto.
 - Algunos peces solo salen de día o de noche (según el ☀/☾ que tengas puesto).
 - Los épicos y legendarios se anuncian en el chat de la Plaza (y en Discord, si está unido).
-- **Caña:** una para todos. Nivel 2 por 1.000 monedas, nivel 3 por 1.500. Cada nivel agranda la zona verde, hace que
+- **Caña:** una para todos. Nivel 2 por 1.500 monedas, nivel 3 por 2.000. Cada nivel agranda la zona verde, hace que
   piquen antes y sube lo que puedes vender al día: 1.500, 2.000 y 2.500 monedas. Lo que no cabe se queda en la cesta
   para el día siguiente (el día es el de la economía, `activity.utc_offset`). Las cañas se pagan con monedas.
 - Los demás te ven pescando: la caña, el flotador, la pelea y lo que sacas.

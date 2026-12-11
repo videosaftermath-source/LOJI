@@ -30,8 +30,8 @@ BASKET_MAX = 30
 # level: (price to reach it, daily coin limit, share of the fight bar your zone covers, wait for a bite (s), bite window (s))
 RODS = {
     1: {"price": 0, "cap": 1500, "zone": 0.32, "wait": (1.5, 4.5), "window": 1.8, "name": "Caña de bambú"},
-    2: {"price": 1000, "cap": 2000, "zone": 0.37, "wait": (1.2, 3.5), "window": 2.0, "name": "Caña de roble"},
-    3: {"price": 1500, "cap": 2500, "zone": 0.42, "wait": (1.0, 2.5), "window": 2.2, "name": "Caña de laca roja"},
+    2: {"price": 1500, "cap": 2000, "zone": 0.37, "wait": (1.2, 3.5), "window": 2.0, "name": "Caña de roble"},
+    3: {"price": 2000, "cap": 2500, "zone": 0.42, "wait": (1.0, 2.5), "window": 2.2, "name": "Caña de laca roja"},
 }
 
 RARITY = {  # weight in shallow water, weight in deep water, and how the fight feels
