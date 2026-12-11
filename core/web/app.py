@@ -84,6 +84,7 @@ class Backend:
         fishing=None,
         cart=None,
         ramen=None,
+        sacks=None,
         tea=None,
         medals=None,
         card=None,
@@ -107,6 +108,7 @@ class Backend:
         self.fishing = fishing  # core.city.fishing.Fishing (fishing at the ends of the piers)
         self.cart = cart  # core.city.cart.Cart (las vías del Sótano, the mine cart ride)
         self.ramen = ramen  # core.city.ramen.Ramen (el puesto de ramen)
+        self.sacks = sacks  # core.city.sacks.Sacks (Atrapabolsas, en la Casa de té)
         self.tea = tea  # core.city.tea.TeaHouse (la Casa de té de Xiao Yue)
 
 
@@ -702,6 +704,26 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
             return await CityCall(lambda: Ramen().Start(Member.guild.id, Member.id))
         if action == "finish":
             return await CityCall(lambda: Ramen().Finish(Member.guild.id, Member.id, Data.get("shift"), Data.get("log")))
+        raise HTTPException(404, "No encontrado")
+
+    def Sacks():
+        if not backend.sacks:
+            raise HTTPException(503, "Atrapabolsas no está disponible.")
+        return backend.sacks
+
+    @app.get("/api/plaza/sacks")
+    async def SacksState(request: Request):
+        Member = await CurrentMember(request)
+        return await Sacks().State(Member.guild.id, Member.id)
+
+    @app.post("/api/plaza/sacks/{action}")
+    async def SacksAction(request: Request, action: str):
+        Member = await CurrentMember(request)
+        Data = await Body(request)
+        if action == "start":
+            return await CityCall(lambda: Sacks().Start(Member.guild.id, Member.id))
+        if action == "finish":
+            return await CityCall(lambda: Sacks().Finish(Member.guild.id, Member.id, Data.get("game"), Data.get("log")))
         raise HTTPException(404, "No encontrado")
 
     def Tea():

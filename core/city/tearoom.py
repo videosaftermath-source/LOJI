@@ -411,7 +411,7 @@ def front_lounge():
             for a in range(0, 360, 60):
                 P(x + int(5 * np.cos(np.radians(a))), y - 6 + int(2 * np.sin(np.radians(a))), (200, 140, 50))
             R(x - 1, y - 3, x + 2, y, TEAK[0])
-    # the right corner (a minigame will live here): a sofa, a low table, sacks of tea
+    # the right corner: Atrapabolsas, the minigame. A sofa, a low table, sacks of tea and a sign with the game on it
     with prop(370, 202, 462, 236, base=234, block=(366, 214, 466, 236)):
         cushion_sofa(376, 234, 80)
     with prop(394, 250, 444, 276, base=274, block=(392, 262, 446, 276)):
@@ -423,6 +423,19 @@ def front_lounge():
         sack(442, 316); sack(458, 314)
     with prop(462, 196, 480, 246, base=244, block=(462, 226, 480, 246)):
         plant(471, 244)
+    with prop(344, 222, 366, 262, base=260, block=(346, 252, 364, 262)):
+        game_sign(355, 260)
+    DOORS.append({"x": 340, "y": 236, "w": 120, "h": 24, "to": "/plaza/sacos", "label": "Atrapabolsas", "icon": "🎒"})
+
+
+def game_sign(cx, y):
+    """A standing board for Atrapabolsas: a sack of tea falling into open hands, on paper, under a red top."""
+    R(cx - 1, y - 12, cx + 1, y, TEAK[0]); R(cx - 6, y - 2, cx + 6, y, TEAK[1])                 # post and foot
+    R(cx - 10, y - 36, cx + 10, y - 12, TEAK[1]); R(cx - 9, y - 35, cx + 9, y - 13, PAPER[2])  # the board
+    R(cx - 10, y - 38, cx + 10, y - 35, RED[1]); R(cx - 10, y - 38, cx + 10, y - 37, RED[2])
+    sack(cx - 8, y - 20)
+    for dx in (-6, 5):                                                                            # the hands
+        R(cx + dx, y - 17, cx + dx + 3, y - 15, (230, 190, 160)); P(cx + dx + (0 if dx < 0 else 2), y - 18, (230, 190, 160))
 
 
 def Build():

@@ -12,6 +12,7 @@ import "../staff/staff.css";
 import "../city/city.css";
 import Fishing from "./Fishing.jsx";
 import Cart from "./Cart.jsx";
+import Sacks from "./Sacks.jsx";
 import Ramen from "./Ramen.jsx";
 import TeaShop, { drawTea } from "./Tea.jsx";
 import { drawPet, follow, loadPets, petsReady } from "../city/pets.js";
@@ -29,7 +30,9 @@ const SEA_H = 24; // the bottom 24 px of the map are open water, below the piers
 
 // Places behind a door that open right here, without leaving /plaza: the live connection stays open behind them
 // and going in or out is one message through it (see web/worker/plaza.js, rooms). Other doors go to other pages.
-const SCENES = { "/plaza/vias": "vias", "/plaza/ramen": "ramen", "/plaza/te": "te" };
+const SCENES = { "/plaza/vias": "vias", "/plaza/ramen": "ramen", "/plaza/te": "te", "/plaza/sacos": "sacos" };
+// Minigames inside a room: you come back out into that room, not onto the square.
+const INSIDE = { sacos: "te" };
 // Rooms you walk around in (with others), drawn here like the square: their map's folder and file.
 const ROOMS = { te: ["/plaza/te", "room.json", "Casa de té", "en la Casa de té"] };
 
@@ -297,15 +300,22 @@ export default function Plaza() {
     send({ t: "room", r: scene, x, y });
   }, [scene, map]);
 
-  // back out onto the square, in front of the door you went in by
+  // back out onto the square (or into the room the minigame is in), in front of the door you went in by
   function leaveScene() {
-    const W = world.current, d = cameFrom.current || plaza?.doors.find((x) => SCENES[x.to] === sceneRef.current);
+    const back = INSIDE[sceneRef.current] || "plaza";
+    const doors = back === "plaza" ? plaza?.doors : rooms[back]?.doors;
+    const W = world.current, d = cameFrom.current || doors?.find((x) => SCENES[x.to] === sceneRef.current);
     if (W.me && d) {
       W.me.x = Math.round(d.x + d.w / 2); W.me.y = Math.round(d.y + d.h - 2); W.me.path = []; W.me.walking = false; W.me.dir = "down";
     }
+    cameFrom.current = null;
     setTeaOpen(false); setDoor(null);
-    setScene("plaza");
-    if (W.me) { W.me.room = "plaza"; send({ t: "room", r: "plaza", x: Math.round(W.me.x), y: Math.round(W.me.y) }); }
+    setScene(back);
+    if (W.me) {
+      W.me.room = back;
+      if (back !== "plaza") W.people = new Map([[W.me.id, W.me]]);
+      send({ t: "room", r: back, x: Math.round(W.me.x), y: Math.round(W.me.y) });
+    }
   }
 
   function startFishing(i) {
@@ -410,6 +420,7 @@ export default function Plaza() {
     <>
     {scene === "vias" && <Cart me={me} onExit={leaveScene} />}
     {scene === "ramen" && <Ramen onExit={leaveScene} />}
+    {scene === "sacos" && <Sacks me={me} onExit={leaveScene} />}
     <div className={`sx ct pz${full ? " pz-full" : ""}`} style={scene === "plaza" || ROOMS[scene] ? undefined : { display: "none" }}>
       {!full && <header className="ct-head">
         <div>

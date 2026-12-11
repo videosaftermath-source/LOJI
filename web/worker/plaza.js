@@ -28,7 +28,7 @@ const MAX_PEOPLE = 60;
 const BURST = 12; // messages allowed per 4 seconds per person
 const FISH_STATES = new Set(["idle", "wait", "bite", "reel", "off"]);
 const HISTORY = 50;
-const ROOMS = new Set(["plaza", "vias", "ramen", "te"]); // chat messages kept for whoever arrives
+const ROOMS = new Set(["plaza", "vias", "ramen", "te", "sacos"]); // chat messages kept for whoever arrives
 
 const num = (v, max) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : null);
 

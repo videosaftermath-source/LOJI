@@ -327,6 +327,43 @@ export const ramenSfx = {
   },
 };
 
+// Atrapabolsas: sacks caught and shelved, a knock, a peach, a cart unloaded.
+export const sacksSfx = {
+  catch() { // a sack lands on the stack
+    if (!ready()) return;
+    noise({ dur: 0.08, vol: 0.14, freq: 420, q: 0.9, type: "lowpass" });
+    tone({ freq: 220 + Math.random() * 40, type: "sine", dur: 0.08, vol: 0.1, slide: 150 });
+  },
+  shelve() { // one onto the shelf
+    if (!ready()) return;
+    tone({ freq: NOTES.C5 * (1 + Math.random() * 0.05), type: "triangle", dur: 0.07, vol: 0.08 });
+    noise({ dur: 0.05, vol: 0.06, freq: 700, q: 1, type: "lowpass" });
+  },
+  thud() { // a sack missed, on the stones
+    if (!ready()) return;
+    noise({ dur: 0.1, vol: 0.08, freq: 300, q: 0.8, type: "lowpass" });
+  },
+  hurt() { // hit, or too many sacks
+    if (!ready()) return;
+    noise({ dur: 0.25, vol: 0.2, freq: 260, q: 0.7, type: "lowpass" });
+    tone({ freq: 196, type: "square", start: 0.05, dur: 0.16, vol: 0.06 });
+    tone({ freq: 131, type: "square", start: 0.2, dur: 0.3, vol: 0.06 });
+  },
+  peach() {
+    if (!ready()) return;
+    ["E5", "G5", "C6"].forEach((n, i) => tone({ freq: NOTES[n], type: "triangle", start: i * 0.07, dur: 0.2, vol: 0.11 }));
+  },
+  cart() { // a cart unloaded
+    if (!ready()) return;
+    ["C5", "E5", "G5", "C6"].forEach((n, i) => tone({ freq: NOTES[n], type: "triangle", start: i * 0.09, dur: 0.3, vol: 0.12 }));
+    coins(0.36, 4);
+  },
+  start() {
+    if (!ready()) return;
+    ["G5", "C6"].forEach((n, i) => tone({ freq: NOTES[n], type: "triangle", start: i * 0.12, dur: 0.35, vol: 0.13 }));
+  },
+};
+
 function coins(start, count) {
   for (let i = 0; i < count; i++) {
     const s = start + i * 0.06 + Math.random() * 0.03;

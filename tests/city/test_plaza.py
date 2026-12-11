@@ -48,13 +48,16 @@ def test_the_tea_house_is_a_room_you_can_walk_in():
     from core.city import tearoom as TR
 
     _, D = TR.Build()
-    assert D["size"] == [480, 320] and {d["to"] for d in D["doors"]} == {"plaza", "npc:xiaoyue"}
+    assert D["size"] == [480, 320] and {d["to"] for d in D["doors"]} == {"plaza", "npc:xiaoyue", "/plaza/sacos"}
     for x, y in D["spawn"]:
         assert P.Walkable(D, x, y)
     # in front of Xiao Yue's bar you can stand; behind it, only she can
     Bar = next(d for d in D["doors"] if d["to"] == "npc:xiaoyue")
     assert P.Walkable(D, Bar["x"] + Bar["w"] // 2, Bar["y"] + Bar["h"] - 4)
     assert not P.Walkable(D, D["npcs"][0]["x"], D["npcs"][0]["y"])
+    # Atrapabolsas, in the corner on the right: you can stand at it
+    Game = next(d for d in D["doors"] if d["to"] == "/plaza/sacos")
+    assert P.Walkable(D, Game["x"] + Game["w"] // 2, Game["y"] + Game["h"] // 2)
 
 
 def test_mini_sheet_is_four_directions_by_four_frames():
