@@ -390,8 +390,10 @@ export default function Plaza() {
     const r = canvas.current.getBoundingClientRect();
     const k = W.scale / W.dpr;
     let x = W.cam.x + (ev.clientX - r.left) / k, y = W.cam.y + (ev.clientY - r.top) / k;
-    // a tap on a shop's front walks you to its door
-    const d = map.doors.find((d) => x > d.x && x < d.x + d.w && y > d.y - 90 && y < d.y + d.h);
+    // a tap on a shop's front walks you to its door; inside a room only on the door itself (or on the NPC, standing
+    // behind its counter), so a tap on the wall or the sofa doesn't take you to the nearest door
+    const front = (d) => (scene === "plaza" ? 90 : d.to.startsWith("npc:") ? 60 : 6);
+    const d = map.doors.find((d) => x > d.x && x < d.x + d.w && y > d.y - front(d) && y < d.y + d.h);
     if (d) { x = d.x + d.w / 2; y = d.y + d.h - 2; }
     const path = findPath(map, W.me.x, W.me.y, x, y);
     if (!path.length) return;

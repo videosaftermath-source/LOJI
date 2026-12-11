@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { NavLink, Route, Routes, useSearchParams, Link, useLocation, useNavigate, Navigate } from "react-router-dom";
 import { api, login, LOGIN_URL } from "./api.js";
 import { musicFor } from "./music.js";
@@ -54,8 +54,30 @@ function Nav({ me }) {
     ["/vip", "VIP", Icon.vip],
   ];
   if (me.access.staff) items.push(["/staff", "Staff", Icon.staff]);
+  // on a narrow phone the bar at the bottom doesn't fit: it slides sideways, fades at the edge that has more, and
+  // brings the section you're in into view
+  const nav = useRef(null);
+  const [edge, setEdge] = useState("");
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    const look = () => {
+      const more = el.scrollWidth - el.clientWidth;
+      setEdge(more < 2 ? "" : `${el.scrollLeft > 2 ? " fade-l" : ""}${el.scrollLeft < more - 2 ? " fade-r" : ""}`);
+    };
+    look();
+    el.addEventListener("scroll", look, { passive: true });
+    window.addEventListener("resize", look);
+    return () => { el.removeEventListener("scroll", look); window.removeEventListener("resize", look); };
+  }, [items.length]);
+  useEffect(() => {
+    const el = nav.current, a = el?.querySelector("a.active");
+    if (!a || el.scrollWidth <= el.clientWidth) return;
+    el.scrollTo({ left: a.offsetLeft - (el.clientWidth - a.offsetWidth) / 2, behavior: "smooth" });
+  }, [pathname]);
   return (
-    <nav className="side" aria-label="Secciones">
+    <nav className={`side${edge}`} aria-label="Secciones" ref={nav}>
       {items.map(([to, label, I, end]) => (
         <NavLink key={to} to={to} end={end}>
           <I className="ico" />
