@@ -13,6 +13,7 @@ import "../city/city.css";
 import Fishing from "./Fishing.jsx";
 import Cart from "./Cart.jsx";
 import Ramen from "./Ramen.jsx";
+import TeaShop, { drawTea } from "./Tea.jsx";
 import { drawPet, follow, loadPets, petsReady } from "../city/pets.js";
 import "./plaza.css";
 
@@ -27,7 +28,9 @@ const SEA_H = 24; // the bottom 24 px of the map are open water, below the piers
 
 // Places behind a door that open right here, without leaving /plaza: the live connection stays open behind them
 // and going in or out is one message through it (see web/worker/plaza.js, rooms). Other doors go to other pages.
-const SCENES = { "/plaza/vias": "vias", "/plaza/ramen": "ramen" };
+const SCENES = { "/plaza/vias": "vias", "/plaza/ramen": "ramen", "/plaza/te": "te" };
+// Rooms you walk around in (with others), drawn here like the square: their map's folder and file.
+const ROOMS = { te: ["/plaza/te", "room.json", "Casa de té", "en la Casa de té"] };
 
 // Socket states shown in the corner
 const STATUS = {
@@ -41,7 +44,8 @@ const STATUS = {
 
 export default function Plaza() {
   const [me, setMe] = useState(null);
-  const [map, setMap] = useState(null);
+  const [plaza, setPlaza] = useState(null);  // the square's map
+  const [rooms, setRooms] = useState({});     // the rooms' maps, loaded the first time you go in
   const [error, setError] = useState(null);
   const [night, setNight] = useNight();
   const [status, setStatus] = useState("connecting");
@@ -69,6 +73,10 @@ export default function Plaza() {
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
   const cameFrom = useRef(null); // the door you went in by: you come back out in front of it
+  const [teaOpen, setTeaOpen] = useState(false);
+  const map = ROOMS[scene] ? rooms[scene] || null : plaza; // the map you're walking on now
+  const mapRef = useRef(map);
+  mapRef.current = map;
   const { me: account } = useMe() || {};
   const [full, enterFull, exitFull] = useImmersive({ auto: true });
   const installKind = useInstall();
@@ -88,15 +96,16 @@ export default function Plaza() {
     let dead = false;
     loadPets().catch(() => {}); // the pets are an extra: the Plaza opens without them
     Promise.all([api("/plaza/me"), loadMap()])
-      .then(([m, data]) => { if (!dead) { setMe(m); setMap(data); setChatOn(m.chat || { on: false }); } })
+      .then(([m, data]) => { if (!dead) { setMe(m); setPlaza(data); setChatOn(m.chat || { on: false }); } })
       .catch((e) => !dead && setError(e.message || "No se pudo abrir la Plaza."));
     return () => { dead = true; };
   }, []);
 
   // ---------------- the live room ----------------
   useEffect(() => {
-    if (!me || !map) return;
+    if (!me || !plaza) return;
     const W = world.current;
+    const map = plaza;
     const spawn = map.spawn[Math.floor(Math.random() * map.spawn.length)];
     W.me = person({ ...me, x: spawn[0], y: spawn[1] });
     W.people = new Map([[me.id, W.me]]);
@@ -116,18 +125,21 @@ export default function Plaza() {
           setStatus("live");
           const mine = W.me;
           W.people = new Map([[me.id, mine]]);
-          for (const p of m.people) { const o = person(p); W.people.set(p.id, o); if (p.tx !== p.x || p.ty !== p.y) goTo(map, o, p.tx, p.ty); }
+          for (const p of m.people) { const o = person(p); W.people.set(p.id, o); if (p.tx !== p.x || p.ty !== p.y) goTo(mapRef.current, o, p.tx, p.ty); }
           if (m.me?.avatar) mine.avatar = m.me.avatar;
           if (m.me && "pet" in m.me) mine.pet = m.me.pet || null;
           setChat(m.chat || []);
           sync();
           // (re)connected while inside a place: back into it; else tell everyone where I really am
-          if (sceneRef.current !== "plaza") send({ t: "room", r: sceneRef.current });
+          if (sceneRef.current !== "plaza") {
+            const r = sceneRef.current, inside = W.me.room === r && ROOMS[r];
+            send(inside ? { t: "room", r, x: Math.round(mine.x), y: Math.round(mine.y) } : { t: "room", r });
+          }
           else send({ t: "move", x: mine.x, y: mine.y, tx: mine.path.at(-1)?.[0] ?? mine.x, ty: mine.path.at(-1)?.[1] ?? mine.y });
         } else if (m.t === "room") {
           // through a door: who's in the room I'm in now
           W.people = new Map([[me.id, W.me]]);
-          for (const p of m.people) { const o = person(p); W.people.set(p.id, o); if (p.tx !== p.x || p.ty !== p.y) goTo(map, o, p.tx, p.ty); }
+          for (const p of m.people) { const o = person(p); W.people.set(p.id, o); if (p.tx !== p.x || p.ty !== p.y) goTo(mapRef.current, o, p.tx, p.ty); }
           sync();
         } else if (m.t === "join") {
           if (m.p.id === me.id) return;
@@ -140,7 +152,7 @@ export default function Plaza() {
           if (!o || o === W.me) return;
           // walk on from where I see them, unless that's too far from where they really are
           if (Math.hypot(o.x - m.x, o.y - m.y) > 24) { o.x = m.x; o.y = m.y; }
-          goTo(map, o, m.tx, m.ty);
+          goTo(mapRef.current, o, m.tx, m.ty);
         } else if (m.t === "emote") {
           const o = W.people.get(m.id);
           if (o) emote(o, m.e);
@@ -170,6 +182,11 @@ export default function Plaza() {
         } else if (m.t === "delete") {
           const gone = new Set(m.mids);
           setChat((c) => c.filter((x) => !gone.has(x.mid)));
+        } else if (m.t === "tea") {
+          // a tea from Xiao Yue, in someone's hand (mine too)
+          const o = W.people.get(m.id);
+          if (o) o.tea = m.tea;
+          if (m.id === me.id) W.me.tea = m.tea;
         } else if (m.t === "chat") {
           setChatOn({ on: m.on, channel: m.channel });
           if (!m.on) setChat([]);
@@ -205,7 +222,7 @@ export default function Plaza() {
       document.removeEventListener("visibilitychange", onVisible);
       clearTimeout(away); closed = true; clearTimeout(timer); clearInterval(ping); ws?.close(1000); sock.current = null;
     };
-  }, [me, map]);
+  }, [me, plaza]);
 
   const send = (m) => { const ws = sock.current; if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
 
@@ -242,24 +259,46 @@ export default function Plaza() {
     return () => window.removeEventListener("loji:keyboard", keep);
   }, []);
 
-  // through a door into a place that opens here (SCENES)
+  // through a door into a place that opens here (SCENES). A room you walk in (ROOMS) tells the live room once its
+  // map is here and you stand in it (the effect below); a minigame, right away.
   function enter(d) {
-    const W = world.current;
+    const W = world.current, r = SCENES[d.to];
     cameFrom.current = d;
     W.me.path = []; W.me.walking = false;
-    setDoor(null);
-    setScene(SCENES[d.to]);
-    send({ t: "room", r: SCENES[d.to] });
+    setDoor(null); setNearSpot(null);
+    setScene(r);
+    if (!ROOMS[r]) { W.me.room = r; send({ t: "room", r }); }
   }
+
+  // a room's map, the first time you go in (an old link may also land you in one)
+  useEffect(() => {
+    if (!ROOMS[scene] || rooms[scene]) return;
+    let dead = false;
+    loadMap(ROOMS[scene][0], ROOMS[scene][1])
+      .then((m) => !dead && setRooms((r) => ({ ...r, [scene]: m })))
+      .catch(() => { if (!dead) { setScene("plaza"); setError(null); } });
+    return () => { dead = true; };
+  }, [scene, rooms]);
+
+  // standing in a room: at its entrance, and the others there hear you arrive
+  useEffect(() => {
+    const W = world.current;
+    if (!ROOMS[scene] || !map || !W.me || W.me.room === scene) return;
+    const [x, y] = map.spawn[Math.floor(Math.random() * map.spawn.length)];
+    Object.assign(W.me, { x, y, path: [], walking: false, dir: "down", room: scene });
+    W.people = new Map([[W.me.id, W.me]]);
+    send({ t: "room", r: scene, x, y });
+  }, [scene, map]);
 
   // back out onto the square, in front of the door you went in by
   function leaveScene() {
-    const W = world.current, d = cameFrom.current || map?.doors.find((x) => SCENES[x.to] === sceneRef.current);
+    const W = world.current, d = cameFrom.current || plaza?.doors.find((x) => SCENES[x.to] === sceneRef.current);
     if (W.me && d) {
       W.me.x = Math.round(d.x + d.w / 2); W.me.y = Math.round(d.y + d.h - 2); W.me.path = []; W.me.walking = false; W.me.dir = "down";
     }
+    setTeaOpen(false); setDoor(null);
     setScene("plaza");
-    if (W.me) send({ t: "room", r: "plaza", x: Math.round(W.me.x), y: Math.round(W.me.y) });
+    if (W.me) { W.me.room = "plaza"; send({ t: "room", r: "plaza", x: Math.round(W.me.x), y: Math.round(W.me.y) }); }
   }
 
   function startFishing(i) {
@@ -309,7 +348,8 @@ export default function Plaza() {
         if (p.say && (p.say.t -= dt) <= 0) p.say = null;
       }
       if (W.mark && (W.mark.t -= dt) <= 0) W.mark = null;
-      if (sceneRef.current === "plaza") draw(ctx, cv, W, map); // nothing to draw while you're inside a place
+      const here = sceneRef.current;
+      if (here === "plaza" || ROOMS[here]) draw(ctx, cv, W, map); // nothing to draw while you're in a minigame
       // the door you're standing at
       const d = W.me && map.doors.find((d) => W.me.x > d.x - 6 && W.me.x < d.x + d.w + 6 && W.me.y > d.y - 6 && W.me.y < d.y + d.h + 16);
       if (d !== doorShown) { doorShown = d; setDoor(d || null); if (d) buzz(BUZZ.tick); }
@@ -363,20 +403,20 @@ export default function Plaza() {
     <>
     {scene === "vias" && <Cart me={me} onExit={leaveScene} />}
     {scene === "ramen" && <Ramen onExit={leaveScene} />}
-    <div className={`sx ct pz${full ? " pz-full" : ""}`} style={scene === "plaza" ? undefined : { display: "none" }}>
+    <div className={`sx ct pz${full ? " pz-full" : ""}`} style={scene === "plaza" || ROOMS[scene] ? undefined : { display: "none" }}>
       {!full && <header className="ct-head">
         <div>
           <span className="eyebrow">Ciudad del Sótano</span>
-          <h1>La <em>Plaza</em></h1>
+          {ROOMS[scene] ? <h1>{ROOMS[scene][2].split(" ").slice(0, -1).join(" ")} <em>{ROOMS[scene][2].split(" ").at(-1)}</em></h1> : <h1>La <em>Plaza</em></h1>}
         </div>
         <div className="ct-stats">
-          <span className="sx-stat"><b>{count}</b> {count === 1 ? "persona" : "personas"} en la Plaza</span>
+          <span className="sx-stat"><b>{count}</b> {count === 1 ? "persona" : "personas"} {ROOMS[scene] ? ROOMS[scene][3] : "en la Plaza"}</span>
         </div>
       </header>}
 
       <div className={`ct-stage pz-stage${chatOn.on && chatOpen ? " pz-with-chat" : ""}`} ref={stage}>
         <canvas ref={canvas} onPointerDown={onTap} aria-label="La Plaza: toca el suelo para caminar" />
-        {!map && <p className="pz-loading">Abriendo la Plaza…</p>}
+        {!map && <p className="pz-loading">{ROOMS[scene] ? `Entrando en la ${ROOMS[scene][2]}…` : "Abriendo la Plaza…"}</p>}
         {full ? (
           <div className="pz-fs-top">
             <div className="pz-fs-bar">
@@ -390,7 +430,7 @@ export default function Plaza() {
           </div>
         ) : (
           <div className="ct-tools">
-            <Link className="ct-back" to="/ciudad">← Ciudad</Link>
+            {ROOMS[scene] ? <button type="button" className="ct-back" onClick={leaveScene}>← Plaza</button> : <Link className="ct-back" to="/ciudad">← Ciudad</Link>}
             <div className="ct-zoom">
               {chatBtn}
               {nightBtn}
@@ -429,11 +469,15 @@ export default function Plaza() {
         {fishing && (
           <Fishing key={fishing.i} me={world.current.me} spot={fishing} night={night} send={send} onExit={() => { world.current.fishing = false; setFishing(null); }} />
         )}
-        {door && !fishing && (
+        {teaOpen && <TeaShop onClose={() => setTeaOpen(false)} />}
+        {door && !fishing && !teaOpen && (
           <div className="pz-door">
             <span className="pz-door-icon" aria-hidden>{door.icon}</span>
             <b>{door.label}</b>
-            {door.to ? <button type="button" className="ct-buy" onClick={() => (SCENES[door.to] ? enter(door) : navigate(door.to))}>Entrar</button> : <span className="ct-muted">Muy pronto</span>}
+            {!door.to ? <span className="ct-muted">Muy pronto</span>
+              : door.to === "plaza" ? <button type="button" className="ct-buy" onClick={leaveScene}>Salir</button>
+              : door.to.startsWith("npc:") ? <button type="button" className="ct-buy" onClick={() => setTeaOpen(true)}>Hablar</button>
+              : <button type="button" className="ct-buy" onClick={() => (SCENES[door.to] ? enter(door) : navigate(door.to))}>Entrar</button>}
           </div>
         )}
         <div className="pz-react" hidden={!!fishing}>
@@ -533,6 +577,7 @@ function draw(ctx, cv, W, map) {
   // props and people, back to front
   const things = [];
   for (const p of map.props) if (!p.overlay) things.push([p.base, 0, p]);
+  for (const n of map.npcs || []) things.push([n.y, 3, n]);
   for (const p of W.people.values()) {
     things.push([p.y, 1, p]);
     if (p.petAt && petsReady()) things.push([p.petAt.y, 2, p.petAt, p.pet]);
@@ -540,6 +585,7 @@ function draw(ctx, cv, W, map) {
   things.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   for (const [, kind, t, id] of things) {
     if (kind === 0) ctx.drawImage(look.props, t.sx, t.sy, t.w, t.h, t.x, t.y, t.w, t.h);
+    else if (kind === 3) drawNpc(ctx, t, W);
     else if (kind === 2) drawPet(ctx, id, "mini", t.x, t.y, { walking: t.walking, t: t.t, flip: t.flip, dark: W.night });
     else drawPerson(ctx, t, W.night, t === W.me);
   }
@@ -548,6 +594,9 @@ function draw(ctx, cv, W, map) {
   // names and reactions, in screen pixels so the text is crisp
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const dpr = W.dpr || 1;
+  for (const n of map.npcs || []) {
+    label(ctx, n.name, Math.round((n.x + ox) * S), Math.round((n.y - MINI.feet[1] + oy) * S) - 4 * dpr, dpr, false, null, true);
+  }
   for (const p of W.people.values()) {
     const sx = Math.round((p.x + ox) * S), sy = Math.round((p.y - MINI.feet[1] + oy) * S);
     label(ctx, p.name, sx, sy - 4 * dpr, dpr, p === W.me, picOf(p.avatar));
@@ -562,6 +611,15 @@ function draw(ctx, cv, W, map) {
       ctx.globalAlpha = 1;
     }
   }
+}
+
+// Someone who works here (Xiao Yue at her bar): standing, and waving when you come close.
+function drawNpc(ctx, n, W) {
+  const near = W.me && Math.hypot(W.me.x - n.x, W.me.y - (n.y + 40)) < 60;
+  const t = performance.now() / 1000;
+  const col = near && Math.floor(t * 2) % 2 === 0 ? 3 : 0;
+  const bob = !near && Math.floor(t * 1.2) % 2 ? 1 : 0; // a little breathing
+  ctx.drawImage(n.img, col * MINI.w, 0, MINI.w, MINI.h - bob, Math.round(n.x) - MINI.feet[0], Math.round(n.y) - MINI.feet[1] + bob, MINI.w, MINI.h - bob);
 }
 
 function drawPerson(ctx, p, night, mine) {
@@ -579,6 +637,7 @@ function drawPerson(ctx, p, night, mine) {
   const [col, row] = frame(p);
   const img = night ? sheet.night : sheet.day;
   ctx.drawImage(img, col * MINI.w, row * MINI.h, MINI.w, MINI.h, x - MINI.feet[0], y - MINI.feet[1], MINI.w, MINI.h);
+  if (p.tea && !p.fish) drawTea(ctx, p, x, y);
 }
 
 // The rod in their hands, the line and the float (map pixels). The float bobs, dips when a fish bites.
@@ -605,13 +664,13 @@ function rod(ctx, p, x, y) {
   ctx.fillStyle = "#e0313b"; ctx.fillRect(Math.round(fx) - 1, Math.round(fy) - 3, 2, 1);
 }
 
-function label(ctx, text, x, y, dpr, mine, pic) {
+function label(ctx, text, x, y, dpr, mine, pic, npc = false) {
   const name = text.length > 18 ? text.slice(0, 17) + "…" : text;
   ctx.font = `600 ${Math.round(11 * dpr)}px Inter, system-ui, sans-serif`;
   ctx.textAlign = "center"; ctx.textBaseline = "bottom";
   const face = 12 * dpr, gap = pic ? face + 4 * dpr : 0;
   const w = ctx.measureText(name).width + 10 * dpr + gap, h = 16 * dpr, left = x - w / 2;
-  ctx.fillStyle = mine ? "rgba(60, 38, 8, 0.82)" : "rgba(10, 7, 8, 0.72)";
+  ctx.fillStyle = npc ? "rgba(120, 22, 32, 0.85)" : mine ? "rgba(60, 38, 8, 0.82)" : "rgba(10, 7, 8, 0.72)";
   ctx.beginPath(); ctx.roundRect(left, y - h, w, h, 5 * dpr); ctx.fill();
   if (pic) {
     // their Discord picture, in a little circle before the name

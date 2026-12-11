@@ -84,6 +84,7 @@ class Backend:
         fishing=None,
         cart=None,
         ramen=None,
+        tea=None,
         medals=None,
         card=None,
         pets=None,
@@ -106,6 +107,7 @@ class Backend:
         self.fishing = fishing  # core.city.fishing.Fishing (fishing at the ends of the piers)
         self.cart = cart  # core.city.cart.Cart (las vías del Sótano, the mine cart ride)
         self.ramen = ramen  # core.city.ramen.Ramen (el puesto de ramen)
+        self.tea = tea  # core.city.tea.TeaHouse (la Casa de té de Xiao Yue)
 
 
 def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sessions | None = None) -> FastAPI:
@@ -615,6 +617,7 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Member = await CurrentMember(request)
         Me = await CityCall(lambda: City().PlazaMe(Member))
         Me["chat"] = await backend.plaza.Status(Member.guild) if backend.plaza else {"on": False}
+        Me["tea"] = await backend.tea.Current(Member.guild.id, Member.id) if backend.tea else None
         return Me
 
     def Fishing():
@@ -700,6 +703,23 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         if action == "finish":
             return await CityCall(lambda: Ramen().Finish(Member.guild.id, Member.id, Data.get("shift"), Data.get("log")))
         raise HTTPException(404, "No encontrado")
+
+    def Tea():
+        if not backend.tea:
+            raise HTTPException(503, "La Casa de té está cerrada.")
+        return backend.tea
+
+    @app.get("/api/plaza/tea")
+    async def TeaState(request: Request):
+        Member = await CurrentMember(request)
+        return await Tea().State(Member.guild.id, Member.id)
+
+    @app.post("/api/plaza/tea/buy")
+    async def TeaBuy(request: Request):
+        """Xiao Yue serves you a tea; the Worker tells the live room, so everyone sees the cup in your hand."""
+        Member = await CurrentMember(request)
+        Data = await Body(request)
+        return await CityCall(lambda: Tea().Buy(Member.guild.id, Member.id, Data.get("tea")))
 
     @app.post("/api/plaza/say")
     async def PlazaSay(request: Request):

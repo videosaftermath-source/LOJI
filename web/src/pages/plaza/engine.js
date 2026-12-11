@@ -5,14 +5,17 @@ export const MINI = { w: 16, h: 28, feet: [8, 26] };
 export const DIRS = { down: 0, left: 1, right: 2, up: 3 };
 export const SPEED = 70; // map px per second
 
-export async function loadMap() {
-  const data = await (await fetch("/plaza/plaza.json")).json();
+// A walkable map: the Plaza (core/city/plaza.py) or a room behind one of its doors, like the Casa de té
+// (core/city/tearoom.py, in /plaza/te/). Rooms may have NPCs standing in them, each with its mini sheet.
+export async function loadMap(dir = "/plaza", file = "plaza.json") {
+  const data = await (await fetch(`${dir}/${file}`)).json();
   const raw = Uint8Array.from(atob(data.walk), (c) => c.charCodeAt(0));
   const walk = new Uint8Array(data.cols * data.rows);
   for (let i = 0; i < walk.length; i++) walk[i] = (raw[i >> 3] >> (7 - (i & 7))) & 1;
   const img = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
-  const [gd, gn, pd, pn] = await Promise.all(["ground_day", "ground_night", "props_day", "props_night"].map((n) => img(`/plaza/${n}.png`)));
-  return { ...data, walkable: walk, images: { day: { ground: gd, props: pd }, night: { ground: gn, props: pn } } };
+  const [gd, gn, pd, pn] = await Promise.all(["ground_day", "ground_night", "props_day", "props_night"].map((n) => img(`${dir}/${n}.png`)));
+  const npcs = await Promise.all((data.npcs || []).map(async (n) => ({ ...n, img: await img(n.sheet) })));
+  return { ...data, fishing: data.fishing || [], npcs, walkable: walk, images: { day: { ground: gd, props: pd }, night: { ground: gn, props: pn } } };
 }
 
 export const cellOf = (map, x, y) => [Math.floor(x / map.cell), Math.floor(y / map.cell)];
@@ -119,7 +122,7 @@ class MinHeap {
 // ---------------- people ----------------
 export function person(p) {
   return { id: p.id, name: p.name, v: p.v, avatar: p.avatar, x: p.x, y: p.y, path: [], dir: "down", phase: 0, walking: false,
-    emote: null, wave: 0, say: null, fish: p.fish || null, pet: p.pet || null, petAt: null };
+    emote: null, wave: 0, say: null, fish: p.fish || null, pet: p.pet || null, petAt: null, tea: p.tea || null };
 }
 
 // Walk someone towards (tx, ty).
