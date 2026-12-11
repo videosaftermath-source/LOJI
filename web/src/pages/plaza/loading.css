@@ -1,0 +1,93 @@
+/* The Plaza's loading screens (Loading.jsx) */
+.ld {
+  position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  overflow: hidden; opacity: 1; transition: opacity 0.45s ease, visibility 0.45s; color: #fff8ee;
+}
+.ld.out { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* ---------- the Plaza: the square at night ---------- */
+.ld-plaza { background: #07060c; }
+.ld-bg {
+  position: absolute; inset: -4%; background: url("/plaza/carga/plaza.png") center 30% / cover no-repeat;
+  image-rendering: pixelated; animation: ld-drift 14s ease-in-out infinite alternate; filter: saturate(1.1);
+}
+.ld-bg::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 75% 60% at 50% 46%, rgba(12, 8, 18, 0.05), rgba(8, 5, 12, 0.55) 70%, rgba(5, 3, 8, 0.9)),
+    linear-gradient(180deg, rgba(5, 3, 8, 0.4), rgba(5, 3, 8, 0) 30%, rgba(5, 3, 8, 0) 60%, rgba(5, 3, 8, 0.85));
+}
+@keyframes ld-drift { from { transform: scale(1.04) translate(-1.5%, 0.5%); } to { transform: scale(1.12) translate(1.5%, -1%); } }
+
+/* paper lanterns floating up, glowing */
+.ld-lanterns { position: absolute; inset: 0; pointer-events: none; }
+.ld-lanterns i {
+  position: absolute; bottom: -40px; left: calc(6% + var(--i) * 11%); width: 14px; height: 18px; border-radius: 6px;
+  background: linear-gradient(180deg, #ffb066, #e2442e 55%, #a3201c); box-shadow: 0 0 18px 6px rgba(255, 120, 60, 0.35);
+  animation: ld-rise calc(9s + var(--i) * 0.9s) linear calc(var(--i) * -1.7s) infinite; opacity: 0.85;
+}
+.ld-lanterns i::before, .ld-lanterns i::after { content: ""; position: absolute; left: 3px; right: 3px; height: 2px; background: #f1c15c; }
+.ld-lanterns i::before { top: -2px; } .ld-lanterns i::after { bottom: -2px; }
+.ld-lanterns i:nth-child(3n) { transform: scale(0.7); filter: blur(0.5px); }
+.ld-lanterns i:nth-child(4n) { transform: scale(1.25); }
+@keyframes ld-rise {
+  0% { translate: 0 0; opacity: 0; } 8% { opacity: 0.85; }
+  50% { translate: 18px -55vh; } 90% { opacity: 0.7; } 100% { translate: -10px -112vh; opacity: 0; }
+}
+
+.ld-title { position: relative; text-align: center; padding: 0 20px; animation: ld-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ld-eyebrow { display: block; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.32em; text-transform: uppercase; color: #f1c15c; margin-bottom: 12px; }
+.ld-title h1 {
+  margin: 0; font-family: var(--font); font-weight: 600; font-size: clamp(2.4rem, 8vw, 5.6rem); letter-spacing: -0.045em; line-height: 0.95;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.7), 0 0 60px rgba(255, 110, 60, 0.25);
+}
+.ld-title h1 em { font-family: "Instrument Serif", serif; font-style: italic; font-weight: 400; color: #ffcf7a; letter-spacing: -0.01em; }
+.ld-title p { margin: 16px auto 0; max-width: 34ch; color: rgba(255, 240, 225, 0.72); font-size: clamp(0.9rem, 2.2vw, 1.05rem); }
+@keyframes ld-in { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+.ld-foot { position: absolute; left: 50%; bottom: max(48px, calc(24px + env(safe-area-inset-bottom))); transform: translateX(-50%); width: min(420px, 78vw); text-align: center; }
+.ld-bar { position: relative; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.ld-bar > b {
+  position: absolute; inset: 0 auto 0 0; border-radius: inherit; transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  background: linear-gradient(90deg, #d4352b, #f39a3d, #ffd36b); box-shadow: 0 0 14px rgba(255, 150, 60, 0.6);
+}
+.ld-step { display: block; margin-top: 12px; font-size: 0.85rem; color: rgba(255, 240, 225, 0.75); letter-spacing: 0.02em; }
+
+/* ---------- going through a door: the cook on blue light ---------- */
+.ld-scene { background: radial-gradient(circle at 50% 46%, #1f8fff 0%, #0a6fdc 32%, #0656b8 62%, #043f8f 100%); }
+/* rings of light going out from the middle, and a fine brushed grain */
+.ld-rings {
+  position: absolute; inset: 0;
+  background:
+    repeating-radial-gradient(circle at 50% 46%, rgba(255, 255, 255, 0.07) 0 46px, rgba(255, 255, 255, 0) 46px 92px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, rgba(0, 0, 0, 0.02) 1px 3px);
+  animation: ld-pulse 3.2s ease-in-out infinite;
+}
+@keyframes ld-pulse { 50% { opacity: 0.65; transform: scale(1.03); } }
+/* the cook: 8 frames of 64x72, shown at 4x (5x on a big screen) without smoothing */
+.ld-cook {
+  --s: 4; position: relative; width: calc(64px * var(--s)); height: calc(72px * var(--s));
+  background: url("/plaza/carga/amasar.png") 0 0 / calc(512px * var(--s)) calc(72px * var(--s)) no-repeat;
+  image-rendering: pixelated; animation: ld-knead 0.9s steps(8) infinite;
+  filter: drop-shadow(0 calc(4px * var(--s)) 0 rgba(0, 30, 80, 0.28));
+}
+@media (min-width: 900px) and (min-height: 700px) { .ld-cook { --s: 5; } }
+@media (max-height: 520px) { .ld-cook { --s: 3; } }
+@keyframes ld-knead { to { background-position: calc(-512px * var(--s)) 0; } }
+.ld-scene-foot { position: relative; margin-top: 22px; display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(380px, 80vw); }
+.ld-where { font-size: 1.05rem; font-weight: 500; text-shadow: 0 2px 8px rgba(0, 20, 60, 0.45); }
+.ld-where b { font-weight: 700; }
+.ld-bar-blue { width: 100%; height: 14px; overflow: visible; background: rgba(0, 30, 80, 0.45); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35); padding-left: 0; }
+.ld-bar-blue > b { left: 0; background: linear-gradient(180deg, #ffd36b, #f3a52b); box-shadow: 0 0 10px rgba(255, 200, 80, 0.5); }
+.ld-spin {
+  position: absolute; z-index: 1; left: -14px; top: 50%; width: 28px; height: 28px; margin-top: -14px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 16px; font-weight: 700; color: #fff; background: #0a5fc4;
+  box-shadow: 0 0 0 2px #7ec2ff, 0 2px 6px rgba(0, 0, 0, 0.35); animation: ld-turn 1s linear infinite;
+}
+@keyframes ld-turn { to { transform: rotate(360deg); } }
+.ld-tip { max-width: 36ch; text-align: center; color: rgba(255, 255, 255, 0.78); font-size: 0.82rem; line-height: 1.4; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-bg, .ld-lanterns i, .ld-rings, .ld-spin { animation: none; }
+  .ld-cook { animation-duration: 1.8s; }
+}

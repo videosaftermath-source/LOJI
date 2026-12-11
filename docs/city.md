@@ -139,6 +139,12 @@ tiendas, unas terrazas de madera y el puerto. Ves a todos los que están dentro 
 - Tu mini avatar sale de tu avatar de la ciudad: si te cambias de ropa, en la Plaza también.
 - Si abres la Plaza en otra ventana, la primera se cierra. Caben 60 personas a la vez.
 - Si la conexión falla, sigues paseando solo y la página vuelve a intentarlo.
+- **Pantallas de carga.** Al abrir la Plaza sale «Sótano Social Plaza.» sobre la calle de noche (con faroles que suben)
+  y una barra que sigue lo que de verdad carga: tú, el mapa y la sala en vivo. Al cruzar una puerta (la Casa de té, el
+  ramen, las vías, Atrapabolsas) o volver, sale un cocinero amasando, en pixel art propio, sobre luz azul con una barra
+  y un consejo. Las dos duran un momento como mínimo y se desvanecen. El cocinero (8 fotogramas de 64×72) y el fondo
+  de la Plaza los dibuja `python -m core.city.loading_art` (escribe `web/public/plaza/carga/`); la página es
+  `web/src/pages/plaza/Loading.jsx`.
 
 ### La pesca
 
@@ -273,6 +279,7 @@ La puerta de la Casa de té (茶馆) en la calle de la Plaza abre su interior: u
 Plaza, dentro de la misma dirección y la misma conexión (es la sala `te`). Inspirada en la distribución de una
 cafetería clásica de juegos de mundo abierto, pero con arte propio: la ventana redonda con las colinas de té, el sofá y
 la mesita sobre la tarima, la barra de los tés al fondo a la derecha, la alfombra grande y la puerta 出口 para volver.
+Suena su propia canción en bucle, «Tienda de té» (`tienda-de-te`).
 
 - **Xiao Yue sirve té** en su puesto (小月茶铺), a la izquierda. Al acercarte saluda con la mano; «Hablar» abre su carta:
   jazmín, oolong, matcha, té con perlas, crisantemo y pu-erh. Cada té cuesta **60 monedas** y te deja **la taza en la
