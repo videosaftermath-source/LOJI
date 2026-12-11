@@ -277,13 +277,36 @@ la mesita sobre la tarima, la barra de los tés al fondo a la derecha, la alfomb
 - **Xiao Yue sirve té** en su puesto (小月茶铺), a la izquierda. Al acercarte saluda con la mano; «Hablar» abre su carta:
   jazmín, oolong, matcha, té con perlas, crisantemo y pu-erh. Cada té cuesta **60 monedas** y te deja **la taza en la
   mano durante una hora**, en la Plaza y en sus salas, para que todos la vean (es solo de adorno).
-- **La esquina de la derecha** (el sofá, la mesita y los sacos de té) está reservada para un minijuego.
+- **La esquina de la derecha** (el sofá, la mesita, los sacos y el cartel) abre **Atrapabolsas**, el minijuego de la
+  Casa de té (abajo).
 - Código: `core/city/tea.py` (la carta y la compra, colección `plaza_tea`; rutas `GET /api/plaza/tea` y
   `POST /api/plaza/tea/buy`), `web/src/pages/plaza/Tea.jsx` (el panel y la taza). El Worker avisa a la sala en vivo
   de cada té comprado (`PlazaTea` en `web/worker/plaza.js`); `/api/plaza/me` dice el té que llevas al entrar.
 - La sala la dibuja `python -m core.city.tearoom` (escribe `web/public/plaza/te/`: fondo y objetos de día y de noche,
   `room.json` con por dónde se camina, sus puertas y el NPC, y `xiaoyue.png`, su mini). La página carga ese mapa la
   primera vez que entras y lo dibuja igual que la Plaza.
+
+#### Atrapabolsas
+
+En el patio trasero de la Casa de té, una carreta lanza sacos de té. Los atrapas con tu propio mini avatar (dibujado al
+doble de tamaño) y los llevas en la cabeza, **hasta 5**: con uno más te caes y pierdes una vida. En la estantería de la
+izquierda los dejas uno a uno; con **20 sacos** en la estantería, llega la siguiente carreta. Hay **5 carretas** y
+**3 vidas**. Desde la segunda carreta también salen cosas que esquivar: una tetera de hierro (cae cerca de la carreta),
+un jarrón (lejos, desde la tercera) y un bonsái (en medio, desde la cuarta); cada golpe quita una vida y tira los sacos
+que llevas. En la tercera y la quinta carreta sale un melocotón que devuelve una vida. Cada carreta lanza más rápido.
+
+- Paga **2 monedas por saco**, **20 por carreta** y **60 más** por descargar las cinco, hasta **1500 al día** (su
+  propio límite, aparte del ramen y las vías).
+- Se juega con las flechas (o A y D), el ratón o el dedo, y en el móvil con dos botones grandes.
+- Al terminar vuelves a la Casa de té, delante de la esquina del juego (la sala en vivo sabe que estabas en `sacos`).
+- El servidor comprueba la partida como en el ramen: la página manda un registro (`B` saco en la estantería, `C`
+  carreta descargada, `X` vida perdida, `+` melocotón) y el servidor mira que sea una partida posible y que no se
+  hiciera más rápido de lo que se puede.
+- Código: `core/city/sacks.py` (colección `plaza_sacks`; rutas `GET /api/plaza/sacks` y
+  `POST /api/plaza/sacks/start|finish`), `web/src/pages/plaza/Sacks.jsx` y `sacks.js` (las reglas de cada carreta).
+- El arte: `python -m core.city.sacks_art`. El patio sale de la imagen que eligió el dueño
+  (`core/city/assets/sacos/patio.webp`, sin el texto de arriba ni el saco que volaba); los sacos, los obstáculos y el
+  melocotón se dibujan en código con su mismo estilo (`web/public/plaza/sacos_bg.png` y `sacos_sprites.png`).
 
 ## Xiao Yue (小月), la guía
 
@@ -301,7 +324,7 @@ la llama otra vez: en `/ciudad` explica la ciudad; en el resto, la web.
 ## Lo que viene
 
 1. Sincronización completa del perfil web con el resto (Discord, ciudad, minijuegos).
-2. Dos escenarios nuevos: el Jardín y el Dojo (la Casa de té ya está; falta su minijuego).
+2. Dos escenarios nuevos: el Jardín y el Dojo.
 3. NPCs con sprite que pasean por la Plaza (y mascotas).
 4. Avatares: posturas (sentado en sofás y sillas, de lado).
 5. Funciones del Consejo Supremo, el Emperador y el Museo.

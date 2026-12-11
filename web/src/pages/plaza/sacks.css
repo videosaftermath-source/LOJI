@@ -1,0 +1,40 @@
+/* Atrapabolsas: the yard keeps its shape; the counters sit on top of it. */
+.sk-stage { position: relative; }
+.sk-wrap {
+  position: relative; width: 100%; max-width: calc((100dvh - 200px) * 1.6); min-width: min(100%, 560px); margin: 0 auto;
+  aspect-ratio: 320 / 200; border-radius: 22px; overflow: hidden; border: 1px solid var(--sx-edge); background: #0d090a;
+  container-type: inline-size; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.sk-wrap > canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; cursor: pointer; }
+.sk-tools { position: absolute; top: 2.2cqw; left: 1.6cqw; display: flex; gap: 8px; }
+.sk-tools .ct-back { height: 34px; padding: 0 12px; font-size: 13px; }
+.sk-hud {
+  position: absolute; top: 2.2cqw; right: 1.6cqw; display: flex; gap: 1.2cqw; align-items: center; pointer-events: none;
+  padding: 0.6cqw 1.4cqw; border-radius: 99px; background: rgba(14, 9, 10, 0.8); border: 1px solid var(--sx-edge);
+  color: #f3e6d8; font-size: 1.6cqw; font-weight: 650; white-space: nowrap;
+}
+.sk-hud b { color: #fff; font-size: 2cqw; font-variant-numeric: tabular-nums; margin-right: 0.2cqw; }
+.sk-hud .sk-lives { color: #ff5b6b; font-size: 2.2cqw; letter-spacing: 0.1em; }
+.sk-hud .sk-coins b { color: #ffd34d; }
+.sk-panel { z-index: 3; }
+.sk-pad { display: none; }
+.sk-pad .sk-hud { display: none; }
+
+@media (max-width: 700px) {
+  .sk-wrap { min-width: 0; max-width: none; border-radius: 16px; }
+  .sk-tools { top: 8px; left: 8px; }
+  .sk-tools .ct-back { height: 30px; padding: 0 10px; font-size: 12px; }
+  .sk-wrap .sk-hud { display: none; }
+  .sk-pad .sk-hud {
+    display: flex; position: static; grid-column: 1 / -1; justify-content: space-between; font-size: 13px; gap: 8px; padding: 6px 14px;
+  }
+  .sk-hud b { font-size: 16px; }
+  .sk-hud .sk-lives { font-size: 16px; }
+  .sk-pad { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .sk-pad button {
+    height: 64px; border-radius: 16px; border: 1px solid var(--sx-edge-2); background: rgba(14, 9, 10, 0.85); color: var(--sx-ink);
+    font-size: 26px; cursor: pointer; touch-action: none; -webkit-touch-callout: none; user-select: none;
+  }
+  .sk-pad button:active { background: rgba(212, 53, 43, 0.55); border-color: #d4352b; }
+  .sk .cv-panel.sk-panel { position: relative; left: auto; top: auto; transform: none; width: auto; max-height: none; margin-top: 10px; }
+}
