@@ -291,14 +291,18 @@ la mesita sobre la tarima, la barra de los tés al fondo a la derecha, la alfomb
 En el patio trasero de la Casa de té, una carreta lanza sacos de té. Los atrapas con tu propio mini avatar (dibujado al
 doble de tamaño) y los llevas en la cabeza, **hasta 5**: con uno más te caes y pierdes una vida. En la estantería de la
 izquierda los dejas uno a uno; con **20 sacos** en la estantería, llega la siguiente carreta. Hay **5 carretas** y
-**3 vidas**. Desde la segunda carreta también salen cosas que esquivar: una tetera de hierro (cae cerca de la carreta),
-un jarrón (lejos, desde la tercera) y un bonsái (en medio, desde la cuarta); cada golpe quita una vida y tira los sacos
-que llevas. En la tercera y la quinta carreta sale un melocotón que devuelve una vida. Cada carreta lanza más rápido.
+**3 vidas**. Desde la primera carreta salen también cosas que esquivar, y caen por todo el patio (la estantería
+incluida): una tetera de hierro, un jarrón (desde la segunda) y un bonsái (desde la tercera); cada golpe quita una vida
+y tira los sacos que llevas. En la tercera y la quinta carreta sale un melocotón que devuelve una vida.
+
+Como en los juegos de este tipo, se vuelve frenético: la carreta lanza antes de que caiga lo anterior, así que desde la
+segunda hay varias cosas en el aire a la vez (hasta 4 en la última), a veces lanza dos casi juntas, y cada carreta
+acelera un 25 % según se llena su estantería. Con 5 sacos en la cabeza hay que esquivar también los sacos.
 
 - Paga **1 moneda por saco** y un **premio por carreta que crece**: 5, 10, 15, 20 y 30 (**180** por una partida
   completa). Las últimas carretas son las que más pagan, así que reiniciar tras la primera no compensa. Hasta
   **1000 al día** (su propio límite, aparte del ramen y las vías).
-- Se juega con las flechas (o A y D), el ratón o el dedo, y en el móvil con dos botones grandes. Hacia el ratón vas
+- Se juega con las flechas (o A y D), el ratón o el dedo, y en el móvil con dos botones grandes abajo de la pantalla, bajo los pulgares. Hacia el ratón vas
   rápido y frenas suave, sin retraso. Los sacos se atrapan si su parte de abajo llega a lo alto de tu pila en cualquier
   punto sobre tu cabeza; lo que hay que esquivar te da desde lo alto de la pila hasta los pies.
 - Todo tiene animación: polvo al caer, pelusa de arpillera al atrapar, la pila que se inclina al andar, el aplastón
