@@ -18,6 +18,7 @@ import Ramen from "./Ramen.jsx";
 import TeaShop, { drawTea } from "./Tea.jsx";
 import { drawPet, follow, loadPets, petsReady } from "../city/pets.js";
 import "./plaza.css";
+import { PlazaLoader, SceneLoader } from "./Loading.jsx";
 
 const EMOTES = ["❤️", "😂", "😮", "👍", "🎉", "😢", "🔥", "✨"];
 const BUBBLE = 3; // seconds an emote stays over someone's head
@@ -36,6 +37,9 @@ const SCENES = { "/plaza/vias": "vias", "/plaza/ramen": "ramen", "/plaza/te": "t
 const INSIDE = { sacos: "te" };
 // Rooms you walk around in (with others), drawn here like the square: their map's folder and file.
 const ROOMS = { te: ["/plaza/te", "room.json", "Casa de té", "en la Casa de té"] };
+
+// where a door takes you, for the loading screen («Entrando en …»)
+const PLACE = { plaza: "la Plaza", te: "la Casa de té", ramen: "el puesto de ramen", vias: "las vías del Sótano", sacos: "Atrapabolsas" };
 
 // Socket states shown in the corner
 const STATUS = {
@@ -281,6 +285,17 @@ export default function Plaza() {
     if (!ROOMS[r]) { W.me.room = r; send({ t: "room", r }); }
   }
 
+  // the loading screens: the Plaza's, while it opens; the cook's, each time you go through a door (or back out)
+  const [opening, setOpening] = useState(true);
+  const [slow, setSlow] = useState(false); // the live room takes long: open the Plaza anyway, it keeps trying
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t); }, []);
+  const [passing, setPassing] = useState(null);
+  const firstScene = useRef(true);
+  useEffect(() => {
+    if (firstScene.current) { firstScene.current = false; return; }
+    setPassing({ scene, key: performance.now() });
+  }, [scene]);
+
   // each place behind a door has its own song (src/music.js), as if it were its own address
   useEffect(() => { musicFor(scene === "plaza" ? "/plaza" : `/plaza/${scene}`); }, [scene]);
 
@@ -422,8 +437,14 @@ export default function Plaza() {
     <button type="button" onClick={() => setNight((n) => !n)} aria-label={night ? "Ver de día" : "Ver de noche"} title={night ? "Ver de día" : "Ver de noche"}>{night ? "☾" : "☀"}</button>
   );
   const closeTip = () => { localStorage.setItem(TIP, "1"); setTip(false); };
+  const loaded = (me ? 1 : 0) + (plaza ? 1 : 0) + (status !== "connecting" ? 1 : 0);
   return (
     <>
+    {opening && <PlazaLoader steps={loaded} ready={!!me && !!plaza && (status !== "connecting" || slow)} onDone={() => setOpening(false)} />}
+    {passing && !opening && (
+      <SceneLoader key={passing.key} label={PLACE[passing.scene] || "la Plaza"} ready={passing.scene === "plaza" ? !!plaza : ROOMS[passing.scene] ? !!rooms[passing.scene] : true}
+        onDone={() => setPassing((p) => (p?.key === passing.key ? null : p))} />
+    )}
     {scene === "vias" && <Cart me={me} onExit={leaveScene} />}
     {scene === "ramen" && <Ramen onExit={leaveScene} />}
     {scene === "sacos" && <Sacks me={me} onExit={leaveScene} />}
