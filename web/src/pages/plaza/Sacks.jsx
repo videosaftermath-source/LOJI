@@ -3,7 +3,7 @@ import { api } from "../../api.js";
 import { goReal, useImmersive } from "../../immersive.js";
 import { sacksSfx } from "../../sound.js";
 import { sheetOf } from "./engine.js";
-import { CARRY, CART_BONUS, CARTS, GOAL, LANDS, LEVELS, LIVES, NAMES, PEACH_CARTS, coins, rng } from "./sacks.js";
+import { CARRY, CART_BONUS, CARTS, GOAL, LANDS, LEVELS, LIVES, NAMES, PEACH_CARTS, PER_SACK, RUSH, coins, rng } from "./sacks.js";
 import "../staff/staff.css";
 import "../city/city.css";
 import "./plaza.css";
@@ -35,7 +35,7 @@ const fmt = (n) => Math.floor(n).toLocaleString("es-ES");
 function newGame(seed, id) {
   return { id, rand: rng(seed), log: "", t: 0, x: 150, vx: 0, target: null, keys: { l: false, r: false }, dir: "down", walk: 0,
     fx: [], shake: 0, flash: 0, bounce: 0, lean: 0,
-    stack: 0, shelf: 0, cart: 0, lives: LIVES, items: [], next: 1.2, peach: false, stun: 0, hurt: null,
+    stack: 0, shelf: 0, cart: 0, lives: LIVES, items: [], next: 1.0, peach: false, stun: 0, hurt: null,
     popups: [], flying: [], banner: { text: "Carreta 1", t: 0 }, pause: 1.6, over: false, overT: 0, sent: false, unload: 0, thrown: 0 };
 }
 
@@ -52,6 +52,8 @@ export default function Sacks({ me, onExit }) {
   const game = useRef(null);
   const art = useRef(null);
   const finishRef = useRef(null);
+  const payRef = useRef(null);
+  payRef.current = state;
   if (typeof window !== "undefined") window.__sacks = game; // for browser tests
 
   useEffect(() => {
@@ -78,7 +80,7 @@ export default function Sacks({ me, onExit }) {
       if (G) {
         step(G, dt);
         if (G.over && G.overT > 1.4 && !G.sent) finishRef.current?.();
-        if (now - hudAt > 100) { hudAt = now; setHud(hudOf(G)); }
+        if (now - hudAt > 100) { hudAt = now; setHud(hudOf(G, payRef.current)); }
       }
       const sheet = me ? sheetOf(me.id, me.v) : null;
       if (art.current) draw(cv.getContext("2d"), art.current, G, sheet?.ready ? sheet.day : null, now / 1000);
@@ -121,10 +123,12 @@ export default function Sacks({ me, onExit }) {
     try {
       const r = await api("/plaza/sacks/start", { method: "POST", body: {} });
       game.current = newGame(r.seed, r.game);
+      game.current.per = state?.per_sack ?? PER_SACK;
+      game.current.bonus = state?.cart_bonus ?? CART_BONUS;
       sacksSfx.start();
-      setHud(hudOf(game.current));
+      setHud(hudOf(game.current, state));
       setPhase("play");
-      stage.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      stage.current?.scrollIntoView({ behavior: "smooth", block: window.innerWidth <= 700 ? "start" : "center" });
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
 
@@ -152,6 +156,8 @@ export default function Sacks({ me, onExit }) {
   }
 
   const left = state ? Math.max(0, state.cap - state.earned_today) : 0;
+  const per = state?.per_sack ?? PER_SACK, bonus = state?.cart_bonus ?? CART_BONUS;
+  const full = GOAL * CARTS * per + bonus.reduce((a, b) => a + b, 0);
   return (
     <div className="sx ct pz cv sk">
       <header className="ct-head">
@@ -197,10 +203,10 @@ export default function Sacks({ me, onExit }) {
             <ul className="cv-how">
               <li>La carreta lanza sacos de té. Ponte debajo para atraparlos: los llevas en la cabeza, <b>hasta {CARRY}</b>. Con uno más, te caes.</li>
               <li>Llévalos a la estantería de la izquierda. Con <b>{GOAL} sacos</b> en la estantería, llega la siguiente carreta.</li>
-              <li>Esquiva lo demás: una tetera de hierro (cae cerca de la carreta), un jarrón (lejos) y un bonsái (en medio). Un melocotón te devuelve una vida.</li>
+              <li>Esquiva lo demás: teteras de hierro, jarrones y bonsáis caen por todo el patio. Cada carreta lanza más rápido, a veces dos cosas a la vez: con 5 sacos encima, esquiva también los sacos. Un melocotón te devuelve una vida.</li>
               <li>Muévete con <kbd>←</kbd> <kbd>→</kbd>, el ratón o el dedo.</li>
             </ul>
-            <p className="ct-muted">{CARTS} carretas y {LIVES} vidas. Cada saco paga 1 moneda, y cada carreta descargada suma un premio que crece: {CART_BONUS.join(", ")}.</p>
+            <p className="ct-muted">{CARTS} carretas y {LIVES} vidas. Cada saco paga {per} {per === 1 ? "moneda" : "monedas"}, y cada carreta descargada suma un premio que crece: {bonus.join(", ")}. Una partida completa paga <b>{fmt(full)} monedas</b>.</p>
             <button type="button" className="ct-buy" onClick={start} disabled={busy}>Empezar</button>
             <small className="ct-muted">{left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas aquí.` : "Hoy ya ganaste el máximo de monedas aquí, pero puedes seguir jugando por tu récord."}</small>
           </section>
@@ -242,8 +248,8 @@ function Hud({ hud }) {
   );
 }
 
-function hudOf(G) {
-  return { lives: G.lives, cart: G.cart, shelf: G.shelf, stack: G.stack, coins: coins(G.log) };
+function hudOf(G, pay) {
+  return { lives: G.lives, cart: G.cart, shelf: G.shelf, stack: G.stack, coins: coins(G.log, pay) };
 }
 
 // ---------------- the rules ----------------
@@ -265,14 +271,15 @@ const HALF = { sack: 11, melocoton: 10, tetera: 10, jarron: 8, maceta: 11 };
 const BODY = 8;                                     // your body, from its middle (the avatar, twice its size)
 const reach = (G) => (G.stack ? 15 : 10);           // your head or your stack: catching is a little generous
 
-function throwOne(G) {
+function throwOne(G, delay = 0) {
   const L = LEVELS[G.cart];
   let kind = "sack";
   if (PEACH_CARTS.includes(G.cart) && !G.peach && G.shelf >= 8) { kind = "melocoton"; G.peach = true; }
   else if (L.dodge.length && G.rand() < L.odds && G.thrown > 1) kind = L.dodge[Math.floor(G.rand() * L.dodge.length)];
   const [a, b] = LANDS[kind];
   const tx = a + G.rand() * (b - a);
-  G.items.push({ kind, x: FROM.x, y: FROM.y, sx: FROM.x, tx, t: 0, fly: L.fly, done: false, landed: 0, spin: G.rand() * 6, k: 0 });
+  // a little faster or slower each time, so two throws don't come down in step
+  G.items.push({ kind, x: FROM.x, y: FROM.y, sx: FROM.x, tx, t: -delay, fly: L.fly * (0.9 + G.rand() * 0.2), done: false, landed: 0, spin: G.rand() * 6, k: 0 });
   G.thrown += 1;
   burst(G, FROM.x - 4, FROM.y + 4, 4, FLUFF, { up: 20, spread: 18, life: 0.4 });
 }
@@ -330,15 +337,15 @@ function step(G, dt) {
       G.unload = 0.16; G.stack -= 1; G.shelf += 1; G.log += "B";
       sacksSfx.shelve();
       G.flying.push({ x: G.x, y: HEAD + 8 - G.stack * SACK_H, t: 0 });
-      popup(G, "+1", SHELF.x + 6, SHELF.y - 10, "#ffd34d");
+      popup(G, `+${G.per ?? PER_SACK}`, SHELF.x + 6, SHELF.y - 10, "#ffd34d");
       if (G.shelf >= GOAL) {
-        const bonus = CART_BONUS[G.cart];
+        const bonus = (G.bonus ?? CART_BONUS)[G.cart];
         G.log += "C"; G.cart += 1; G.shelf = 0; G.stack = 0; G.items = []; G.peach = false;
         sacksSfx.cart();
         burst(G, SHELF.x + 10, SHELF.y, 26, SPARK, { up: 90, spread: 70, life: 1.1 });
         popup(G, `+${bonus}`, SHELF.x + 20, SHELF.y - 24, "#ffd34d");
         if (G.cart >= CARTS) { G.over = true; G.banner = { text: "¡Todas las carretas!", t: 0 }; return; }
-        G.banner = { text: `¡Carreta descargada! +${bonus}`, sub: `Carreta ${G.cart + 1}: premio +${CART_BONUS[G.cart]}`, t: 0 };
+        G.banner = { text: `¡Carreta descargada! +${bonus}`, sub: `Carreta ${G.cart + 1}: premio +${(G.bonus ?? CART_BONUS)[G.cart]}`, t: 0 };
         G.pause = 2.2; G.next = 0.6;
       }
     }
@@ -348,13 +355,19 @@ function step(G, dt) {
   if (G.pause > 0) G.pause -= dt;
   else {
     G.next -= dt;
-    if (G.next <= 0) { throwOne(G); G.next = LEVELS[G.cart].every * (0.85 + G.rand() * 0.3); }
+    if (G.next <= 0) {
+      const L = LEVELS[G.cart];
+      throwOne(G);
+      if (G.thrown > 3 && G.rand() < L.double) throwOne(G, 0.18 + G.rand() * 0.2); // two at once, one just after the other
+      G.next = L.every * (1 - RUSH * (G.shelf / GOAL)) * (0.8 + G.rand() * 0.4);
+    }
   }
 
   // things in the air: checked every frame while they're at your height, not only when they cross a line
   for (const it of G.items) {
     if (it.landed) { it.landed += dt; continue; }
     it.t += dt;
+    if (it.t < 0) continue; // still in the cart
     const k = (it.k = it.t / it.fly);
     it.x = it.sx + (it.tx - it.sx) * (1 - (1 - Math.min(1, k)) ** 3); // over its landing spot well before it lands
     // up out of the cart, then down: at k = 1 it's at the height of a head, and goes on to the ground
@@ -417,7 +430,7 @@ function draw(ctx, A, G, sheet, now) {
 
   const x = G ? G.x : 150;
   // shadows of what's coming down: they grow and darken as it gets close
-  if (G) for (const it of G.items) if (!it.landed && !it.gone) {
+  if (G) for (const it of G.items) if (!it.landed && !it.gone && it.t >= 0) {
     const k = Math.min(1, it.k || 0), w = 6 + k * 12;
     ctx.fillStyle = `rgba(0,0,0,${0.12 + k * 0.22})`;
     ctx.beginPath(); ctx.ellipse(Math.round(it.tx), GROUND, w / 2, 1.5 + k, 0, 0, Math.PI * 2); ctx.fill();
@@ -475,7 +488,7 @@ function draw(ctx, A, G, sheet, now) {
     flatAt(ctx, A.sp, f.x + (SHELF.x - f.x) * k, f.y + (SHELF.y - f.y) * k - Math.sin(k * Math.PI) * 24, -k * 0.4);
   }
   for (const it of G.items) {
-    if (it.gone) continue;
+    if (it.gone || it.t < 0) continue;
     let rot = 0, sx = 1, sy = 1, name = it.kind;
     if (it.landed) {
       // a bump on the stones, then gone

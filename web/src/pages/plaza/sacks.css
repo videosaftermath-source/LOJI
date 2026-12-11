@@ -30,10 +30,15 @@
   }
   .sk-hud b { font-size: 16px; }
   .sk-hud .sk-lives { font-size: 16px; }
-  .sk-pad { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  /* the arrows at the bottom of the screen, under the thumbs */
+  .sk-pad {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: fixed; z-index: 20; left: 10px; right: 10px;
+    bottom: calc(12px + env(safe-area-inset-bottom)); padding: 8px; border-radius: 20px; background: rgba(14, 9, 10, 0.6);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
   .sk-pad button {
-    height: 64px; border-radius: 16px; border: 1px solid var(--sx-edge-2); background: rgba(14, 9, 10, 0.85); color: var(--sx-ink);
-    font-size: 26px; cursor: pointer; touch-action: none; -webkit-touch-callout: none; user-select: none;
+    height: 92px; border-radius: 16px; border: 1px solid var(--sx-edge-2); background: rgba(14, 9, 10, 0.85); color: var(--sx-ink);
+    font-size: 30px; cursor: pointer; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
   }
   .sk-pad button:active { background: rgba(212, 53, 43, 0.55); border-color: #d4352b; }
   .sk .cv-panel.sk-panel { position: relative; left: auto; top: auto; transform: none; width: auto; max-height: none; margin-top: 10px; }

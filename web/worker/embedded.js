@@ -34,7 +34,8 @@ const Assets = (env) => ({
     // Unknown paths without a file extension are app pages: serve index.html (single-page app).
     const Path = Files[pathname] ? pathname : /\.[a-z0-9]+$/i.test(pathname) ? null : "/index.html";
     if (!Path) return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
-    const Cache = Path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "public, max-age=300";
+    // the page itself is asked for again every time, so a deploy shows up at once (its scripts, under /assets/, keep for good)
+    const Cache = Path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : Path.endsWith(".html") ? "no-cache" : "public, max-age=300";
     return new Response(Body(Path), { headers: { "content-type": Files[Path].type, "cache-control": Cache } });
   },
 });

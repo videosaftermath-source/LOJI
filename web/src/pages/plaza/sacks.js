@@ -6,26 +6,34 @@ export const LIVES = 3;
 export const CARRY = 5;      // a sixth sack on your head knocks you down
 export const PEACH_CARTS = [2, 4];
 
-// each cart: seconds between throws, seconds a throw flies, the things to dodge and how often one comes instead of a sack
+// each cart: seconds between throws, seconds a throw flies, the things to dodge, how often one comes instead of a sack,
+// and how often the cart throws two at once. Throws come faster than they fly, so from the second cart there are
+// several things in the air, and a cart speeds up as its shelf fills (RUSH): by the end you dodge sacks too, with five
+// on your head.
 export const LEVELS = [
-  { every: 1.5, fly: 1.5, dodge: [], odds: 0 },
-  { every: 1.35, fly: 1.4, dodge: ["tetera"], odds: 0.28 },
-  { every: 1.2, fly: 1.3, dodge: ["tetera", "jarron"], odds: 0.34 },
-  { every: 1.05, fly: 1.2, dodge: ["tetera", "jarron", "maceta"], odds: 0.38 },
-  { every: 0.9, fly: 1.05, dodge: ["tetera", "jarron", "maceta"], odds: 0.42 },
+  { every: 1.05, fly: 1.45, dodge: ["tetera"], odds: 0.14, double: 0 },
+  { every: 0.92, fly: 1.35, dodge: ["tetera", "jarron"], odds: 0.26, double: 0.08 },
+  { every: 0.8, fly: 1.25, dodge: ["tetera", "jarron", "maceta"], odds: 0.32, double: 0.14 },
+  { every: 0.68, fly: 1.15, dodge: ["tetera", "jarron", "maceta"], odds: 0.36, double: 0.2 },
+  { every: 0.58, fly: 1.05, dodge: ["tetera", "jarron", "maceta"], odds: 0.4, double: 0.26 },
 ];
+export const RUSH = 0.25;  // a cart throws this much faster with its shelf full than empty
 
-// where each thing lands, as x (the cart is on the right, the shelf on the left)
-export const LANDS = { sack: [94, 226], tetera: [190, 226], maceta: [140, 178], jarron: [94, 128], melocoton: [104, 220] };
+// where each thing lands, as x (the cart is on the right, the shelf on the left): the things to dodge come down
+// anywhere, the shelf too
+export const LANDS = { sack: [94, 226], tetera: [120, 226], maceta: [96, 220], jarron: [86, 200], melocoton: [104, 220] };
 
 export const NAMES = { tetera: "una tetera de hierro", jarron: "un jarrón", maceta: "un bonsái" };
 
 // 1 a sack, and a bonus per cart that grows: the later carts pay the most (180 for a whole game)
 export const PER_SACK = 1;
 export const CART_BONUS = [5, 10, 15, 20, 30];
-export function coins(log) {
+export const MAX_COINS = GOAL * CARTS * PER_SACK + CART_BONUS.reduce((a, b) => a + b, 0);
+// the server's numbers when it gave them (state), these otherwise
+export function coins(log, pay) {
+  const per = pay?.per_sack ?? PER_SACK, bonus = pay?.cart_bonus ?? CART_BONUS;
   const carts = Math.min(count(log, "C"), CARTS);
-  return count(log, "B") * PER_SACK + CART_BONUS.slice(0, carts).reduce((a, b) => a + b, 0);
+  return count(log, "B") * per + bonus.slice(0, carts).reduce((a, b) => a + b, 0);
 }
 
 export const count = (s, c) => s.split(c).length - 1;
