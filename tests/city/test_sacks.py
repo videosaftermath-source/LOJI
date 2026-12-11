@@ -41,6 +41,7 @@ def test_the_log_must_be_a_possible_game():
     assert not SK.Valid("XXXB")                   # nothing after the last life
     assert not SK.Valid("+")                      # no peach in the first cart
     assert not SK.Valid(CART * 2 + "++")          # one peach per cart
+    assert not SK.Valid(CART * 4 + "+")           # and none in the fifth: only the third brings one
     assert not SK.Valid(WIN + "B")                # nothing after the fifth cart
     assert not SK.Valid("BQ") and not SK.Valid(None)
 

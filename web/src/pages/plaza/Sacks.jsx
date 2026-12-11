@@ -204,7 +204,7 @@ export default function Sacks({ me, onExit }) {
             <ul className="cv-how">
               <li>La carreta lanza sacos de té. Ponte debajo para atraparlos: los llevas en la cabeza, <b>hasta {CARRY}</b>. Con uno más, te caes.</li>
               <li>Llévalos a la estantería de la izquierda. Con <b>{GOAL} sacos</b> en la estantería, llega la siguiente carreta.</li>
-              <li>Esquiva lo demás: teteras de hierro, jarrones y bonsáis caen por todo el patio. Cada carreta lanza más rápido, a veces dos cosas a la vez: con 5 sacos encima, esquiva también los sacos. Un melocotón te devuelve una vida.</li>
+              <li>Esquiva lo demás: teteras de hierro, jarrones y bonsáis caen por todo el patio. Cada carreta lanza más rápido, a veces dos cosas a la vez: con 5 sacos encima, esquiva también los sacos. En la tercera carreta sale un melocotón que te devuelve una vida (solo uno por partida).</li>
               <li>Muévete con <kbd>←</kbd> <kbd>→</kbd>, el ratón o el dedo.</li>
             </ul>
             <p className="ct-muted">{CARTS} carretas y {LIVES} vidas. Cada saco paga {per} {per === 1 ? "moneda" : "monedas"}, y cada carreta descargada suma un premio que crece: {bonus.join(", ")}. Una partida completa paga <b>{fmt(full)} monedas</b>.</p>

@@ -300,7 +300,7 @@ doble de tamaño) y los llevas en la cabeza, **hasta 5**: con uno más te caes y
 izquierda los dejas uno a uno; con **20 sacos** en la estantería, llega la siguiente carreta. Hay **5 carretas** y
 **3 vidas**. Desde la primera carreta salen también cosas que esquivar, y caen por todo el patio (la estantería
 incluida): una tetera de hierro, un jarrón (desde la segunda) y un bonsái (desde la tercera); cada golpe quita una vida
-y tira los sacos que llevas. En la tercera y la quinta carreta sale un melocotón que devuelve una vida.
+y tira los sacos que llevas. Solo en la tercera carreta sale un melocotón que devuelve una vida (uno por partida).
 
 Como en los juegos de este tipo, se vuelve frenético: la carreta lanza antes de que caiga lo anterior, así que desde la
 segunda hay varias cosas en el aire a la vez (hasta 4 en la última), a veces lanza dos casi juntas, y cada carreta

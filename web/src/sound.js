@@ -330,6 +330,7 @@ export const ramenSfx = {
 // Atrapabolsas: sacks caught and shelved, a knock, a peach, a cart unloaded.
 // Recorded sounds (small WAV files): loaded once, then played through the same volume as the rest. Until one has
 // loaded (or if it can't), the drawn sound stands in for it.
+const SAMPLE_VOL = 0.4; // recorded sounds come in much louder than the drawn ones
 const samples = new Map(); // url -> AudioBuffer, or null while loading / if it failed
 function load(url) {
   const a = audio();
@@ -346,7 +347,7 @@ function sample(url, { vol = 1, rate = 1 } = {}) {
   const src = ctx.createBufferSource(), g = ctx.createGain();
   src.buffer = buf;
   src.playbackRate.value = rate;
-  g.gain.value = vol;
+  g.gain.value = vol * SAMPLE_VOL;
   src.connect(g).connect(master);
   src.start();
   return true;

@@ -8,7 +8,7 @@ A game is played on the page; the server starts it and, at the end, gets back wh
 It checks the log is a possible game and could have been played in the time it took, then pays:
 - 1 coin a sack, and a bonus for each cart unloaded that grows cart by cart: 5, 10, 15, 20 and 30 (180 for a whole
   game). The later carts pay the most, so starting over after the first one doesn't pay.
-- Three lives; a peach (one, in carts 3 and 5) gives one back. The game ends with no lives, or the fifth cart.
+- Three lives; one peach, in the third cart, gives one back. The game ends with no lives, or the fifth cart.
 - Up to 1000 coins a day from Atrapabolsas (its own limit, apart from the ramen stall and the cart).
 """
 
@@ -24,7 +24,7 @@ CAP = 1000
 CARTS = 5
 GOAL = 20           # sacks on the shelf to unload a cart
 LIVES = 3
-PEACH_CARTS = (2, 4)  # 0-based: the 3rd and 5th carts bring a peach
+PEACH_CARTS = (2,)  # 0-based: only the 3rd cart brings a peach
 PER_SACK = 1
 CART_BONUS = (5, 10, 15, 20, 30)
 SACK_MIN = 0.5      # seconds: nobody shelves sacks faster

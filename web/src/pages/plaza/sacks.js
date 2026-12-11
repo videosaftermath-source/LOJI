@@ -4,7 +4,7 @@ export const CARTS = 5;
 export const GOAL = 20;      // sacks on the shelf to unload a cart
 export const LIVES = 3;
 export const CARRY = 5;      // a sixth sack on your head knocks you down
-export const PEACH_CARTS = [2, 4];
+export const PEACH_CARTS = [2]; // one peach in the whole game, in the third cart
 
 // each cart: seconds between throws, seconds a throw flies, the things to dodge, how often one comes instead of a sack,
 // and how often the cart throws two at once. Throws come faster than they fly, so from the second cart there are
