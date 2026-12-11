@@ -106,17 +106,8 @@ def cook(f: int) -> Image.Image:
     lean = round(math.sin(k) * 1)
     F = Frame()
 
-    # the toque, behind the head first (it wobbles a little after each push)
     hx, hy = 32 + lean, 17 + bob
     wob = math.sin(k - 0.9) * 0.12
-    F.ball(hx - 5, hy - 13, 6, 5, CLOTH, rot=wob)
-    F.ball(hx + 5, hy - 13, 6, 5, CLOTH, rot=wob)
-    F.ball(hx, hy - 15, 7, 6, CLOTH, rot=wob)
-    F.rect(hx - 8, hy - 10, hx + 9, hy - 6, CLOTH[2])
-    F.rect(hx - 8, hy - 7, hx + 9, hy - 6, CLOTH[0])
-    for x in range(hx - 9, hx + 10):
-        F.dot(x, hy - 11, EDGE)
-    F.dot(hx - 9, hy - 10, EDGE); F.dot(hx + 9, hy - 10, EDGE)
 
     # the body: the chef's whites, the red apron over them
     body = F.ball(32 + lean, 40 + bob, 17, 15, CLOTH)
@@ -130,12 +121,24 @@ def cook(f: int) -> Image.Image:
 
     # the head
     F.ball(hx, hy, 10, 9, SKIN)
+    # the toque, over the top of the head: three puffs, then a band wider than the head, sitting on the forehead
+    F.ball(hx - 5, hy - 14, 6, 5, CLOTH, rot=wob)
+    F.ball(hx + 5, hy - 14, 6, 5, CLOTH, rot=wob)
+    F.ball(hx, hy - 16, 7, 6, CLOTH, rot=wob)
+    F.rect(hx - 10, hy - 11, hx + 11, hy - 6, CLOTH[2])
+    F.rect(hx - 10, hy - 11, hx + 11, hy - 10, CLOTH[3])
+    F.rect(hx - 10, hy - 7, hx + 11, hy - 6, CLOTH[1])
+    for x in range(hx - 6, hx + 8, 4):
+        F.rect(x, hy - 10, x + 1, hy - 7, CLOTH[1])  # its pleats
+    F.rect(hx - 11, hy - 12, hx + 12, hy - 11, EDGE)
+    F.rect(hx - 11, hy - 6, hx + 12, hy - 5, EDGE)
+    F.rect(hx - 11, hy - 12, hx - 10, hy - 5, EDGE)
+    F.rect(hx + 11, hy - 12, hx + 12, hy - 5, EDGE)
     # hair under the toque: a fringe and the sides
-    F.rect(hx - 8, hy - 6, hx + 9, hy - 5, HAIR)
-    for dx in (-7, -6, -3, 1, 2, 5, 7):
+    for dx in (-8, -7, -4, 0, 1, 4, 7, 8):
         F.dot(hx + dx, hy - 5, HAIR)
     for dx in (-10, -9, 9, 10):
-        F.rect(hx + dx, hy - 6, hx + dx + 1, hy + 1, HAIR)
+        F.rect(hx + dx, hy - 5, hx + dx + 1, hy + 1, HAIR)
     # the face: happy closed eyes while pushing, open otherwise (and a blink)
     if press > 0.5:
         for ex in (-4, 3):
