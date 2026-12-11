@@ -6,7 +6,8 @@ A game is played on the page; the server starts it and, at the end, gets back wh
 - "B" a sack put on the shelf, "C" a cart unloaded (GOAL sacks), "X" a life lost, "+" a life won (a peach).
 
 It checks the log is a possible game and could have been played in the time it took, then pays:
-- 2 coins a sack, 20 a cart unloaded, and 60 more for unloading all five.
+- 1.7 coins a sack (rounded down at the end), and a bonus for each cart unloaded that grows cart by cart: 10, 25, 45,
+  70 and 100. The later carts pay the most, so starting over after the first one doesn't pay.
 - Three lives; a peach (one, in carts 3 and 5) gives one back. The game ends with no lives, or the fifth cart.
 - Up to 1500 coins a day from Atrapabolsas (its own limit, apart from the ramen stall and the cart).
 """
@@ -24,17 +25,16 @@ CARTS = 5
 GOAL = 20           # sacks on the shelf to unload a cart
 LIVES = 3
 PEACH_CARTS = (2, 4)  # 0-based: the 3rd and 5th carts bring a peach
-PER_SACK = 2
-PER_CART = 20
-ALL_CARTS = 60
+PER_SACK = 1.7
+CART_BONUS = (10, 25, 45, 70, 100)
 SACK_MIN = 0.5      # seconds: nobody shelves sacks faster
 GAME_MAX = 40 * 60
 
 
 def Coins(log: str) -> int:
     """What a game pays, from its log (before the daily limit)."""
-    Carts = log.count("C")
-    return log.count("B") * PER_SACK + Carts * PER_CART + (ALL_CARTS if Carts >= CARTS else 0)
+    Carts = min(log.count("C"), CARTS)
+    return log.count("B") * 17 // 10 + sum(CART_BONUS[:Carts])
 
 
 def Valid(log) -> bool:
@@ -83,7 +83,7 @@ class Sacks:
 
     async def State(self, guild_id: int, user_id: int) -> dict:
         D = await self.Doc(guild_id, user_id, await self.Today())
-        return {**D, "cap": CAP, "goal": GOAL, "carts_total": CARTS, "lives": LIVES,
+        return {**D, "cap": CAP, "goal": GOAL, "carts_total": CARTS, "lives": LIVES, "per_sack": PER_SACK, "cart_bonus": list(CART_BONUS),
                 "balance": await self.eco.Balance(guild_id, user_id)}
 
     async def Start(self, guild_id: int, user_id: int) -> dict:

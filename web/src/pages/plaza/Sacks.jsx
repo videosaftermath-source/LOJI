@@ -3,7 +3,7 @@ import { api } from "../../api.js";
 import { goReal, useImmersive } from "../../immersive.js";
 import { sacksSfx } from "../../sound.js";
 import { sheetOf } from "./engine.js";
-import { CARRY, CARTS, GOAL, LANDS, LEVELS, LIVES, NAMES, PEACH_CARTS, coins, rng } from "./sacks.js";
+import { CARRY, CART_BONUS, CARTS, GOAL, LANDS, LEVELS, LIVES, NAMES, PEACH_CARTS, coins, rng } from "./sacks.js";
 import "../staff/staff.css";
 import "../city/city.css";
 import "./plaza.css";
@@ -20,7 +20,9 @@ const XMIN = 82, XMAX = 230;        // where you can walk: from the shelf to the
 const AT_SHELF = 88;                // standing here, you put sacks on the shelf
 const SHELF = { x: 34, y: 128 };    // the top of the pile on the shelf
 const FROM = { x: 292, y: 82 };     // where things come out of the cart
-const SPEED = 150;                  // px a second
+const RUN = 260;                    // px a second at most: you go towards the mouse or finger fast, and ease in
+const KEYS = 200;                   // px a second with the arrows
+const GRIP = 16;                    // how fast you reach that speed (higher: snappier)
 const CELL = 40;
 const ARC = 70;                     // how high a throw goes
 const SPRITE = { sack: 0, sack_turn: 1, sack_flat: 2, tetera: 3, jarron: 4, maceta: 5, melocoton: 6 };
@@ -31,7 +33,8 @@ const S = 4;                        // the canvas is drawn 4x: the picture at it
 const fmt = (n) => Math.floor(n).toLocaleString("es-ES");
 
 function newGame(seed, id) {
-  return { id, rand: rng(seed), log: "", t: 0, x: 90, target: null, keys: { l: false, r: false }, dir: "down", walk: 0,
+  return { id, rand: rng(seed), log: "", t: 0, x: 150, vx: 0, target: null, keys: { l: false, r: false }, dir: "down", walk: 0,
+    fx: [], shake: 0, flash: 0, bounce: 0, lean: 0,
     stack: 0, shelf: 0, cart: 0, lives: LIVES, items: [], next: 1.2, peach: false, stun: 0, hurt: null,
     popups: [], flying: [], banner: { text: "Carreta 1", t: 0 }, pause: 1.6, over: false, overT: 0, sent: false, unload: 0, thrown: 0 };
 }
@@ -197,7 +200,7 @@ export default function Sacks({ me, onExit }) {
               <li>Esquiva lo demás: una tetera de hierro (cae cerca de la carreta), un jarrón (lejos) y un bonsái (en medio). Un melocotón te devuelve una vida.</li>
               <li>Muévete con <kbd>←</kbd> <kbd>→</kbd>, el ratón o el dedo.</li>
             </ul>
-            <p className="ct-muted">{CARTS} carretas y {LIVES} vidas. Cada saco paga 2 monedas, cada carreta 20, y descargar las {CARTS} suma 60 más.</p>
+            <p className="ct-muted">{CARTS} carretas y {LIVES} vidas. Cada saco paga 1,7 monedas, y cada carreta descargada suma un premio que crece: {CART_BONUS.join(", ")}.</p>
             <button type="button" className="ct-buy" onClick={start} disabled={busy}>Empezar</button>
             <small className="ct-muted">{left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas aquí.` : "Hoy ya ganaste el máximo de monedas aquí, pero puedes seguir jugando por tu récord."}</small>
           </section>
@@ -246,6 +249,22 @@ function hudOf(G) {
 // ---------------- the rules ----------------
 function popup(G, text, x, y, color) { G.popups.push({ text, x, y, color, t: 0 }); }
 
+// little bits flying: dust, sparkles, burlap fluff (all drawn as small squares)
+function burst(G, x, y, n, color, { up = 30, spread = 40, life = 0.5, size = 2, fall = 120 } = {}) {
+  for (let i = 0; i < n; i++) {
+    G.fx.push({ x, y, vx: (G.rand() - 0.5) * spread * 2, vy: -up * (0.4 + G.rand() * 0.8), t: 0, life: life * (0.6 + G.rand() * 0.6),
+      color: Array.isArray(color) ? color[i % color.length] : color, size, fall });
+  }
+}
+const DUST = ["rgba(200,190,180,0.8)", "rgba(150,140,140,0.7)"];
+const FLUFF = ["#d8bb86", "#b38f5a", "#efd9a6"];
+const SPARK = ["#ffd34d", "#fff1b0", "#ff9f6b"];
+
+// how wide each thing is, from its middle: what counts as touching it
+const HALF = { sack: 11, melocoton: 10, tetera: 10, jarron: 8, maceta: 11 };
+const BODY = 8;                                     // your body, from its middle (the avatar, twice its size)
+const reach = (G) => (G.stack ? 15 : 10);           // your head or your stack: catching is a little generous
+
 function throwOne(G) {
   const L = LEVELS[G.cart];
   let kind = "sack";
@@ -253,17 +272,20 @@ function throwOne(G) {
   else if (L.dodge.length && G.rand() < L.odds && G.thrown > 1) kind = L.dodge[Math.floor(G.rand() * L.dodge.length)];
   const [a, b] = LANDS[kind];
   const tx = a + G.rand() * (b - a);
-  G.items.push({ kind, x: FROM.x, y: FROM.y, sx: FROM.x, tx, t: 0, fly: L.fly, done: false, landed: 0, spin: G.rand() * 6 });
+  G.items.push({ kind, x: FROM.x, y: FROM.y, sx: FROM.x, tx, t: 0, fly: L.fly, done: false, landed: 0, spin: G.rand() * 6, k: 0 });
   G.thrown += 1;
+  burst(G, FROM.x - 4, FROM.y + 4, 4, FLUFF, { up: 20, spread: 18, life: 0.4 });
 }
 
-// the height a falling thing is caught at, or hits you: the top of your stack
-const topOf = (G) => HEAD - G.stack * SACK_H;
+// the top of your stack (or your head): where sacks land on you
+const topOf = (G) => HEAD + 2 - G.stack * SACK_H;
 
 function hurt(G, how) {
-  G.log += "X"; G.lives -= 1; G.stun = STUN; G.hurt = { how, stack: G.stack }; G.stack = 0; G.target = null;
+  G.log += "X"; G.lives -= 1; G.stun = STUN; G.hurt = { how, stack: G.stack }; G.stack = 0; G.target = null; G.vx = 0;
+  G.shake = 0.35; G.flash = 1;
   sacksSfx.hurt();
-  popup(G, how === "sacks" ? "¡Demasiados sacos!" : `¡Te dio ${NAMES[how]}!`, G.x, HEAD - 10, "#ff6b5b");
+  burst(G, G.x, GROUND - 14, 14, how === "sacks" ? FLUFF : DUST, { up: 50, spread: 50, life: 0.6 });
+  popup(G, how === "sacks" ? "¡Demasiados sacos!" : `¡Te dio ${NAMES[how]}!`, Math.max(70, Math.min(W - 70, G.x)), HEAD - 14, "#ff6b5b");
   if (G.lives <= 0) G.over = true;
 }
 
@@ -271,20 +293,35 @@ function step(G, dt) {
   if (!dt) return;
   G.t += dt;
   G.popups = G.popups.filter((p) => (p.t += dt) < 1.2);
-  G.flying = G.flying.filter((f) => (f.t += dt) < 0.3);
-  if (G.banner) { G.banner.t += dt; if (G.banner.t > 1.8) G.banner = null; }
-  if (G.over) { G.overT += dt; G.stun = Math.max(0, G.stun - dt); return; }
+  G.flying = G.flying.filter((f) => {
+    f.t += dt;
+    if (f.t >= 0.3) { burst(G, SHELF.x, SHELF.y + 2, 5, FLUFF, { up: 26, spread: 22, life: 0.4 }); G.pileBump = 1; return false; }
+    return true;
+  });
+  for (const f of G.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += f.fall * dt; }
+  G.fx = G.fx.filter((f) => f.t < f.life);
+  G.shake = Math.max(0, G.shake - dt); G.flash = Math.max(0, G.flash - dt * 3);
+  G.bounce = Math.max(0, G.bounce - dt * 4); G.pileBump = Math.max(0, (G.pileBump || 0) - dt * 5);
+  if (G.banner) { G.banner.t += dt; if (G.banner.t > 2) G.banner = null; }
+  if (G.over) { G.overT += dt; G.stun = Math.max(0, G.stun - dt); G.vx = 0; return; }
 
-  // walking
-  if (G.stun > 0) { G.stun -= dt; if (G.stun <= 0) G.hurt = null; }
+  // walking: towards where you point, easing in and out (so it follows the mouse without lag, and without jerks)
+  if (G.stun > 0) { G.stun -= dt; if (G.stun <= 0) G.hurt = null; G.vx = 0; }
   else {
-    let v = 0;
-    if (G.keys.l && !G.keys.r) v = -1; else if (G.keys.r && !G.keys.l) v = 1;
-    else if (G.target != null && Math.abs(G.target - G.x) > 2) v = Math.sign(G.target - G.x);
-    G.x = Math.max(XMIN, Math.min(XMAX, G.x + v * SPEED * dt));
-    G.dir = v < 0 ? "left" : v > 0 ? "right" : "down";
-    G.walk = v ? G.walk + dt : 0;
+    let want = 0;
+    if (G.keys.l && !G.keys.r) want = -KEYS; else if (G.keys.r && !G.keys.l) want = KEYS;
+    else if (G.target != null) want = Math.max(-RUN, Math.min(RUN, (G.target - G.x) * 12));
+    G.vx += (want - G.vx) * Math.min(1, dt * GRIP);
+    if (Math.abs(G.vx) < 2 && !want) G.vx = 0;
+    const nx = Math.max(XMIN, Math.min(XMAX, G.x + G.vx * dt));
+    if (nx === G.x) G.vx = 0;
+    G.x = nx;
+    G.dir = G.vx < -20 ? "left" : G.vx > 20 ? "right" : "down";
+    G.walk = Math.abs(G.vx) > 20 ? G.walk + dt * Math.min(1.6, Math.abs(G.vx) / 120) : 0;
+    if (Math.abs(G.vx) > 180 && G.rand() < dt * 10) burst(G, G.x - Math.sign(G.vx) * 8, GROUND - 1, 1, DUST, { up: 12, spread: 10, life: 0.35, fall: 20 });
   }
+  // the stack leans against the way you walk, and comes back
+  G.lean += (-G.vx * 0.03 - G.lean) * Math.min(1, dt * 8);
 
   // at the shelf: one sack at a time
   if (G.x <= AT_SHELF && G.stack > 0 && G.stun <= 0) {
@@ -292,13 +329,17 @@ function step(G, dt) {
     if (G.unload <= 0) {
       G.unload = 0.16; G.stack -= 1; G.shelf += 1; G.log += "B";
       sacksSfx.shelve();
-      G.flying.push({ x: G.x, y: HEAD - G.stack * SACK_H, t: 0 });
-      popup(G, "+2", SHELF.x, SHELF.y - 8, "#ffd34d");
+      G.flying.push({ x: G.x, y: HEAD + 8 - G.stack * SACK_H, t: 0 });
+      popup(G, "+1,7", SHELF.x + 6, SHELF.y - 10, "#ffd34d");
       if (G.shelf >= GOAL) {
+        const bonus = CART_BONUS[G.cart];
         G.log += "C"; G.cart += 1; G.shelf = 0; G.stack = 0; G.items = []; G.peach = false;
         sacksSfx.cart();
+        burst(G, SHELF.x + 10, SHELF.y, 26, SPARK, { up: 90, spread: 70, life: 1.1 });
+        popup(G, `+${bonus}`, SHELF.x + 20, SHELF.y - 24, "#ffd34d");
         if (G.cart >= CARTS) { G.over = true; G.banner = { text: "¡Todas las carretas!", t: 0 }; return; }
-        G.banner = { text: `¡Carreta descargada! +20 · Carreta ${G.cart + 1}`, t: 0 }; G.pause = 2.2; G.next = 0.6;
+        G.banner = { text: `¡Carreta descargada! +${bonus}`, sub: `Carreta ${G.cart + 1}: premio +${CART_BONUS[G.cart]}`, t: 0 };
+        G.pause = 2.2; G.next = 0.6;
       }
     }
   } else G.unload = 0.12;
@@ -310,28 +351,41 @@ function step(G, dt) {
     if (G.next <= 0) { throwOne(G); G.next = LEVELS[G.cart].every * (0.85 + G.rand() * 0.3); }
   }
 
-  // things in the air
+  // things in the air: checked every frame while they're at your height, not only when they cross a line
   for (const it of G.items) {
     if (it.landed) { it.landed += dt; continue; }
     it.t += dt;
-    const k = it.t / it.fly;
-    const prevY = it.y;
+    const k = (it.k = it.t / it.fly);
     it.x = it.sx + (it.tx - it.sx) * (1 - (1 - Math.min(1, k)) ** 3); // over its landing spot well before it lands
     // up out of the cart, then down: at k = 1 it's at the height of a head, and goes on to the ground
-    it.y = FROM.y + (HEAD - FROM.y) * k - ARC * Math.sin(Math.min(1, k) * Math.PI) + (k > 1 ? (k - 1) * 160 : 0);
-    if (it.done) { if (it.y >= GROUND - 10) { it.y = GROUND - 10; it.landed = 0.001; if (it.kind === "sack") sacksSfx.thud(); } continue; }
-    const top = topOf(G);
-    if (prevY < top && it.y >= top) {
-      const near = Math.abs(it.x - G.x) < (it.kind === "sack" || it.kind === "melocoton" ? 18 : 13);
-      if (near && G.stun <= 0) {
+    it.y = FROM.y + (HEAD - FROM.y) * k - ARC * Math.sin(Math.min(1, k) * Math.PI) + (k > 1 ? (k - 1) * 170 : 0);
+    if (it.y >= GROUND - 10) {
+      it.y = GROUND - 10; it.landed = 0.001; it.done = true;
+      if (it.kind === "sack") { sacksSfx.thud(); burst(G, it.x, GROUND - 2, 6, DUST, { up: 22, spread: 26, life: 0.45, fall: 60 }); }
+      else if (it.kind !== "melocoton") burst(G, it.x, GROUND - 2, 10, DUST, { up: 34, spread: 34, life: 0.5, fall: 60 });
+      continue;
+    }
+    if (it.done || G.stun > 0 || k < 0.6) continue;
+    const dx = Math.abs(it.x - G.x), top = topOf(G);
+    const bottom = it.y + HALF[it.kind] * 0.7;          // the underside of the thing
+    if (it.kind === "sack" || it.kind === "melocoton") {
+      // caught when its underside reaches the top of your stack, anywhere over your head
+      if (bottom >= top - 2 && bottom <= top + 12 && dx <= HALF[it.kind] + reach(G)) {
         it.done = true; it.gone = true;
-        if (it.kind === "sack") {
-          if (G.stack >= CARRY) hurt(G, "sacks");
-          else { G.stack += 1; sacksSfx.catch(); }
-        } else if (it.kind === "melocoton") {
-          G.log += "+"; G.lives += 1; sacksSfx.peach(); popup(G, "+1 vida", G.x, top - 6, "#8fe39a");
-        } else hurt(G, it.kind);
-      } else if (it.y > top + 2) it.done = true;
+        if (it.kind === "melocoton") {
+          G.log += "+"; G.lives += 1; sacksSfx.peach();
+          burst(G, G.x, top - 6, 16, ["#ffb7c5", "#8fe39a", "#fff1b0"], { up: 60, spread: 40, life: 0.9, fall: 30 });
+          popup(G, "+1 vida", G.x, top - 10, "#8fe39a");
+        } else if (G.stack >= CARRY) hurt(G, "sacks");
+        else {
+          G.stack += 1; G.bounce = 1; sacksSfx.catch();
+          burst(G, G.x, topOf(G) + 4, 5, FLUFF, { up: 24, spread: 24, life: 0.35 });
+        }
+      } else if (bottom > top + 12) it.done = true;   // went past you: it'll fall to the ground
+    } else if (bottom >= top && it.y - HALF[it.kind] * 0.5 <= GROUND - 4 && dx <= HALF[it.kind] * 0.7 + BODY) {
+      // the things to dodge hit you anywhere from the top of your stack to your feet
+      it.done = true; it.gone = true;
+      hurt(G, it.kind);
     }
   }
   G.items = G.items.filter((it) => !it.gone && it.landed < 0.6 && it.x > -20);
@@ -344,34 +398,47 @@ function star(ctx, x, y) {
   ctx.fillRect(Math.round(x) - 3, Math.round(y) - 1, 6, 2);
 }
 
-function sprite(ctx, sp, name, x, y, rot = 0) {
-  const i = SPRITE[name];
-  if (!rot) { ctx.drawImage(sp, i * CELL, 0, CELL, CELL, Math.round(x - 12), Math.round(y - 12), CELL, CELL); return; }
-  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot);
-  ctx.drawImage(sp, i * CELL, 0, CELL, CELL, -12, -12, CELL, CELL);
+function sprite(ctx, sp, name, x, y, rot = 0, sx = 1, sy = 1) {
+  const i = SPRITE[name], h = CELL / 2;
+  if (!rot && sx === 1 && sy === 1) { ctx.drawImage(sp, i * CELL, 0, CELL, CELL, Math.round(x - h), Math.round(y - h), CELL, CELL); return; }
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot); ctx.scale(sx, sy);
+  ctx.drawImage(sp, i * CELL, 0, CELL, CELL, -h, -h, CELL, CELL);
   ctx.restore();
 }
 
+// a sack lying flat, with its underside at y
+const flatAt = (ctx, sp, x, y, rot = 0, sx = 1, sy = 1) => sprite(ctx, sp, "sack_flat", x, y - 17, rot, sx, sy);
+
 function draw(ctx, A, G, sheet, now) {
-  ctx.setTransform(S, 0, 0, S, 0, 0);
+  const shake = G?.shake ? (Math.random() - 0.5) * 6 * (G.shake / 0.35) : 0;
+  ctx.setTransform(S, 0, 0, S, Math.round(shake * S), Math.round(shake * S * 0.5));
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(A.bg, 0, 0, W, H);
 
   const x = G ? G.x : 150;
-  // shadows of what's coming down
-  if (G) for (const it of G.items) if (!it.landed) { ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.fillRect(Math.round(it.tx - 7), GROUND - 1, 15, 3); }
+  // shadows of what's coming down: they grow and darken as it gets close
+  if (G) for (const it of G.items) if (!it.landed && !it.gone) {
+    const k = Math.min(1, it.k || 0), w = 6 + k * 12;
+    ctx.fillStyle = `rgba(0,0,0,${0.12 + k * 0.22})`;
+    ctx.beginPath(); ctx.ellipse(Math.round(it.tx), GROUND, w / 2, 1.5 + k, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // your own shadow
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.beginPath(); ctx.ellipse(Math.round(x), GROUND, 12, 2.5, 0, 0, Math.PI * 2); ctx.fill();
 
   // you
   if (sheet) {
     const hurtNow = G?.hurt && G.stun > STUN - 1.1;
     if (hurtNow) {
       // flattened under what fell on you: the avatar squashed, the thing (or the sacks) on top, stars going round
-      ctx.drawImage(sheet, 0, 0, 16, 28, Math.round(x - 20), GROUND - 18, 40, 20);
-      if (G.hurt.how === "sacks") for (let i = 0; i < 6; i++) sprite(ctx, A.sp, "sack_flat", x - 14 + (i % 3) * 14, GROUND - 26 - Math.floor(i / 3) * 8);
-      else sprite(ctx, A.sp, G.hurt.how, x, GROUND - 30);
+      const p = Math.min(1, (STUN - G.stun) / 0.12);              // squashes in a blink
+      const hgt = 56 - 36 * p;
+      ctx.drawImage(sheet, 0, 0, 16, 28, Math.round(x - 16 - 4 * p), Math.round(GROUND - hgt + 4), Math.round(32 + 8 * p), Math.round(hgt));
+      if (G.hurt.how === "sacks") for (let i = 0; i < 6; i++) flatAt(ctx, A.sp, x - 14 + (i % 3) * 14, GROUND - 6 - Math.floor(i / 3) * 8, (i % 2 ? 0.1 : -0.1));
+      else sprite(ctx, A.sp, G.hurt.how, x, GROUND - 24 + (1 - p) * -30, Math.sin(now * 20) * 0.05 * (1 - p));
       for (let k = 0; k < 3; k++) {
         const a = now * 5 + (k * Math.PI * 2) / 3;
-        star(ctx, x + Math.cos(a) * 16, GROUND - 44 + Math.sin(a) * 5);
+        star(ctx, x + Math.cos(a) * 16, GROUND - 40 + Math.sin(a) * 5);
       }
     } else {
       const blink = G?.stun > 0 && Math.floor(now * 12) % 2;
@@ -379,10 +446,19 @@ function draw(ctx, A, G, sheet, now) {
         const row = { down: 0, left: 1, right: 2 }[G?.dir || "down"];
         const col = G?.walk ? 1 + (Math.floor(G.walk * 8) % 2) : 0;
         const stack = G?.stack || 0;
-        const sway = stack >= 4 ? Math.sin(now * 8) * (stack - 2) : 0;
-        ctx.drawImage(sheet, col * 16, row * 28, 16, 28, Math.round(x - 16), GROUND - 52, 32, 56);
-        // the sacks on your head, each a little more off to the side when it's heavy
-        for (let i = 0; i < stack; i++) sprite(ctx, A.sp, "sack_flat", Math.round(x + sway * (i / stack)), HEAD + 2 - i * SACK_H - 17);
+        const bob = G?.walk ? Math.abs(Math.sin(G.walk * 8 * Math.PI)) * 1.5 : 0;
+        // a little squash when a sack lands on you
+        const squash = G?.bounce ? Math.sin(G.bounce * Math.PI) * 0.08 : 0;
+        const bh = Math.round(56 * (1 - squash)), bw = Math.round(32 * (1 + squash));
+        ctx.drawImage(sheet, col * 16, row * 28, 16, 28, Math.round(x - bw / 2), Math.round(GROUND + 4 - bh - bob), bw, bh);
+        // the sacks on your head: they lean the other way when you walk, and sway when it's heavy
+        const sway = stack >= 4 ? Math.sin(now * 7) * (stack - 3) * 1.5 : 0;
+        const lift = (56 - bh) + bob;
+        for (let i = 0; i < stack; i++) {
+          const f = (i + 1) / Math.max(1, stack);
+          const off = (G.lean + sway) * f * (0.5 + i * 0.25);
+          flatAt(ctx, A.sp, x + off, HEAD + 8 + lift - i * SACK_H, off * 0.012);
+        }
         if (stack >= 4) { // sweat
           ctx.fillStyle = "#9fd6ff";
           const p = (now * 2) % 1;
@@ -392,20 +468,36 @@ function draw(ctx, A, G, sheet, now) {
       }
     }
   }
-  // a sack on its way from your head to the pile on the shelf
-  if (G) for (const f of G.flying) {
-    const k = f.t / 0.3;
-    sprite(ctx, A.sp, "sack_flat", f.x + (SHELF.x - f.x) * k, f.y + (SHELF.y - f.y) * k - Math.sin(k * Math.PI) * 20 - 17);
-  }
-
   if (!G) return;
+  // a sack on its way from your head to the pile on the shelf
+  for (const f of G.flying) {
+    const k = f.t / 0.3;
+    flatAt(ctx, A.sp, f.x + (SHELF.x - f.x) * k, f.y + (SHELF.y - f.y) * k - Math.sin(k * Math.PI) * 24, -k * 0.4);
+  }
   for (const it of G.items) {
-    const rot = it.landed ? 0 : it.kind === "sack" ? 0 : Math.sin(it.t * 6 + it.spin) * 0.4;
-    const name = it.kind === "sack" && !it.landed && Math.floor(it.t * 8 + it.spin) % 2 ? "sack_turn" : it.kind;
-    if (it.landed) ctx.globalAlpha = Math.max(0, 1 - it.landed / 0.6);
-    sprite(ctx, A.sp, name, it.x, it.y, rot);
+    if (it.gone) continue;
+    let rot = 0, sx = 1, sy = 1, name = it.kind;
+    if (it.landed) {
+      // a bump on the stones, then gone
+      const p = Math.min(1, it.landed / 0.12);
+      sy = 1 - 0.25 * Math.sin(p * Math.PI); sx = 1 + 0.2 * Math.sin(p * Math.PI);
+      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, it.landed - 0.25) / 0.35);
+    } else if (it.kind === "sack") {
+      // it turns over as it flies, and stretches a little as it falls
+      name = Math.floor(it.t * 7 + it.spin) % 2 ? "sack_turn" : "sack";
+      if (it.k > 0.6) { sy = 1.06; sx = 0.95; }
+    } else rot = it.t * (it.kind === "tetera" ? 5 : 3) * (it.spin > 3 ? 1 : -1);
+    sprite(ctx, A.sp, name, it.x, it.y, rot, sx, sy);
     ctx.globalAlpha = 1;
   }
+  // dust, fluff and sparkles
+  for (const f of G.fx) {
+    ctx.globalAlpha = Math.max(0, 1 - f.t / f.life);
+    ctx.fillStyle = f.color;
+    ctx.fillRect(Math.round(f.x), Math.round(f.y), f.size, f.size);
+  }
+  ctx.globalAlpha = 1;
+  if (G.flash) { ctx.fillStyle = `rgba(255,60,60,${G.flash * 0.25})`; ctx.fillRect(-4, -4, W + 8, H + 8); }
 
   ctx.font = "bold 11px system-ui, sans-serif";
   ctx.textAlign = "center";
@@ -413,19 +505,32 @@ function draw(ctx, A, G, sheet, now) {
   ctx.strokeStyle = "rgba(14,9,10,0.9)";
   for (const p of G.popups) {
     ctx.globalAlpha = Math.min(1, 2 * (1.2 - p.t));
-    const y = p.y - p.t * 18;
-    ctx.strokeText(p.text, p.x, y);
+    const y = p.y - p.t * 18, s = p.t < 0.12 ? 0.6 + (p.t / 0.12) * 0.5 : 1.1 - Math.min(0.1, (p.t - 0.12));
+    ctx.save(); ctx.translate(p.x, y); ctx.scale(s, s);
+    ctx.strokeText(p.text, 0, 0);
     ctx.fillStyle = p.color;
-    ctx.fillText(p.text, p.x, y);
+    ctx.fillText(p.text, 0, 0);
+    ctx.restore();
   }
   ctx.globalAlpha = 1;
   if (G.banner) {
-    ctx.globalAlpha = Math.min(1, 3 * (1.8 - G.banner.t));
+    // pops in, stays, fades
+    const t = G.banner.t, s = t < 0.2 ? 0.5 + (t / 0.2) * 0.6 : t < 0.3 ? 1.1 - (t - 0.2) : 1;
+    ctx.globalAlpha = Math.min(1, 3 * (2 - t));
+    ctx.save(); ctx.translate(W / 2, 62); ctx.scale(s, s);
     ctx.font = "bold 15px system-ui, sans-serif";
     ctx.lineWidth = 4;
-    ctx.strokeText(G.banner.text, W / 2, 62);
+    ctx.strokeText(G.banner.text, 0, 0);
     ctx.fillStyle = "#ffd34d";
-    ctx.fillText(G.banner.text, W / 2, 62);
+    ctx.fillText(G.banner.text, 0, 0);
+    if (G.banner.sub) {
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.lineWidth = 3;
+      ctx.strokeText(G.banner.sub, 0, 16);
+      ctx.fillStyle = "#f3e6d8";
+      ctx.fillText(G.banner.sub, 0, 16);
+    }
+    ctx.restore();
     ctx.globalAlpha = 1;
   }
 }

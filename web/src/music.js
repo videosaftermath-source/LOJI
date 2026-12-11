@@ -12,6 +12,7 @@ const SECTIONS = [
   [/^\/ciudad\/avatar/, ["flores-de-loto"]],
   [/^\/plaza\/ramen/, ["ramen-rush-hour"]],
   [/^\/plaza\/vias/, ["high-heat-noodle-rush"]],
+  [/^\/plaza\/sacos/, ["melodia-del-te"]], // Atrapabolsas, in the Casa de té
   [/^\/plaza/, ["linternas", "festival-de-la-luna"]],
   [/^\/ciudad/, ["zen", "festival-de-la-luna", "linternas"]],
   [/^\/casino/, ["tres-reyes", "dinastia"]],

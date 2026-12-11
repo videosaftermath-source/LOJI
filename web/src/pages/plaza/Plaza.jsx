@@ -13,6 +13,7 @@ import "../city/city.css";
 import Fishing from "./Fishing.jsx";
 import Cart from "./Cart.jsx";
 import Sacks from "./Sacks.jsx";
+import { musicFor } from "../../music.js";
 import Ramen from "./Ramen.jsx";
 import TeaShop, { drawTea } from "./Tea.jsx";
 import { drawPet, follow, loadPets, petsReady } from "../city/pets.js";
@@ -279,6 +280,9 @@ export default function Plaza() {
     setScene(r);
     if (!ROOMS[r]) { W.me.room = r; send({ t: "room", r }); }
   }
+
+  // each place behind a door has its own song (src/music.js), as if it were its own address
+  useEffect(() => { musicFor(scene === "plaza" ? "/plaza" : `/plaza/${scene}`); }, [scene]);
 
   // a room's map, the first time you go in (an old link may also land you in one)
   useEffect(() => {

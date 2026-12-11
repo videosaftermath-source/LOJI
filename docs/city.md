@@ -295,9 +295,16 @@ izquierda los dejas uno a uno; con **20 sacos** en la estantería, llega la sigu
 un jarrón (lejos, desde la tercera) y un bonsái (en medio, desde la cuarta); cada golpe quita una vida y tira los sacos
 que llevas. En la tercera y la quinta carreta sale un melocotón que devuelve una vida. Cada carreta lanza más rápido.
 
-- Paga **2 monedas por saco**, **20 por carreta** y **60 más** por descargar las cinco, hasta **1500 al día** (su
-  propio límite, aparte del ramen y las vías).
-- Se juega con las flechas (o A y D), el ratón o el dedo, y en el móvil con dos botones grandes.
+- Paga **1,7 monedas por saco** (redondeado hacia abajo al final) y un **premio por carreta que crece**: 10, 25, 45,
+  70 y 100. Las últimas carretas son las que más pagan, así que reiniciar tras la primera no compensa. Hasta
+  **1500 al día** (su propio límite, aparte del ramen y las vías).
+- Se juega con las flechas (o A y D), el ratón o el dedo, y en el móvil con dos botones grandes. Hacia el ratón vas
+  rápido y frenas suave, sin retraso. Los sacos se atrapan si su parte de abajo llega a lo alto de tu pila en cualquier
+  punto sobre tu cabeza; lo que hay que esquivar te da desde lo alto de la pila hasta los pies.
+- Todo tiene animación: polvo al caer, pelusa de arpillera al atrapar, la pila que se inclina al andar, el aplastón
+  con estrellas, destellos al descargar una carreta y el melocotón.
+- Su música es «Melodía para el té» (`web/music/melodia-del-te.m4a`). Cada sitio de la Plaza pone su canción al entrar
+  (`musicFor` en `Plaza.jsx`), aunque la dirección siga siendo `/plaza`.
 - Al terminar vuelves a la Casa de té, delante de la esquina del juego (la sala en vivo sabe que estabas en `sacos`).
 - El servidor comprueba la partida como en el ramen: la página manda un registro (`B` saco en la estantería, `C`
   carreta descargada, `X` vida perdida, `+` melocotón) y el servidor mira que sea una partida posible y que no se
