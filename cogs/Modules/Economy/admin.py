@@ -446,7 +446,7 @@ class EconomyAdmin(commands.Cog):
         Text = (
             f"🎁 Le regalaste un {Species.get('emoji') or '🐾'} **{Species['name']}** a {usuario.mention}."
             if New
-            else f"{usuario.mention} ya tenía un {Species['name']}: le di +{Config['pets']['xp_duplicate']} XP."
+            else f"{usuario.mention} ya tenía un {Species['name']}: le di una carta repetida (la puede usar o vender en la web, en Mascotas)."
         )
         await ctx.send(Text, ephemeral=True)
 

@@ -30,7 +30,7 @@ import Vip from "./pages/vip/Vip.jsx";
 import City from "./pages/city/City.jsx";
 import CityHome from "./pages/city/Home.jsx";
 import CityAvatar from "./pages/city/Avatar.jsx";
-import CityPets from "./pages/city/Pets.jsx";
+import PetsTab from "./pages/pets/Pets.jsx";
 import Plaza from "./pages/plaza/Plaza.jsx";
 import { leaveOutside } from "./immersive.js";
 import CartRide from "./pages/plaza/Cart.jsx";
@@ -49,6 +49,7 @@ function Nav({ me }) {
     ["/", "Perfil", Icon.profile, true],
     ["/casino", "Casino", Icon.casino],
     ["/gacha", "Gacha", Icon.gacha],
+    ["/mascotas", "Mascotas", Icon.pets],
     ["/ranking", "Ranking", Icon.ranking],
     ["/ciudad", "Ciudad", Icon.city],
     ["/plaza", "Plaza", Icon.plaza],
@@ -195,7 +196,8 @@ export default function App() {
               <Route path="/ciudad" element={<City />} />
               <Route path="/ciudad/casa/:home" element={<CityHome />} />
               <Route path="/ciudad/avatar" element={<CityAvatar />} />
-              <Route path="/ciudad/mascotas" element={<CityPets />} />
+              <Route path="/ciudad/mascotas" element={<Navigate to="/mascotas?ver=companeros" replace />} />
+              <Route path="/mascotas" element={<PetsTab />} />
               <Route path="/plaza" element={<Plaza />} />
               <Route path="/plaza/vias" element={<CartRide />} />
               <Route path="/plaza/ramen" element={<RamenStall />} />

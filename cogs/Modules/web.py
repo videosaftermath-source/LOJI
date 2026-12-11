@@ -135,6 +135,7 @@ class Web(commands.Cog):
 
         from cogs.Modules.Growth import cards as CardsCog
         from core.web.card import WebCard
+        from core.web.pets import WebPets
 
         async def SubmitBanner(member, data: bytes) -> str:
             Cog = Bot.get_cog("ProfileCards")
@@ -147,7 +148,7 @@ class Web(commands.Cog):
         App = CreateApp(
             Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip, City,
                     plaza=PlazaChat(Db, Bot), fishing=Fishing(Db, CityService().eco, EconomyConfig),
-                    cart=Cart(Db, CityService().eco, EconomyConfig), ramen=Ramen(Db, CityService().eco, EconomyConfig), medals=Medals, card=Card),
+                    cart=Cart(Db, CityService().eco, EconomyConfig), ramen=Ramen(Db, CityService().eco, EconomyConfig), medals=Medals, card=Card, pets=WebPets(Eco(), EconomyConfig)),
             DiscordOAuth(Settings.client_id, Settings.client_secret, Settings.redirect_uri),
         )
         await App.state.sessions.Setup()

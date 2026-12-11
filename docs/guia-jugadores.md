@@ -31,7 +31,7 @@ Tira **x1 o x10** en los banners. Salen **mascotas**, items y créditos.
 > 🟣 **Épica o mejor asegurada** cada **10** tiradas.
 > 🟡 **Legendaria asegurada** a las **90**. Desde la 74, la probabilidad sube muchísimo.
 > 🎯 **50/50:** si tu legendaria no es la destacada, **la siguiente sí lo será**.
-> 🔁 ¿Mascota repetida? No se pierde: tu mascota gana XP.
+> 🔁 ¿Mascota repetida? Te llega como carta: en la web (pestaña Mascotas) se la das a tu mascota para que gane XP o la vendes a LOJI.
 
 ## 🐶 Qué hacen las mascotas
 Tu mascota **activa** te da una ventaja según su tipo:

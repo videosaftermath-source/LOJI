@@ -19,6 +19,8 @@ Routes:
   GET  /api/casino/{game}/state -> the game in progress, to pick it up after reloading
   GET  /api/gacha           -> active banners with their prizes, your pity, rates and history
   POST /api/gacha/{banner}  -> pull {count: 1 | 10}
+  GET  /api/pets            -> your gacha pets, their care and your repeated cards
+  POST /api/pets/{action}   -> food, play, active, rename, evolve, collect, sell, cards-use, cards-sell
   GET  /api/vip             -> the paid tiers, booster and tag perks (from the bot's settings) and which you have
   GET  /api/staff           -> staff panel (read-only): what you may see, stats and the roster
   GET  /api/staff/quota | infractions?scope=&staff= | loa | promotions?staff= | suspensions
@@ -84,6 +86,7 @@ class Backend:
         ramen=None,
         medals=None,
         card=None,
+        pets=None,
     ):
         self.guild = guild
         self.member = member
@@ -91,6 +94,7 @@ class Backend:
         self.levels = levels
         self.badges = badges  # [{"name", "color"}] like /perfil
         self.medals = medals  # core.web.medals.WebMedals
+        self.pets = pets  # core.web.pets.WebPets (the Mascotas tab)
         self.card = card  # core.web.card.WebCard (bio, banner and your own banner, like /tarjeta)
         self.banner = banner  # JPEG of the member's card banner (chosen, own upload, or the default)
         self.casino = casino  # core.web.casino.WebCasino
@@ -388,6 +392,28 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         try:
             return await Gacha().Pull(Member, await backend.config(), banner, Body)
         except WebGachaError as e:
+            raise HTTPException(e.status, str(e))
+
+    def Pets():
+        if not backend.pets:
+            raise HTTPException(503, "Las mascotas no están disponibles")
+        return backend.pets
+
+    @app.get("/api/pets")
+    async def PetsLobby(request: Request):
+        """Your gacha pets, their care, and your repeated cards."""
+        Member = await CurrentMember(request)
+        return await Pets().Lobby(Member, await backend.config())
+
+    @app.post("/api/pets/{action}")
+    async def PetsAct(request: Request, action: str):
+        """food, play, active, rename, evolve, collect, sell, cards-use, cards-sell ({pet}, {species, count}...)."""
+        from core.web.pets import WebPetsError
+
+        Member = await CurrentMember(request)
+        try:
+            return await Pets().Act(Member, await backend.config(), action, await Body(request))
+        except WebPetsError as e:
             raise HTTPException(e.status, str(e))
 
     async def Staff(request: Request, call):

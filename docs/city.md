@@ -89,7 +89,7 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 
 ## Compañeros (mascotas)
 
-- Página «Mascotas» (`/ciudad/mascotas`). Hay 23 y **todas cuestan 3.500 monedas**; se compran una vez y son tuyas.
+- Pestaña «Compañeros» dentro de la página **Mascotas** (`/mascotas?ver=companeros`; el enlace viejo `/ciudad/mascotas` lleva ahí). Cada una tiene una frase de lore. Hay 23 y **todas cuestan 3.500 monedas**; se compran una vez y son tuyas.
   Son solo de adorno.
 - **Para todos** (10), **Boosters** (5) y **VIP** (8). Si dejas de ser booster o VIP, la mascota sigue siendo tuya
   pero se queda en casa hasta que vuelvas a serlo.
