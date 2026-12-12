@@ -1,7 +1,7 @@
 // Atrapabolsas' rules, the same as the server's (core/city/sacks.py): what each cart throws, and what a game pays.
 
 export const CARTS = 5;
-export const GOAL = 20;      // sacks on the shelf to unload a cart
+export const GOALS = [15, 20, 25, 30, 35]; // sacks on the shelf to unload each cart
 export const LIVES = 3;
 export const CARRY = 5;      // a sixth sack on your head knocks you down
 export const PEACH_CARTS = [2]; // one peach in the whole game, in the third cart
@@ -25,15 +25,15 @@ export const LANDS = { sack: [94, 226], tetera: [120, 226], maceta: [96, 220], j
 
 export const NAMES = { tetera: "una tetera de hierro", jarron: "un jarrón", maceta: "un bonsái" };
 
-// 1 a sack, and a bonus per cart that grows: the later carts pay the most (180 for a whole game)
-export const PER_SACK = 1;
-export const CART_BONUS = [5, 10, 15, 20, 30];
-export const MAX_COINS = GOAL * CARTS * PER_SACK + CART_BONUS.reduce((a, b) => a + b, 0);
+// half a coin a sack (rounded down), and a bonus per cart that grows: the later carts pay the most (212 for a whole game)
+export const PER_SACK = 0.5;
+export const CART_BONUS = [10, 20, 30, 40, 50];
+export const MAX_COINS = Math.floor(GOALS.reduce((a, b) => a + b, 0) * PER_SACK) + CART_BONUS.reduce((a, b) => a + b, 0);
 // the server's numbers when it gave them (state), these otherwise
 export function coins(log, pay) {
   const per = pay?.per_sack ?? PER_SACK, bonus = pay?.cart_bonus ?? CART_BONUS;
   const carts = Math.min(count(log, "C"), CARTS);
-  return count(log, "B") * per + bonus.slice(0, carts).reduce((a, b) => a + b, 0);
+  return Math.floor(count(log, "B") * per) + bonus.slice(0, carts).reduce((a, b) => a + b, 0);
 }
 
 export const count = (s, c) => s.split(c).length - 1;

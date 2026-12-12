@@ -3,7 +3,7 @@ import { api } from "../../api.js";
 import { goReal, useImmersive } from "../../immersive.js";
 import { sacksSfx } from "../../sound.js";
 import { sheetOf } from "./engine.js";
-import { CARRY, CART_BONUS, CARTS, GOAL, LANDS, LEVELS, LIVES, NAMES, PEACH_CARTS, PER_SACK, RUSH, coins, rng } from "./sacks.js";
+import { CARRY, CART_BONUS, CARTS, GOALS, LANDS, LEVELS, LIVES, NAMES, PEACH_CARTS, PER_SACK, RUSH, coins, rng } from "./sacks.js";
 import "../staff/staff.css";
 import "../city/city.css";
 import "./plaza.css";
@@ -24,6 +24,8 @@ const RUN = 260;                    // px a second at most: you go towards the m
 const KEYS = 200;                   // px a second with the arrows
 const GRIP = 16;                    // how fast you reach that speed (higher: snappier)
 const CELL = 40;
+const goalOf = (G) => (G.goals ?? GOALS)[Math.min(G.cart, CARTS - 1)];
+const fmtPer = (n) => String(n).replace(".", ",");
 const ARC = 70;                     // how high a throw goes
 const SPRITE = { sack: 0, sack_turn: 1, sack_flat: 2, tetera: 3, jarron: 4, maceta: 5, melocoton: 6 };
 const HEAD = GROUND - 48;           // the top of the head (your mini avatar, drawn twice its size)
@@ -126,6 +128,7 @@ export default function Sacks({ me, onExit }) {
       game.current = newGame(r.seed, r.game);
       game.current.per = state?.per_sack ?? PER_SACK;
       game.current.bonus = state?.cart_bonus ?? CART_BONUS;
+      game.current.goals = state?.goals ?? GOALS;
       sacksSfx.start();
       setHud(hudOf(game.current, state));
       setPhase("play");
@@ -157,8 +160,8 @@ export default function Sacks({ me, onExit }) {
   }
 
   const left = state ? Math.max(0, state.cap - state.earned_today) : 0;
-  const per = state?.per_sack ?? PER_SACK, bonus = state?.cart_bonus ?? CART_BONUS;
-  const full = GOAL * CARTS * per + bonus.reduce((a, b) => a + b, 0);
+  const per = state?.per_sack ?? PER_SACK, bonus = state?.cart_bonus ?? CART_BONUS, goals = state?.goals ?? GOALS;
+  const full = Math.floor(goals.reduce((a, b) => a + b, 0) * per) + bonus.reduce((a, b) => a + b, 0);
   return (
     <div className="sx ct pz cv sk">
       <header className="ct-head">
@@ -203,11 +206,11 @@ export default function Sacks({ me, onExit }) {
             <h2>Descarga la carreta de té</h2>
             <ul className="cv-how">
               <li>La carreta lanza sacos de té. Ponte debajo para atraparlos: los llevas en la cabeza, <b>hasta {CARRY}</b>. Con uno más, te caes.</li>
-              <li>Llévalos a la estantería de la izquierda. Con <b>{GOAL} sacos</b> en la estantería, llega la siguiente carreta.</li>
+              <li>Llévalos a la estantería de la izquierda. Con la estantería llena, llega la siguiente carreta: <b>{goals.join(", ")} sacos</b>, carreta a carreta.</li>
               <li>Esquiva lo demás: teteras de hierro, jarrones y bonsáis caen por todo el patio. Cada carreta lanza más rápido, a veces dos cosas a la vez: con 5 sacos encima, esquiva también los sacos. En la tercera carreta sale un melocotón que te devuelve una vida (solo uno por partida).</li>
               <li>Muévete con <kbd>←</kbd> <kbd>→</kbd>, el ratón o el dedo.</li>
             </ul>
-            <p className="ct-muted">{CARTS} carretas y {LIVES} vidas. Cada saco paga {per} {per === 1 ? "moneda" : "monedas"}, y cada carreta descargada suma un premio que crece: {bonus.join(", ")}. Una partida completa paga <b>{fmt(full)} monedas</b>.</p>
+            <p className="ct-muted">{CARTS} carretas y {LIVES} vidas. Cada saco paga {fmtPer(per)} {per === 1 ? "moneda" : "monedas"} (redondeado hacia abajo), y cada carreta descargada suma un premio que crece: {bonus.join(", ")}. Una partida completa paga <b>{fmt(full)} monedas</b>.</p>
             <button type="button" className="ct-buy" onClick={start} disabled={busy}>Empezar</button>
             <small className="ct-muted">{left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas aquí.` : "Hoy ya ganaste el máximo de monedas aquí, pero puedes seguir jugando por tu récord."}</small>
           </section>
@@ -243,7 +246,7 @@ function Hud({ hud }) {
     <div className="sk-hud" aria-live="polite">
       <span className="sk-lives" title="Vidas">{"♥".repeat(Math.max(0, hud.lives))}</span>
       <span><b>{Math.min(hud.cart + 1, CARTS)}</b>/{CARTS} carreta</span>
-      <span><b>{hud.shelf}</b>/{GOAL} sacos</span>
+      <span><b>{hud.shelf}</b>/{(state?.goals ?? GOALS)[Math.min(hud.cart, CARTS - 1)]} sacos</span>
       <span className="sk-coins"><b>{hud.coins}</b> monedas</span>
     </div>
   );
@@ -338,8 +341,8 @@ function step(G, dt) {
       G.unload = 0.16; G.stack -= 1; G.shelf += 1; G.log += "B";
       sacksSfx.shelve();
       G.flying.push({ x: G.x, y: HEAD + 8 - G.stack * SACK_H, t: 0 });
-      popup(G, `+${G.per ?? PER_SACK}`, SHELF.x + 6, SHELF.y - 10, "#ffd34d");
-      if (G.shelf >= GOAL) {
+      popup(G, `+${fmtPer(G.per ?? PER_SACK)}`, SHELF.x + 6, SHELF.y - 10, "#ffd34d");
+      if (G.shelf >= goalOf(G)) {
         const bonus = (G.bonus ?? CART_BONUS)[G.cart];
         G.log += "C"; G.cart += 1; G.shelf = 0; G.stack = 0; G.items = []; G.peach = false;
         sacksSfx.cart();
@@ -360,7 +363,7 @@ function step(G, dt) {
       const L = LEVELS[G.cart];
       throwOne(G);
       if (G.thrown > 3 && G.rand() < L.double) throwOne(G, 0.18 + G.rand() * 0.2); // two at once, one just after the other
-      G.next = L.every * (1 - RUSH * (G.shelf / GOAL)) * (0.8 + G.rand() * 0.4);
+      G.next = L.every * (1 - RUSH * (G.shelf / goalOf(G))) * (0.8 + G.rand() * 0.4);
     }
   }
 
