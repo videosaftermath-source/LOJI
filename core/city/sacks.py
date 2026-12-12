@@ -3,12 +3,13 @@ Atrapabolsas, in the Casa de té (/plaza, the right corner of the tea room): a t
 you, you catch them and carry them to the shelf, and you dodge what else comes flying out of it.
 
 A game is played on the page; the server starts it and, at the end, gets back what happened as a log:
-- "B" a sack put on the shelf, "C" a cart unloaded (GOAL sacks), "X" a life lost, "+" a life won (a peach).
+- "B" a sack put on the shelf, "C" a cart unloaded (its GOALS sacks: 15, 20, 25, 30, 35), "X" a life lost, "+" a life won (a peach).
 
 It checks the log is a possible game and could have been played in the time it took, then pays:
-- 1 coin a sack, and a bonus for each cart unloaded that grows cart by cart: 5, 10, 15, 20 and 30 (180 for a whole
-  game). The later carts pay the most, so starting over after the first one doesn't pay.
-- Three lives; a peach (one, in carts 3 and 5) gives one back. The game ends with no lives, or the fifth cart.
+- Half a coin a sack (rounded down over the game), and a bonus for each cart unloaded that grows cart by cart: 10,
+  20, 30, 40 and 50 (125 sacks, 62 + 150 = 212 a whole game). The later carts pay the most, so starting over after the
+  first one doesn't pay.
+- Three lives; one peach, in the third cart, gives one back. The game ends with no lives, or the fifth cart.
 - Up to 1000 coins a day from Atrapabolsas (its own limit, apart from the ramen stall and the cart).
 """
 
@@ -22,11 +23,11 @@ from core.economy.activity import LocalDay
 COLLECTION = "plaza_sacks"
 CAP = 1000
 CARTS = 5
-GOAL = 20           # sacks on the shelf to unload a cart
+GOALS = (15, 20, 25, 30, 35)  # sacks on the shelf to unload each cart
 LIVES = 3
-PEACH_CARTS = (2, 4)  # 0-based: the 3rd and 5th carts bring a peach
-PER_SACK = 1
-CART_BONUS = (5, 10, 15, 20, 30)
+PEACH_CARTS = (2,)  # 0-based: only the 3rd cart brings a peach
+PER_SACK = 0.5
+CART_BONUS = (10, 20, 30, 40, 50)
 SACK_MIN = 0.5      # seconds: nobody shelves sacks faster
 GAME_MAX = 40 * 60
 
@@ -34,22 +35,22 @@ GAME_MAX = 40 * 60
 def Coins(log: str) -> int:
     """What a game pays, from its log (before the daily limit)."""
     Carts = min(log.count("C"), CARTS)
-    return log.count("B") * PER_SACK + sum(CART_BONUS[:Carts])
+    return int(log.count("B") * PER_SACK) + sum(CART_BONUS[:Carts])
 
 
 def Valid(log) -> bool:
-    if not isinstance(log, str) or len(log) > CARTS * (GOAL + 1) + LIVES + 8 or set(log) - set("BCX+"):
+    if not isinstance(log, str) or len(log) > sum(GOALS) + CARTS + LIVES + 8 or set(log) - set("BCX+"):
         return False
     Cart, Shelf, Lives, Peach = 0, 0, LIVES, set()
     for I, C in enumerate(log):
         if Cart >= CARTS or Lives <= 0:
             return False  # nothing after the game is over
         if C == "B":
-            if Shelf >= GOAL:
+            if Shelf >= GOALS[Cart]:
                 return False
             Shelf += 1
         elif C == "C":
-            if Shelf != GOAL:
+            if Shelf != GOALS[Cart]:
                 return False
             Cart, Shelf = Cart + 1, 0
         elif C == "X":
@@ -83,7 +84,7 @@ class Sacks:
 
     async def State(self, guild_id: int, user_id: int) -> dict:
         D = await self.Doc(guild_id, user_id, await self.Today())
-        return {**D, "cap": CAP, "goal": GOAL, "carts_total": CARTS, "lives": LIVES, "per_sack": PER_SACK, "cart_bonus": list(CART_BONUS),
+        return {**D, "cap": CAP, "goals": list(GOALS), "carts_total": CARTS, "lives": LIVES, "per_sack": PER_SACK, "cart_bonus": list(CART_BONUS),
                 "balance": await self.eco.Balance(guild_id, user_id)}
 
     async def Start(self, guild_id: int, user_id: int) -> dict:
