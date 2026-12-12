@@ -25,6 +25,8 @@ Gana créditos, colecciona mascotas y gástalos en la tienda, el gacha o el casi
 🎨 **Personaliza tu tarjeta y tu perfil:**
 **`/tarjeta fondo`**: elige uno de los 12 fondos del servidor.
 **`/tarjeta bio <texto>`**: tu frase del perfil (sin enlaces ni menciones).
+**`/tarjeta color [hex]`**: el color de tu `/perfil` (vacío: el de tu rango).
+**`/tarjeta cancion [enlace]`**: tu canción de YouTube, Spotify o SoundCloud en el perfil, por **1000 monedas** (vacío: quitarla gratis).
 **`/tarjeta subir <imagen>`**: tu propio banner, si llevas el **tag**, **boosteas** o tienes un tier **VIP**. El staff lo revisa antes de que se vea.
 
 ⚡ **Más puntos:** los fines de semana dan **x1.5**, y en eventos especiales el staff puede poner **x2**. Con el **tag** o la vanity ganas un **20 % más** siempre.

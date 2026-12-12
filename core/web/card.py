@@ -3,6 +3,7 @@ The profile card from the website: the same things /tarjeta does in Discord (cog
 same documents (collection profile_cards), so a change on either side shows on both.
 
 - bio: the phrase on the card (cleaned like /tarjeta bio: one line, no links or mentions).
+- color: the color of their /perfil (the embed's bar and the card's accent); None goes back to their rank role's.
 - banner: one of the server's banners, or "custom" (their own one, approved by staff) while they can use it.
 - upload: their own banner (the server tag, boosters and VIP): cropped to 1500x600 and sent to staff, who approve or
   reject it in Discord like /tarjeta subir. One waiting at a time; a new upload replaces the one waiting.
@@ -12,6 +13,7 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 
 from core import rank_card as R
+from core.profile_extras import CardColor, Hex, ParseColor, ProfileError
 from core.web.profile import CARDS, Key
 
 MAX_UPLOAD = 8 * 1024 * 1024
@@ -50,6 +52,8 @@ class WebCard:
             "can_custom": Can,
             "has_custom": Custom,
             "pending": bool(Doc.get("pending")),
+            "color": Hex(CardColor(Doc)),  # None: their rank role's color
+            "hide_status": bool(Doc.get("hide_status")),
             "who": self.who,
         }
 
@@ -71,9 +75,19 @@ class WebCard:
                 Changes["banner"] = "custom"
             else:
                 raise CardError("Ese fondo no existe.")
-        if len(Changes) == 2:
+        Unset = {}
+        if "color" in body:
+            try:
+                Color = ParseColor(body["color"])
+            except ProfileError as e:
+                raise CardError(str(e))
+            if Color is None:
+                Unset["color"] = ""
+            else:
+                Changes["color"] = Color
+        if len(Changes) == 2 and not Unset:
             raise CardError("No hay nada que cambiar.")
-        await self.col.update_one({"_id": Key(member.guild.id, member.id)}, {"$set": Changes}, upsert=True)
+        await self.col.update_one({"_id": Key(member.guild.id, member.id)}, {"$set": Changes, **({"$unset": Unset} if Unset else {})}, upsert=True)
         return await self.State(member)
 
     async def Upload(self, member, data: bytes) -> dict:

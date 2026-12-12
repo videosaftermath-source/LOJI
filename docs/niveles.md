@@ -20,6 +20,10 @@ Con **🏅 Rol por puntos**: un rol y los puntos necesarios (0 = quitarlo).
 ## Comandos
 - `/rank [miembro]`: la **tarjeta** en imagen, con fondo, avatar, puesto, progreso al siguiente rol, puntos y su puesto en la Era Tatsu.
 - `/perfil [miembro]`: el **perfil** en imagen (dentro de un embed): fondo, avatar, rango actual, insignias (Era Tatsu, tier VIP, booster, tag, staff), su frase, puntos, puesto, karma (cuando exista) y monedas. El fondo es el mismo que el de la tarjeta.
+  Debajo de la imagen sale **dónde está ahora** («🟢 En la Plaza ahora mismo», si tiene la web abierta) o **cuándo se le vio por última vez** (en la web o escribiendo en el servidor), **su canción** y sus **récords** de los juegos de la Plaza (👑 si es el primero). Lleva botones: **Ver en la web**, **Visitar su casa** (si tiene) e **Ir a donde está** (si está en la web ahora). La barra del embed y el brillo de la tarjeta usan **su color** (o el de su rango si no eligió ninguno).
+- `/tarjeta color [hex]`: el color de tu `/perfil` (como `#c41e28`); vacío = el de tu rango. También desde la web.
+- `/tarjeta cancion [enlace]`: tu canción en el perfil, de **YouTube, Spotify o SoundCloud**. Ponerla o cambiarla cuesta **1000 monedas**; vacío = quitarla (gratis). En la web suena con el reproductor de la plataforma (hay que darle a reproducir: los navegadores no dejan que una página empiece música sola).
+- `/tarjeta quitar-cancion <miembro>`: staff (gestionar mensajes, gestionar servidor o admin) quita la canción de alguien, sin devolver las monedas.
 - `/tarjeta bio [texto]`: la frase del perfil (hasta 120 caracteres, sin enlaces ni menciones; vacío = quitarla).
 - `/tarjeta fondo`: elegir entre los **12 fondos** del servidor (galería numerada + menú).
 - `/tarjeta subir <imagen>`: para quien lleva el **tag**, **boostea** o tiene un tier **VIP** (Ícono, Estrella o Leyenda). Se recorta a 1500×600, ves cómo queda y lo envías al staff, que lo aprueba o rechaza (con motivo) en el canal elegido en el panel. Le llega un MD con la respuesta. Si deja de cumplir las tres cosas, la tarjeta vuelve a su último fondo del servidor; cuando vuelve a cumplir alguna, vuelve su banner.

@@ -19,6 +19,7 @@ import TeaShop, { drawTea } from "./Tea.jsx";
 import { drawPet, follow, loadPets, petsReady } from "../city/pets.js";
 import "./plaza.css";
 import { PlazaLoader, SceneLoader } from "./Loading.jsx";
+import { setWhere } from "../../where.js";
 
 const EMOTES = ["❤️", "😂", "😮", "👍", "🎉", "😢", "🔥", "✨"];
 const BUBBLE = 3; // seconds an emote stays over someone's head
@@ -79,6 +80,9 @@ export default function Plaza() {
   const route = useLocation(); // not "location": that name is the browser's address, which the live connection needs
   // which room you're in: the square, or a place behind one of its doors (an old /plaza/vias link lands here too)
   const [scene, setScene] = useState(() => (Object.values(SCENES).includes(route.state?.sala) ? route.state.sala : "plaza"));
+  // where you are, for your profile: the room or game you're in, fishing on a pier
+  useEffect(() => { setWhere(fishing ? "pesca" : scene); }, [scene, !fishing]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => setWhere(null), []);
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
   const cameFrom = useRef(null); // the door you went in by: you come back out in front of it
