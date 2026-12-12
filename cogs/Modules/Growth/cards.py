@@ -443,7 +443,7 @@ class ProfileCards(commands.Cog):
         from core.economy.registry import Eco
 
         G, U = interaction.guild.id, interaction.user.id
-        Songs = PX.Songs(Db(), Eco())
+        Songs = PX.Songs(Db(), Eco().economy)
         if not enlace:
             Gone = await Songs.Remove(G, U)
             return await interaction.response.send_message("Quitada tu canción." if Gone else "No tenías canción.", ephemeral=True)

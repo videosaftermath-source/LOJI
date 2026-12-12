@@ -183,3 +183,12 @@ def test_using_the_website_counts_as_seen():
     client, db, _, _ = Client()
     client.get("/api/me")
     assert Run(db[PX.SEEN].find_one({"_id": f"{G}:10"}))["web_at"]
+
+
+def test_the_bot_hands_songs_the_coin_service():
+    """Eco() is every economy service together; songs charge through its .economy (the coins)."""
+    import pathlib
+
+    for File in ("cogs/Modules/web.py", "cogs/Modules/Growth/cards.py"):
+        Text = pathlib.Path(File).read_text()
+        assert "PX.Songs(" in Text and "Eco())" not in Text.split("PX.Songs(", 1)[1].split("\n", 1)[0]
