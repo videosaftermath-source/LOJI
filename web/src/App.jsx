@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { setWhere } from "./where.js";
 import { NavLink, Route, Routes, useSearchParams, Link, useLocation, useNavigate, Navigate } from "react-router-dom";
 import { api, login, LOGIN_URL } from "./api.js";
 import { musicFor } from "./music.js";
@@ -99,6 +100,13 @@ export default function App() {
   useEffect(() => { if (me !== undefined) musicFor(location.pathname, me === null); }, [location.pathname, me === null, me === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
   useSmoothScroll();
   useEffect(() => { leaveOutside(location.pathname); }, [location.pathname]); // the immersive mode ends outside the Plaza
+  // where you are, for your profile (the Plaza says it itself, room by room)
+  useEffect(() => {
+    if (!me) return;
+    const p = location.pathname;
+    if (p.startsWith("/plaza")) return;
+    setWhere(p.startsWith("/casino") ? "casino" : p.startsWith("/ciudad") ? "casa" : null);
+  }, [location.pathname, !me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async () => {
     try {

@@ -170,3 +170,25 @@ def test_the_profile_card_and_bio(X):
     assert "Booster" in [B[0] for B in run(X.cc.Badges(Booster, None))]
     File, Color = run(X.cc.ProfileFile(X.Ana))
     assert File.filename == "perfil.webp" and Image.open(File.fp).size == (1500, 920) and Color == 0x9B59B6  # Asentado's color
+
+
+def test_the_chosen_color_and_the_profile_extras(X):
+    from core import profile_extras as PX
+
+    Uid = X.Ana.id
+    run(X.D[L.LEVELS].insert_one({"_id": f"1:{Uid}", "guild_id": 1, "user_id": Uid, "xp": 16000}))
+    run(X.D[X.cc.CARDS].insert_one({"_id": f"1:{Uid}", "guild_id": 1, "user_id": Uid, "color": 0x3498DB,
+                                    "song": {"platform": "youtube", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                                             "embed": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "title": "Mi [tema]"}}))
+    run(X.D["plaza_sacks"].insert_one({"_id": f"1:{Uid}", "guild_id": 1, "best": 212}))
+    _, Color = run(X.cc.ProfileFile(X.Ana))
+    assert Color == 0x3498DB  # theirs, over the rank's
+    Data, Color = run(X.cc.ProfileImage(X.Ana, {"color": 0xFF0000, "bio": "probando"}))
+    assert Color == 0xFF0000 and Data[:4] == b"RIFF"
+    assert run(X.D[X.cc.CARDS].find_one({"_id": f"1:{Uid}"}))["color"] == 0x3498DB  # the preview saves nothing
+    PX._SEEN.clear()
+    run(PX.SeenFor(X.D).Where(1, Uid, "plaza"))
+    Lines, View = run(X.cc.ProfileExtras(X.Ana))
+    assert Lines[0] == "🟢 **En la Plaza** ahora mismo"
+    assert Lines[1].startswith("🎵 [Mi (tema)](https://www.youtube.com/watch?v=dQw4w9WgXcQ)")
+    assert Lines[2] == "🏆 👑 Atrapabolsas **212** (#1)"

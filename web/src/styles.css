@@ -687,7 +687,7 @@ table.recent { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 
 /* Your own profile: edit the phrase and the banner (components/CardEditor.jsx) */
 .card-editor.closed { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
-.card.card-editor { margin-top: 18px; display: grid; gap: 10px; }
+.card.card-editor { margin-top: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .card-editor h2 { margin: 0; font-size: 1.15rem; }
 .card-editor .label { margin-top: 8px; }
 .card-editor .alert { margin: 0; }
@@ -712,3 +712,62 @@ table.recent { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 
 /* Gacha pets are small pixel-art sprites: grow them without blur */
 img[src^="/gacha/"] { image-rendering: pixelated; }
+
+/* ---------- profile: status, song, records ---------- */
+.pf-status { margin: 6px 0 0; font-size: 0.9rem; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pf-status.live { color: #57d38c; font-weight: 600; }
+.pf-status a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.pf-dot { width: 9px; height: 9px; border-radius: 50%; background: #3ba55d; box-shadow: 0 0 0 0 rgba(59, 165, 93, 0.6); animation: pf-pulse 2s ease-out infinite; }
+@keyframes pf-pulse { 0% { box-shadow: 0 0 0 0 rgba(59, 165, 93, 0.55); } 80%, 100% { box-shadow: 0 0 0 8px rgba(59, 165, 93, 0); } }
+@media (prefers-reduced-motion: reduce) { .pf-dot { animation: none; } }
+.pf-extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 18px; }
+.pf-extras .card { margin: 0; }
+.pf-song { display: grid; gap: 8px; align-content: start; }
+.pf-song-title { margin: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-song iframe { width: 100%; border: 0; border-radius: 12px; background: rgba(0, 0, 0, 0.25); }
+.pf-records ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.pf-records li { display: grid; grid-template-columns: 30px 1fr auto 44px; align-items: center; gap: 10px; padding: 8px 12px;
+  border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06); }
+.pf-records li.top { border-color: rgba(242, 193, 78, 0.45); background: linear-gradient(90deg, rgba(242, 193, 78, 0.12), transparent 70%); }
+.pf-rec-icon { font-size: 1.2rem; text-align: center; }
+.pf-rec-name { display: grid; line-height: 1.2; }
+.pf-rec-name small { font-size: 0.75rem; }
+.pf-records strong { font-variant-numeric: tabular-nums; }
+.pf-rec-rank { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+.pf-records li.top .pf-rec-rank { color: var(--gold); font-weight: 700; }
+
+/* ---------- card editor: color, song, status, Discord preview ---------- */
+.ce-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 24px; align-items: start; }
+.ce-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.ce-discord { position: sticky; top: 84px; display: grid; gap: 8px; }
+@media (max-width: 900px) { .ce-layout { grid-template-columns: minmax(0, 1fr); } .ce-discord { position: static; order: -1; } }
+.ce-colors { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ce-swatch, .ce-picker { width: 30px; height: 30px; border-radius: 50%; background: var(--c); border: 2px solid rgba(255, 255, 255, 0.15); padding: 0; cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease; }
+.ce-swatch:hover, .ce-picker:hover { transform: scale(1.08); }
+.ce-swatch.on { border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12); }
+.ce-picker { position: relative; overflow: hidden; background: conic-gradient(#f44, #fd4, #4f4, #4df, #44f, #f4f, #f44); }
+.ce-picker::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--c); border: 2px solid rgba(0, 0, 0, 0.35); }
+.ce-picker input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.ce-role { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.15); color: var(--text); font-size: 0.85rem; cursor: pointer; }
+.ce-role i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.ce-role.on { border-color: #fff; }
+.ce-hex { font-variant-numeric: tabular-nums; align-self: center; flex: 1; }
+.ce-song { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.04); }
+.ce-song span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ce-check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.92rem; cursor: pointer; }
+.ce-check input { margin-top: 3px; accent-color: var(--red); }
+/* a Discord message, as close as it looks there */
+.dc-msg { background: #313338; border-radius: 10px; padding: 14px; font-family: "gg sans", "Noto Sans", system-ui, sans-serif; color: #dbdee1; }
+.dc-embed { background: #2b2d31; border-radius: 4px; border-left: 4px solid var(--bar); padding: 10px 14px 12px 12px; display: grid; gap: 10px; transition: border-color 0.2s ease; }
+.dc-lines { display: grid; gap: 4px; font-size: 0.88rem; line-height: 1.35; }
+.dc-lines a { color: #00a8fc; }
+.dc-image { position: relative; border-radius: 4px; overflow: hidden; min-height: 120px; background: #1e1f22; }
+.dc-image img { display: block; width: 100%; height: auto; transition: opacity 0.2s ease; }
+.dc-image.loading img { opacity: 0.55; }
+.dc-image .spinner { position: absolute; top: 50%; left: 50%; margin: -12px 0 0 -12px; }
+.dc-foot { font-size: 0.72rem; color: #b5bac1; }
+.dc-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.dc-buttons span { background: #4e5058; color: #fff; font-size: 0.84rem; padding: 5px 14px; border-radius: 4px; }
+.ce-swatch:hover:not(:disabled) { background: var(--c); }
+.ce-role:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); }

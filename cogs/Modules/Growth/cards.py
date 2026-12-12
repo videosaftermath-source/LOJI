@@ -90,7 +90,10 @@ async def CardFile(member: discord.Member, override: bytes | None = None, banner
         Avatar = await member.display_avatar.replace(size=256, static_format="png").read()
     except (discord.HTTPException, ValueError):
         Avatar = None
-    Color = Current.colour.to_rgb() if Current and Current.colour.value else None
+    from core import profile_extras as PX
+
+    Chosen = PX.CardColor(Card)
+    Color = PX.Rgb(Chosen) if Chosen is not None else Current.colour.to_rgb() if Current and Current.colour.value else None
     Data = await asyncio.to_thread(
         R.Draw, Back, Avatar, member.display_name, Rank, Points, Prev, NextRole.name if NextRole else None,
         int(Next["xp"]) if NextRole else None, Current.name if Current else None, Color,
@@ -133,8 +136,10 @@ async def Badges(member: discord.Member, era: dict | None) -> list[tuple[str, tu
     return Out
 
 
-async def ProfileFile(member: discord.Member) -> tuple[discord.File, int | None]:
-    """The profile card (and its accent color, for the embed)."""
+async def ProfileImage(member: discord.Member, preview: dict | None = None) -> tuple[bytes, int | None]:
+    """The profile card as WEBP bytes, and its color (theirs, or their rank role's) for the embed.
+    preview: unsaved changes to draw instead ({bio, banner, color}), for the website's live preview."""
+    from core import profile_extras as PX
     from core.economy.constants import USERS
 
     Guild = member.guild
@@ -148,12 +153,15 @@ async def ProfileFile(member: discord.Member) -> tuple[discord.File, int | None]
     NextRole = Guild.get_role(Next["role"]) if Next else None
     Era = await Db()[L.TATSU].find_one({"_id": Key(Guild.id, member.id)})
     Card = await Db()[CARDS].find_one({"_id": Key(Guild.id, member.id)}) or {}
+    if preview:
+        Card = {**Card, **preview}
     Account = await Db()[USERS].find_one({"guild_id": Guild.id, "user_id": member.id}, {"balance": 1})
     try:
         Avatar = await member.display_avatar.replace(size=256, static_format="png").read()
     except (discord.HTTPException, ValueError):
         Avatar = None
-    Color = Current.colour.to_rgb() if Current and Current.colour.value else None
+    Chosen = PX.CardColor(Card)
+    Color = PX.Rgb(Chosen) if Chosen is not None else Current.colour.to_rgb() if Current and Current.colour.value else None
     try:
         from cogs.Modules.Growth import medals as MG
 
@@ -174,7 +182,70 @@ async def ProfileFile(member: discord.Member) -> tuple[discord.File, int | None]
         int(Next["xp"]) if NextRole else None, int(Card.get("karma") or 0), int(Account["balance"]) if Account else None,
         await Badges(member, Era), S.get("display_name") or Guild.name, Medals, Figure,
     )
-    return discord.File(io.BytesIO(Data), filename="perfil.webp"), (Current.colour.value if Color else None)
+    return Data, (Chosen if Chosen is not None else Current.colour.value if Color else None)
+
+
+async def ProfileFile(member: discord.Member) -> tuple[discord.File, int | None]:
+    """The profile card (and its accent color, for the embed)."""
+    Data, Color = await ProfileImage(member)
+    return discord.File(io.BytesIO(Data), filename="perfil.webp"), Color
+
+
+def Site() -> str | None:
+    import os
+
+    Url = (os.getenv("WEB_PUBLIC_URL") or "").strip().rstrip("/")
+    return Url or None
+
+
+async def HouseOf(member: discord.Member) -> dict | None:
+    try:
+        from core.city.service import Service as CityService
+        from core.web.city import WebCity
+
+        return await WebCity(CityService(), lambda: member.guild, Store().Get, None).House(member.guild.id, member.id)
+    except Exception:
+        logger.exception("[Cards] Could not read the house")
+        return None
+
+
+def Thousands(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
+async def ProfileExtras(member: discord.Member) -> tuple[list[str], ui.View | None]:
+    """What /perfil adds under the card: where they are (or when they were last seen), their song and their records,
+    and link buttons to their profile on the website and their house."""
+    from core import profile_extras as PX
+
+    G, Lines = member.guild.id, []
+    Status = await PX.SeenFor(Db()).Status(G, member.id)
+    if Status["now"]:
+        Lines.append(f"🟢 **{Status['now']}** ahora mismo")
+    elif Status["seen"]:
+        from datetime import datetime
+
+        Lines.append(f"Visto por última vez <t:{int(datetime.fromisoformat(Status['seen']).timestamp())}:R>")
+    Card = await Db()[CARDS].find_one({"_id": Key(G, member.id)}, {"song": 1}) or {}
+    Song = PX.PublicSong(Card.get("song"))
+    if Song:
+        Title = discord.utils.escape_markdown((Song.get("title") or "Su canción").replace("]", ")").replace("[", "("))
+        Lines.append(f"🎵 [{Title}]({Song['url']})")
+    Records = await PX.Records(Db(), G, member.id)
+    if Records:
+        Lines.append("🏆 " + " · ".join(f"{'👑 ' if R_['top'] else ''}{R_['name']} **{Thousands(R_['value'])}** (#{R_['rank']})" for R_ in Records))
+    Url = Site()
+    if not Url:
+        return Lines, None
+    View = ui.View(timeout=None)
+    View.add_item(ui.Button(label="Ver en la web", url=f"{Url}/perfil/{member.id}", emoji="🌐"))
+    House = await HouseOf(member)
+    if House:
+        Path = f"/ciudad/casa/{House['id']}" if House.get("special") else f"/ciudad?parcela={House['id']}"
+        View.add_item(ui.Button(label="Visitar su casa", url=f"{Url}{Path}", emoji="🏠"))
+    if Status["go"]:
+        View.add_item(ui.Button(label="Ir a donde está", url=f"{Url}{Status['go']}", emoji="🟢"))
+    return Lines, View
 
 
 # ---------------- choosing the featured medals ----------------
@@ -332,10 +403,11 @@ class ProfileCards(commands.Cog):
         Member = miembro or interaction.user
         await interaction.response.defer()
         File, Color = await ProfileFile(Member)
-        embed = discord.Embed(color=Color or LOJI_RED)
+        Lines, View = await ProfileExtras(Member)
+        embed = discord.Embed(color=Color if Color is not None else LOJI_RED, description="\n".join(Lines)[:4000] or None)
         embed.set_image(url="attachment://perfil.webp")
-        embed.set_footer(text="Personalízalo: /tarjeta fondo · /tarjeta bio · /tarjeta medallas · Todas tus medallas: /medallas")
-        await interaction.followup.send(embed=embed, file=File)
+        embed.set_footer(text="Personalízalo: /tarjeta fondo · bio · color · canción · medallas · o en la web")
+        await interaction.followup.send(embed=embed, file=File, view=View or discord.utils.MISSING, allowed_mentions=NONE)
 
     tarjeta = app_commands.Group(name="tarjeta", description="Tu tarjeta y tu perfil: fondo, frase y tu propio banner (tag, boosters y VIP)", guild_only=True)
 
@@ -346,6 +418,66 @@ class ProfileCards(commands.Cog):
         await Db()[CARDS].update_one({"_id": Key(interaction.guild.id, interaction.user.id)},
                                      {"$set": {"guild_id": interaction.guild.id, "user_id": interaction.user.id, "bio": Bio}}, upsert=True)
         await interaction.response.send_message(f"Listo, tu frase: *{discord.utils.escape_markdown(Bio)}*" if Bio else "Quitada tu frase.", ephemeral=True, allowed_mentions=NONE)
+
+    @tarjeta.command(name="color", description="El color de tu /perfil (la barra del embed y el de tu tarjeta)")
+    @app_commands.describe(color="En hexadecimal, como #c41e28. Vacío: el color de tu rango")
+    async def color(self, interaction: discord.Interaction, color: str | None = None):
+        from core import profile_extras as PX
+
+        try:
+            Value = PX.ParseColor(color)
+        except PX.ProfileError as e:
+            return await interaction.response.send_message(str(e), ephemeral=True)
+        G, U = interaction.guild.id, interaction.user.id
+        Change = {"$set": {"guild_id": G, "user_id": U, "color": Value}} if Value is not None else {"$unset": {"color": ""}}
+        await Db()[CARDS].update_one({"_id": Key(G, U)}, Change, upsert=True)
+        embed = discord.Embed(color=Value if Value is not None else LOJI_RED,
+                              description=f"Tu color: **{PX.Hex(Value)}**. Así se ve la barra de tu `/perfil`." if Value is not None
+                              else "Tu `/perfil` vuelve a usar el color de tu rango.")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    @tarjeta.command(name="cancion", description="Pon tu canción en tu perfil: YouTube, Spotify o SoundCloud (cuesta 1000)")
+    @app_commands.describe(enlace="El enlace de la canción. Vacío: quitar la tuya (gratis)")
+    async def cancion(self, interaction: discord.Interaction, enlace: str | None = None):
+        from core import profile_extras as PX
+        from core.economy.registry import Eco
+
+        G, U = interaction.guild.id, interaction.user.id
+        Songs = PX.Songs(Db(), Eco())
+        if not enlace:
+            Gone = await Songs.Remove(G, U)
+            return await interaction.response.send_message("Quitada tu canción." if Gone else "No tenías canción.", ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            R_ = await Songs.Set(G, U, enlace)
+        except PX.ProfileError as e:
+            return await interaction.followup.send(str(e), ephemeral=True)
+        Title = discord.utils.escape_markdown(R_["song"].get("title") or R_["song"]["url"])
+        await interaction.followup.send(f"🎵 Tu canción: **{Title}**. Suena en tu perfil de la web y sale en tu `/perfil`.\n"
+                                        f"-# Pagaste {Thousands(PX.SONG_PRICE)}. Te quedan {Thousands(R_['balance'])}.", ephemeral=True)
+
+    @tarjeta.command(name="quitar-cancion", description="Staff: quita la canción del perfil de alguien")
+    @app_commands.describe(miembro="A quién se la quitas")
+    async def quitar_cancion(self, interaction: discord.Interaction, miembro: discord.Member):
+        from core import profile_extras as PX
+
+        if not Staff(interaction.user):
+            return await interaction.response.send_message("Esto es para el staff.", ephemeral=True)
+        Gone = await PX.Songs(Db(), None).Remove(interaction.guild.id, miembro.id)
+        await interaction.response.send_message(f"Quitada la canción de {miembro.mention}." if Gone else f"{miembro.mention} no tenía canción.",
+                                                ephemeral=True, allowed_mentions=NONE)
+
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message):
+        """Last seen: a message in the server counts (at most once a minute per member)."""
+        if message.author.bot or not message.guild:
+            return
+        from core import profile_extras as PX
+
+        try:
+            await PX.SeenFor(Db()).Touch(message.guild.id, message.author.id, "discord")
+        except Exception:
+            logger.debug("[Cards] Could not save last seen", exc_info=True)
 
     @tarjeta.command(name="medallas", description="Elige las medallas que salen en tu /perfil (hasta 5)")
     async def medallas(self, interaction: discord.Interaction):

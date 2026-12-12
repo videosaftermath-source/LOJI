@@ -147,10 +147,16 @@ class Web(commands.Cog):
 
         Card = WebCard(Db, CardsCog.CleanBio, CardsCog.CanCustom, SubmitBanner, "el tag del servidor, boosters y los tiers VIP")
 
+        from core import profile_extras as PX
+
+        async def Preview(member, changes):
+            return (await CardsCog.ProfileImage(member, changes))[0]
+
         App = CreateApp(
             Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip, City,
                     plaza=PlazaChat(Db, Bot), fishing=Fishing(Db, CityService().eco, EconomyConfig),
-                    cart=Cart(Db, CityService().eco, EconomyConfig), ramen=Ramen(Db, CityService().eco, EconomyConfig), sacks=Sacks(Db, CityService().eco, EconomyConfig), tea=TeaHouse(Db, CityService().eco), medals=Medals, card=Card, pets=WebPets(Eco(), EconomyConfig)),
+                    cart=Cart(Db, CityService().eco, EconomyConfig), ramen=Ramen(Db, CityService().eco, EconomyConfig), sacks=Sacks(Db, CityService().eco, EconomyConfig), tea=TeaHouse(Db, CityService().eco), medals=Medals, card=Card, pets=WebPets(Eco(), EconomyConfig),
+                    preview=Preview, songs=PX.Songs(Db, Eco())),
             DiscordOAuth(Settings.client_id, Settings.client_secret, Settings.redirect_uri),
         )
         await App.state.sessions.Setup()

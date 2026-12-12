@@ -75,11 +75,15 @@ async def Build(db, guild, member, config: dict | None, settings: dict, badges=N
     CoinsRank = await db[USERS].count_documents({"guild_id": G, "balance": {"$gt": Balance}}) + 1 if Balance > 0 else None
     Card = await db[CARDS].find_one({"_id": Key(G, member.id)}, {"pending": 0}) or {}
     Currency = await Currency_(db, G)
+    from core import profile_extras as PX
+
+    Chosen = PX.CardColor(Card)
     return {
         "id": str(member.id),
         "name": member.display_name,
         "avatar": Avatar(member),
         "bio": Card.get("bio"),
+        "color": PX.Hex(Chosen) if Chosen is not None else (RoleInfo(Current) or {}).get("color"),  # embed and accent
         "karma": int(Card.get("karma") or 0),
         "banner": f"/api/members/{member.id}/banner?v={BannerVersion(Card)}",
         "badges": [{"name": B["name"], "color": Hex(B.get("color"))} for B in (await badges(member) if badges else [])],
