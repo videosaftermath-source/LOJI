@@ -5,6 +5,7 @@ import { api, formatNumber } from "../api.js";
 import Money from "../components/Money.jsx";
 import Showcase from "../components/Medals.jsx";
 import CardEditor from "../components/CardEditor.jsx";
+import { ago } from "../where.js";
 import { drawAvatar, loadAvatarSprites } from "./city/avatar.js";
 import { drawPet, loadPets, petAtlas } from "./city/pets.js";
 
@@ -37,7 +38,7 @@ export default function Profile() {
   const next = points.next;
   const span = next ? Math.max(1, next.at - next.from) : 1;
   const progress = next ? Math.max(0, Math.min(100, ((points.total - next.from) / span) * 100)) : 100;
-  const accent = points.role?.color || "var(--red)";
+  const accent = p.color || points.role?.color || "var(--red)";
 
   return (
     <section className="profile enter" style={{ "--accent": accent }}>
@@ -60,6 +61,7 @@ export default function Profile() {
               </span>
             ))}
           </div>
+          <Status s={p.status} mine={mine} />
         </div>
       </div>
 
@@ -116,6 +118,13 @@ export default function Profile() {
         )}
       </div>
 
+      {(p.song || p.records?.length > 0) && (
+        <div className="pf-extras">
+          {p.song && <Song song={p.song} />}
+          {p.records?.length > 0 && <Records list={p.records} />}
+        </div>
+      )}
+
       {p.medals && (
         <Showcase medals={p.medals} mine={mine}
           onSaved={(featured) => setMe?.((m) => ({ ...m, medals: { ...m.medals, featured, list: m.medals.list.map((x) => ({ ...x, featured: featured.includes(x.id) })) } }))} />
@@ -124,7 +133,7 @@ export default function Profile() {
       {mine && p.figure && <FigureSwitch shown={p.figure.shown} onChange={(shown) => setMe?.((m) => ({ ...m, figure: { ...m.figure, shown } }))} />}
 
       {mine ? (
-        <CardEditor onPreview={setPreview} onSaved={async () => { setBannerOk(true); setMe?.(await api("/me")); }} />
+        <CardEditor me={p} onPreview={setPreview} onSaved={async () => { setBannerOk(true); setMe?.(await api("/me")); }} />
       ) : (
         <p className="small hint"><Link to="/ranking">← Volver al ranking</Link></p>
       )}
@@ -173,5 +182,59 @@ function FigureSwitch({ shown, onChange }) {
       {shown ? "Tu avatar de la ciudad y tu mascota salen en tu perfil (aquí y en /perfil)." : "Tu avatar de la ciudad no sale en tu perfil."}{" "}
       <button className="link-btn" disabled={busy} onClick={flip}>{shown ? "Ocultarlo" : "Mostrarlo"}</button>
     </p>
+  );
+}
+
+// Where they are right now (a link to go there), or when they were last seen, on the website or in Discord.
+function Status({ s, mine }) {
+  if (!s || (s.hidden && !mine)) return null;
+  return (
+    <p className={`pf-status ${s.now ? "live" : ""}`}>
+      {s.now ? (
+        <><i className="pf-dot" />{s.now}{!mine && s.go && <> · <Link to={s.go}>Ir allí</Link></>}</>
+      ) : s.seen ? (
+        <>Visto por última vez {ago(s.seen)}</>
+      ) : null}
+      {mine && s.hidden && <span className="muted"> · solo lo ves tú</span>}
+    </p>
+  );
+}
+
+const SONG_H = { youtube: 200, spotify: 152, soundcloud: 166 };
+const SONG_FROM = { youtube: "YouTube", spotify: "Spotify", soundcloud: "SoundCloud" };
+
+// Their song: the platform's own player (it plays when you press it: browsers don't let a page start music alone).
+export function Song({ song }) {
+  return (
+    <div className="card pf-song">
+      <div className="row-between">
+        <span className="label">🎵 Su canción</span>
+        <a className="muted small" href={song.url} target="_blank" rel="noreferrer noopener">Abrir en {SONG_FROM[song.platform]}</a>
+      </div>
+      {song.title && <p className="pf-song-title">{song.title}</p>}
+      <iframe title={song.title || "Su canción"} src={song.embed} height={SONG_H[song.platform] || 160} loading="lazy"
+        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" />
+    </div>
+  );
+}
+
+const GAME_ICON = { sacos: "🧺", vias: "⛏️", ramen: "🍜", pesca: "🎣" };
+
+// Their best marks in the Plaza's games, with their place in the server (a crown for the first).
+function Records({ list }) {
+  return (
+    <div className="card pf-records">
+      <span className="label">🏆 Récords</span>
+      <ul>
+        {list.map((r) => (
+          <li key={r.game} className={r.top ? "top" : ""}>
+            <span className="pf-rec-icon" aria-hidden>{r.top ? "👑" : GAME_ICON[r.game]}</span>
+            <span className="pf-rec-name">{r.name}<small className="muted">{r.unit}</small></span>
+            <strong>{formatNumber(r.value)}</strong>
+            <span className="pf-rec-rank">#{r.rank}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

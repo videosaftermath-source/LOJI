@@ -12,6 +12,10 @@ Routes:
   GET  /api/me              -> your profile (coins, points, rank, staff/admin)
   GET  /api/members/{id}    -> someone's profile (same data as /api/me, without their access)
   GET  /api/members/{id}/banner -> their card banner (JPEG)
+  GET  /api/me/card/preview -> ?bio=&banner=&color=: your /perfil card as Discord shows it, with those changes (WEBP)
+  POST /api/me/song         -> {link}: your song on the profile (1000 coins) · {link: null}: take it off
+  POST /api/me/where        -> {where}: the page you have open says where you are · {where: null}: you left
+  POST /api/me/status       -> {hide}: hide (or show) where you are and when you were last seen
   GET  /api/leaderboard     -> ?kind=coins|points&page=1
   GET  /api/casino          -> games, limits, paytable, your balance and stats, recent rounds
   POST /api/casino/{game}   -> play: slots {amount} · coinflip {amount, side} · roulette {amount, bet} · race {amount, horse}
@@ -48,6 +52,7 @@ from typing import Awaitable, Callable
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
+from core import profile_extras as PX
 from core.web import profile as P
 from core.web.oauth import OAuthError
 from core.web.sessions import Sessions
@@ -89,6 +94,8 @@ class Backend:
         medals=None,
         card=None,
         pets=None,
+        preview=None,
+        songs=None,
     ):
         self.guild = guild
         self.member = member
@@ -110,11 +117,14 @@ class Backend:
         self.ramen = ramen  # core.city.ramen.Ramen (el puesto de ramen)
         self.sacks = sacks  # core.city.sacks.Sacks (Atrapabolsas, en la Casa de té)
         self.tea = tea  # core.city.tea.TeaHouse (la Casa de té de Xiao Yue)
+        self.preview = preview  # async (member, {bio?, banner?, color?}) -> WEBP of their /perfil card with those changes
+        self.songs = songs  # core.profile_extras.Songs (their song on the profile, charged)
 
 
 def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sessions | None = None) -> FastAPI:
     app = FastAPI(title="LOJI web", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.sessions = sessions or Sessions(db, settings.session_days)
+    seen = PX.SeenFor(db)
 
     def Cookie(response, name: str, value: str, max_age: int):
         response.set_cookie(name, value, max_age=max_age, httponly=True, secure=True, samesite="lax", path="/")
@@ -133,6 +143,10 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Member = await backend.member(Session["user_id"])
         if not Member:
             raise HTTPException(403, "Ya no estás en el servidor")
+        try:
+            await seen.Touch(Member.guild.id, Member.id, "web")
+        except Exception:
+            logger.debug("[Web] Could not save last seen", exc_info=True)
         return Member
 
     # The login's state is signed by us, so it works even if Discord sends you back to another browser (on a phone,
@@ -237,6 +251,13 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         return {"ok": True}
 
     async def WithHouse(data: dict, member, mine: bool = False) -> dict:
+        G = member.guild.id
+        try:
+            data["records"] = await PX.Records(db, G, member.id)
+            data["status"] = await seen.Status(G, member.id, mine)
+            data["song"] = await backend.songs.Get(G, member.id) if backend.songs else None
+        except Exception:
+            logger.exception("[Web] Could not read the profile's extras")
         if backend.city:
             data["house"] = await backend.city.House(member.guild.id, member.id)
             try:
@@ -303,6 +324,60 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
             if len(Data) > MAX_UPLOAD:
                 raise HTTPException(413, "La imagen pesa más de 8 MB.")
         return await CardCall(Card().Upload(Member, Data))
+
+    @app.get("/api/me/card/preview")
+    async def CardPreview(request: Request, bio: str | None = None, banner: str | None = None, color: str | None = None):
+        """Your /perfil card as Discord shows it, with the changes you're trying (not saved)."""
+        Member = await CurrentMember(request)
+        if not backend.preview:
+            raise HTTPException(503, "La vista previa no está disponible")
+        Changes = {}
+        if bio is not None:
+            Changes["bio"] = (backend.card.clean_bio(bio) if backend.card else bio[:120])
+        if banner:
+            Changes["banner"] = banner
+        if color is not None:
+            try:
+                Changes["color"] = PX.ParseColor(color)
+            except PX.ProfileError as e:
+                raise HTTPException(400, str(e))
+        Data = await backend.preview(Member, Changes)
+        return Response(Data, media_type="image/webp", headers={"cache-control": "no-store"})
+
+    @app.post("/api/me/song")
+    async def MySong(request: Request):
+        """{link}: put your song (charged, like /tarjeta cancion); {link: null}: take it off (free)."""
+        Member = await CurrentMember(request)
+        if not backend.songs:
+            raise HTTPException(503, "Las canciones no están disponibles")
+        Link = (await Body(request)).get("link")
+        G = Member.guild.id
+        if not Link:
+            await backend.songs.Remove(G, Member.id)
+            return {"song": None}
+        try:
+            return await backend.songs.Set(G, Member.id, str(Link))
+        except PX.ProfileError as e:
+            raise HTTPException(e.status, str(e))
+
+    @app.post("/api/me/where")
+    async def MyWhere(request: Request):
+        """{where}: the page you have open says where you are (PLACES), every minute or so; {where: null}: you left."""
+        Member = await CurrentMember(request)
+        Where = (await Body(request)).get("where")
+        try:
+            await seen.Where(Member.guild.id, Member.id, str(Where) if Where else None)
+        except PX.ProfileError as e:
+            raise HTTPException(400, str(e))
+        return {"ok": True}
+
+    @app.post("/api/me/status")
+    async def MyStatus(request: Request):
+        """{hide}: whether others see where you are and when you were last seen."""
+        Member = await CurrentMember(request)
+        Hide = bool((await Body(request)).get("hide"))
+        await seen.Hide(Member.guild.id, Member.id, Hide)
+        return await seen.Status(Member.guild.id, Member.id, True)
 
     async def Someone(user_id: str):
         if not user_id.isdigit() or len(user_id) > 20:
