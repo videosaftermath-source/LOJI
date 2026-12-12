@@ -297,17 +297,17 @@ Suena su propia canción en bucle, «Tienda de té» (`tienda-de-te`).
 
 En el patio trasero de la Casa de té, una carreta lanza sacos de té. Los atrapas con tu propio mini avatar (dibujado al
 doble de tamaño) y los llevas en la cabeza, **hasta 5**: con uno más te caes y pierdes una vida. En la estantería de la
-izquierda los dejas uno a uno; con **20 sacos** en la estantería, llega la siguiente carreta. Hay **5 carretas** y
+izquierda los dejas uno a uno; con la estantería llena (**15, 20, 25, 30 y 35 sacos**, carreta a carreta), llega la siguiente. Hay **5 carretas** y
 **3 vidas**. Desde la primera carreta salen también cosas que esquivar, y caen por todo el patio (la estantería
 incluida): una tetera de hierro, un jarrón (desde la segunda) y un bonsái (desde la tercera); cada golpe quita una vida
-y tira los sacos que llevas. En la tercera y la quinta carreta sale un melocotón que devuelve una vida.
+y tira los sacos que llevas. Solo en la tercera carreta sale un melocotón que devuelve una vida (uno por partida).
 
 Como en los juegos de este tipo, se vuelve frenético: la carreta lanza antes de que caiga lo anterior, así que desde la
 segunda hay varias cosas en el aire a la vez (hasta 4 en la última), a veces lanza dos casi juntas, y cada carreta
 acelera un 25 % según se llena su estantería. Con 5 sacos en la cabeza hay que esquivar también los sacos.
 
-- Paga **1 moneda por saco** y un **premio por carreta que crece**: 5, 10, 15, 20 y 30 (**180** por una partida
-  completa). Las últimas carretas son las que más pagan, así que reiniciar tras la primera no compensa. Hasta
+- Paga **media moneda por saco** (redondeado hacia abajo en la partida) y un **premio por carreta que crece**: 10, 20,
+  30, 40 y 50 (125 sacos: 62 + 150 = **212** por una partida completa). Las últimas carretas son las que más pagan, así que reiniciar tras la primera no compensa. Hasta
   **1000 al día** (su propio límite, aparte del ramen y las vías).
 - **Sonidos grabados** (`web/public/plaza/sacos_sfx/`): el saco que cae en la cabeza, el que se deja en la estantería,
   el «splop» del saco en el suelo, el golpe (`toonhit`, al recibir un golpe o caerte por exceso), la tetera de hierro,

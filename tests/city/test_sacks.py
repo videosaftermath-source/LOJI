@@ -1,4 +1,4 @@
-"""Atrapabolsas: the server checks the game's log, pays 1 a sack and a growing bonus per cart (180 a whole game), up to 1000 a day."""
+"""Atrapabolsas: the server checks the game's log, pays half a coin a sack and a growing bonus per cart (212 a whole game), up to 1000 a day."""
 
 import random
 
@@ -30,34 +30,40 @@ def Game(sacks, clock, log, uid=1, took=None):
     return Run(sacks.Finish(G, uid, S["game"], log))
 
 
-CART = "B" * SK.GOAL + "C"
-WIN = CART * 2 + "B" * 5 + "+" + "B" * 15 + "C" + CART + "X" + "B" * SK.GOAL + "C"
+def Cart(n):
+    return "B" * SK.GOALS[n] + "C"
+
+
+CART = Cart(0)
+WIN = CART + Cart(1) + "B" * 5 + "+" + "B" * 20 + "C" + Cart(3) + "X" + Cart(4)
 
 
 def test_the_log_must_be_a_possible_game():
-    assert SK.Valid(CART) and SK.Valid("BBBXX") and SK.Valid(WIN)
-    assert not SK.Valid("BBC")                    # a cart unloaded before its 20 sacks
-    assert not SK.Valid("B" * 21)                 # more sacks than the cart holds
+    assert SK.Valid(CART) and SK.Valid("BBBXX") and SK.Valid(WIN) and SK.Valid(CART + Cart(1))
+    assert not SK.Valid("BBC")                    # a cart unloaded before its 15 sacks
+    assert not SK.Valid(CART + CART)              # the second cart needs 20
+    assert not SK.Valid("B" * 16)                 # more sacks than the cart holds
     assert not SK.Valid("XXXB")                   # nothing after the last life
     assert not SK.Valid("+")                      # no peach in the first cart
-    assert not SK.Valid(CART * 2 + "++")          # one peach per cart
+    assert not SK.Valid(CART + Cart(1) + "++")          # one peach per cart
+    assert not SK.Valid(CART + Cart(1) + Cart(2) + Cart(3) + "+")           # and none in the fifth: only the third brings one
     assert not SK.Valid(WIN + "B")                # nothing after the fifth cart
     assert not SK.Valid("BQ") and not SK.Valid(None)
 
 
 def test_a_game_pays_sacks_carts_and_the_bonus():
-    assert SK.Coins("BBBX") == 3
-    assert SK.Coins(CART) == 20 + 5                   # the first cart: 20 sacks and its 5
-    assert SK.Coins(CART * 2) == 40 + 5 + 10          # each cart pays more than the one before
-    assert SK.Coins(WIN) == 180
+    assert SK.Coins("BBBX") == 1                      # half a coin a sack, rounded down
+    assert SK.Coins(CART) == 7 + 10                   # the first cart: 15 sacks and its 10
+    assert SK.Coins(CART + Cart(1)) == 17 + 10 + 20   # each cart pays more than the one before
+    assert SK.Coins(WIN) == 62 + 150 == 212
     # starting over after the first cart pays less, a sack at a time, than playing on
-    assert SK.Coins(CART) / 20 < SK.Coins(WIN) / 100
+    assert SK.Coins(CART) / 15 < SK.Coins(WIN) / 125
     sacks, db, clock = Setup()
     R = Game(sacks, clock, WIN)
-    assert R["won"] and R["carts"] == 5 and R["sacks"] == 100 and R["coins"] == 180 and R["new_best"]
-    assert Balance(db, 1) == 180
+    assert R["won"] and R["carts"] == 5 and R["sacks"] == 125 and R["coins"] == 212 and R["new_best"]
+    assert Balance(db, 1) == 212
     S = Run(sacks.State(G, 1))
-    assert S["best"] == 180 and S["earned_today"] == 180 and S["carts"] == 5
+    assert S["best"] == 212 and S["earned_today"] == 212 and S["carts"] == 5
 
 
 def test_too_fast_or_unknown_games_are_refused():
@@ -71,10 +77,10 @@ def test_too_fast_or_unknown_games_are_refused():
 
 def test_the_daily_limit():
     sacks, db, clock = Setup()
-    for _ in range(5):
+    for _ in range(4):
         Game(sacks, clock, WIN)
     R = Game(sacks, clock, WIN)
-    assert R["coins"] == SK.CAP - 5 * 180 and R["earned_today"] == SK.CAP
+    assert R["coins"] == SK.CAP - 4 * 212 and R["earned_today"] == SK.CAP
     assert Game(sacks, clock, CART)["coins"] == 0
     assert Balance(db, 1) == SK.CAP
 
@@ -96,7 +102,7 @@ def test_the_website_routes():
     client, db = Web()
     client.app.state.backend.sacks = SK.Sacks(db, EconomyService(db), rng=random.Random(2))
     S = client.get("/api/plaza/sacks").json()
-    assert S["cap"] == SK.CAP and S["goal"] == SK.GOAL and S["lives"] == 3
+    assert S["cap"] == SK.CAP and S["goals"] == list(SK.GOALS) and S["lives"] == 3
     R = client.post("/api/plaza/sacks/start", json={}).json()
     assert R["game"] and isinstance(R["seed"], int)
     assert client.post("/api/plaza/sacks/finish", json={"game": R["game"], "log": ""}).json()["coins"] == 0
