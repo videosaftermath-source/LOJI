@@ -23,11 +23,15 @@ Los dos se configuran en `/config` → 🎉 Crecimiento y Entretenimiento.
 `/top dinero` (los más ricos; con prefijo sigue siendo `!!top`) · `/top puntos` · `/top semanal` · `/top karma`.
 
 ## ⭐ Karma
-- **Solo positivo** y para presumir: sale en `/perfil` (y luego, insignias).
+- Para presumir: sale en `/perfil` (y luego, insignias). Se puede dar y quitar; **nunca baja de 0**.
 - **`/karma dar <persona> [motivo]`**:
   - hace falta el rango **Visitante** (el primer rango; se cuenta por puntos, así que también vale si ya eres Asentado o más), o el rol que elijas en el panel;
   - **3 al día**, **5** para boosters y **7** para los tiers VIP (cuenta el mayor). El día empieza a la medianoche del servidor;
   - **1 al día a la misma persona**, nunca a uno mismo ni a bots;
   - el motivo se ve en el mensaje (sin enlaces ni menciones), y quien lo recibe recibe una mención.
-- **`/karma ver [persona]`** (si eres tú, también cuántos te quedan hoy) · **`/top karma`**.
-- **Panel:** rol necesario y límites.
+- **`/karma quitar <persona> [motivo]`**: un límite aparte del de dar:
+  - **3 al día** para todos y **5** para los tiers VIP (los boosters no tienen más);
+  - el mismo rango necesario, **1 al día a la misma persona**, nunca a uno mismo ni a bots;
+  - si la persona tiene 0, no se gasta el intento. El mensaje no menciona a nadie.
+- **`/karma ver [persona]`** (si eres tú, también cuántos te quedan hoy para dar y para quitar) · **`/top karma`**.
+- **Panel:** rol necesario, límites para dar y **límites para quitar**.
