@@ -1,14 +1,17 @@
 """
-Karma (/karma dar · ver, /top karma): positive only, to show off. It shows on /perfil.
+Karma (/karma dar · quitar · ver, /top karma): to show off. It shows on /perfil.
 
 - Who can give: whoever has the required role (by default the first rank role, Visitante).
 - How many a day (from the server's midnight): 3, boosters 5, VIP tiers (Ícono and up) 7. The best one counts.
+- Taking away has its own count: 3 a day, VIP tiers 5 (boosters don't get more). Same rules otherwise: the
+  required role, `per_target` a day to the same person, never yourself. Karma never goes below 0.
 - At most `per_target` (1) a day to the same person, never to yourself.
 """
 
 from datetime import datetime, timedelta, timezone
 
-LOG = "karma_log"  # {"guild_id", "giver", "receiver", "at", "reason"}
+LOG = "karma_log"  # {"guild_id", "giver", "receiver", "at", "reason", "kind"}; no kind = given, "take" = taken away
+TAKE = "take"
 
 SETTINGS = {
     "role": None,  # None = the first rank role (Visitante)
@@ -16,6 +19,8 @@ SETTINGS = {
     "daily_booster": 5,
     "daily_vip": 7,
     "per_target": 1,
+    "take_daily": 3,
+    "take_daily_vip": 5,
 }
 REASON_MAX = 150
 
@@ -38,6 +43,17 @@ def Allowance(booster: bool, vip_tier: str | None, s: dict) -> int:
     if vip_tier:
         Options.append(int(s["daily_vip"]))
     return max(Options)
+
+
+def TakeAllowance(vip_tier: str | None, s: dict) -> int:
+    """How many karma someone can take away a day: everyone 3, VIP tiers 5."""
+    Base = int(s.get("take_daily", SETTINGS["take_daily"]))
+    return max(Base, int(s.get("take_daily_vip", SETTINGS["take_daily_vip"]))) if vip_tier else Base
+
+
+def KindFilter(take: bool) -> dict:
+    """Log entries of one kind (entries from before taking existed have no kind: they're gifts)."""
+    return {"kind": TAKE} if take else {"kind": {"$ne": TAKE}}
 
 
 def RequiredRole(s: dict, levels: dict) -> int | None:

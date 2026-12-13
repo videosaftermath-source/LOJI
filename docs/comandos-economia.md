@@ -39,6 +39,7 @@ Los precios pueden subir si hay mucho dinero en circulación (inflación).
 
 ⭐ **Karma** (solo positivo, para presumir; sale en tu perfil):
 **`/karma dar <persona> [motivo]`**: dale karma a quien se lo merece. 3 al día (boosters 5, tiers VIP 7) y 1 al día a la misma persona. Necesitas el rango **Visitante**.
+**`/karma quitar <persona> [motivo]`**: quítale karma a alguien. 3 al día (tiers VIP 5) y 1 al día a la misma persona; nunca baja de 0.
 **`/karma ver [persona]`** · **`/top karma`**: el karma de alguien y el ranking.
 
 ## 🐾 Mascotas

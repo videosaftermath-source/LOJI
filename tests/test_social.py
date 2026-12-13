@@ -164,6 +164,42 @@ def test_giving_karma(X, monkeypatch):
     assert run(X.kc.Total(1, 6)) == 1 and run(X.kc.Total(1, 7)) == 1
 
 
+def test_taking_karma(X, monkeypatch):
+    from core import vip
+
+    Tier = {"t": None}
+    monkeypatch.setattr(vip, "MemberTier", lambda m: Tier["t"])
+    Cog = X.kc.Karma.__new__(X.kc.Karma)
+    Cog.locks = {}
+    Ana = Member(5, X.Guild)
+    run(X.D["levels"].insert_one({"_id": "1:5", "xp": 6000}))
+    Others = [Member(I, X.Guild) for I in range(20, 27)]
+    for M in Others:
+        run(X.D["profile_cards"].insert_one({"_id": f"1:{M.id}", "guild_id": 1, "user_id": M.id, "karma": 2}))
+    I, Said = Interaction(X.Guild, Ana)
+    Dar, Quitar = X.kc.Karma.dar.callback, X.kc.Karma.quitar.callback
+    run(Dar(Cog, I, Others[0], None))  # giving doesn't use up taking
+    run(Quitar(Cog, I, Others[0], "spam"))
+    assert "le quitó karma" in Said[-1] and "te quedan 2 para quitar" in Said[-1] and run(X.kc.Total(1, 20)) == 2
+    run(Quitar(Cog, I, Others[0], None))
+    assert "Hoy ya le quitaste" in Said[-1]  # 1 a day to the same person
+    Empty = Member(30, X.Guild)
+    run(Quitar(Cog, I, Empty, None))
+    assert "no tiene karma" in Said[-1] and run(X.kc.Total(1, 30)) == 0  # never below 0, and the try isn't spent
+    for M in Others[1:3]:
+        run(Quitar(Cog, I, M, None))
+    run(Quitar(Cog, I, Others[3], None))
+    assert "Ya quitaste tus **3**" in Said[-1]
+    Ana.roles.append(X.Guild.roles[3])  # boosting doesn't give more to take
+    run(Quitar(Cog, I, Others[3], None))
+    assert "Ya quitaste tus **3**" in Said[-1]
+    Tier["t"] = "icono"  # VIP: 5
+    run(Quitar(Cog, I, Others[3], None))
+    assert "le quitó karma" in Said[-1] and "te quedan 1" in Said[-1]
+    run(Dar(Cog, I, Others[4], None))  # and giving still works
+    assert "le dio karma" in Said[-1]
+
+
 def test_closing_the_week(X, monkeypatch):
     import core.bot.Module as Module
     import core.economy.service as Service

@@ -24,11 +24,12 @@ async def KarmaEmbed(guild: discord.Guild) -> discord.Embed:
     S = Config["karma"]
     Needed = guild.get_role(K.RequiredRole(S, Config["levels"]) or 0)
     embed = discord.Embed(title="⭐ Karma", color=LOJI_RED)
-    embed.description = ("Solo positivo y para presumir: sale en `/perfil`.\n"
-                         "-# `/karma dar · ver` · `/top karma`")
+    embed.description = ("Para presumir: sale en `/perfil`. Se puede dar y quitar (nunca baja de 0).\n"
+                         "-# `/karma dar · quitar · ver` · `/top karma`")
     embed.add_field(name="Quién puede dar", value=(Needed.mention + ("" if S.get("role") else " (el primer rango)")) if Needed else "Todo el mundo", inline=False)
     embed.add_field(name="Al día", value=f"**{S['daily']}** · boosters **{S['daily_booster']}** · tiers VIP **{S['daily_vip']}**\n"
-                                         f"Como mucho **{S['per_target']}** al día a la misma persona", inline=False)
+                                         f"Quitar: **{S.get('take_daily', 3)}** · tiers VIP **{S.get('take_daily_vip', 5)}**\n"
+                                         f"Como mucho **{S['per_target']}** al día a la misma persona (dar y quitar por separado)", inline=False)
     return embed
 
 
@@ -52,11 +53,34 @@ class KarmaPanel(Owned):
     async def Limits(self, interaction: discord.Interaction, _):
         await interaction.response.send_modal(KarmaLimits(self.author, (await Store().Get(interaction.guild.id))["karma"]))
 
+    @ui.button(label="Límites para quitar", emoji="➖", style=discord.ButtonStyle.blurple, row=1)
+    async def TakeLimits(self, interaction: discord.Interaction, _):
+        await interaction.response.send_modal(KarmaTakeLimits(self.author, (await Store().Get(interaction.guild.id))["karma"]))
+
     @ui.button(label="Volver", emoji="⬅️", style=discord.ButtonStyle.grey, row=1)
     async def Back(self, interaction: discord.Interaction, _):
         from cogs.Modules.Growth.panel import GrowthPanel
 
         await GrowthPanel.Open(interaction, self.author)
+
+
+class KarmaTakeLimits(ui.Modal, title="Límites para quitar karma"):
+    def __init__(self, author, s: dict):
+        super().__init__()
+        self.author = author
+        self.daily = Field("Quitar al día (todos)", str(s.get("take_daily", 3)), 3, long=False, required=True)
+        self.vip = Field("Quitar al día (tiers VIP)", str(s.get("take_daily_vip", 5)), 3, long=False, required=True)
+        self.add_item(self.daily)
+        self.add_item(self.vip)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        try:
+            Values = [int(F.value) for F in (self.daily, self.vip)]
+            assert all(1 <= V <= 100 for V in Values)
+        except (ValueError, AssertionError):
+            return await interaction.response.send_message("❌ Números del 1 al 100.", ephemeral=True)
+        await Store().Set(interaction.guild.id, "karma", dict(zip(("take_daily", "take_daily_vip"), Values)))
+        await KarmaPanel.Open(interaction, self.author, "✅ Guardado.")
 
 
 class KarmaLimits(ui.Modal, title="Límites de karma"):
