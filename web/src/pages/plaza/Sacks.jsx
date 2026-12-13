@@ -246,14 +246,14 @@ function Hud({ hud }) {
     <div className="sk-hud" aria-live="polite">
       <span className="sk-lives" title="Vidas">{"♥".repeat(Math.max(0, hud.lives))}</span>
       <span><b>{Math.min(hud.cart + 1, CARTS)}</b>/{CARTS} carreta</span>
-      <span><b>{hud.shelf}</b>/{(state?.goals ?? GOALS)[Math.min(hud.cart, CARTS - 1)]} sacos</span>
+      <span><b>{hud.shelf}</b>/{hud.goal} sacos</span>
       <span className="sk-coins"><b>{hud.coins}</b> monedas</span>
     </div>
   );
 }
 
 function hudOf(G, pay) {
-  return { lives: G.lives, cart: G.cart, shelf: G.shelf, stack: G.stack, coins: coins(G.log, pay) };
+  return { lives: G.lives, cart: G.cart, shelf: G.shelf, goal: goalOf(G), stack: G.stack, coins: coins(G.log, pay) };
 }
 
 // ---------------- the rules ----------------
