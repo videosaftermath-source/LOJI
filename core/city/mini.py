@@ -218,6 +218,29 @@ def clothes(G, C, d, f, o, feet, arms):
             if d == "down":
                 G.rect(7, 12 + o, 8, 14 + o, top.get("k", (32, 32, 36)))
                 G.put(7, 11 + o, top.get("w", (206, 208, 216))); G.put(8, 11 + o, top.get("w", (206, 208, 216)))
+        if k == "chaleco-crop":  # a green crop tee, short sleeves with an orange hem, a black vest with a metal box
+            S, w, v = C["skin"], top.get("w", (236, 138, 44)), top.get("k", (34, 36, 40))
+            G.rect(tx0, 15 + o, tx1, 16 + o, S)
+            G.rect(tx0, 15 + o, tx0, 16 + o, shade(S, 0.9))
+            for x0, x1 in arms:
+                if wave and x0 == 12:
+                    G.rect(12, 9 + o, 12, 11 + o, S)
+                    continue
+                G.rect(x0, 14 + o, x1, 17 + o, S)
+                G.put(x0, 13 + o, w)
+            if not wave and not side:
+                G.rect(12, 15 + o, 12, 17 + o, (32, 32, 36))  # the black forearm sleeve
+            if d == "up":
+                G.rect(tx0 + 1, 11 + o, tx1 - 1, 13 + o, v)
+            elif d == "down":
+                G.rect(tx0 + 1, 12 + o, tx1 - 1, 13 + o, v)
+                G.rect(7, 12 + o, 8, 13 + o, (176, 180, 188))
+                G.put(7, 12 + o, (168, 196, 84))
+            else:
+                G.rect(tx0, 12 + o, tx1 - 1, 13 + o, v)
+        if bot and bot["kind"] == "cargo-cuadros":  # the checkered belt
+            for x in range(tx0, tx1 + 1):
+                G.put(x, 16 + o, bot.get("w", (232, 232, 236)) if x % 2 else (24, 24, 28))
         if d == "up" and k == "sudadera":
             G.rect(5, 11 + o, 10, 12 + o, shade(c, 0.85))  # the hood
 
