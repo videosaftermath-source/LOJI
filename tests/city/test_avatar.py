@@ -190,3 +190,24 @@ def test_exclusive_body_hair_and_clothes_are_only_for_their_member():
         assert e.status == 403
     # and someone new never gets body C
     assert all(AV.Starter(random.Random(i))["body"] in AV.PUBLIC_BODIES for i in range(40))
+
+
+def test_the_second_exclusive_outfit_goes_on_and_only_on_them():
+    from core.city import rules as R_
+    from core.city import mini as M
+
+    Me = 916770626356781087
+    db, W = Setup(0)
+    Look = {"top": "top-chaleco", "bottom": "cargo-cuadros", "shoes": "botines-lila", "face": "gafas-lila", "head": "gorra-ladeada"}
+    assert set(Look.values()) <= set(Run(W.Get(G, Me))["owned"])
+    L = Run(W.SetLook(G, Me, {"body": "c", "hair": "wolf", "hair_color": "cobrizo", **Look}, False))["look"]
+    assert all(L[k] == v for k, v in Look.items())
+    assert "hair:wolf:cobrizo:gorro" in AV.Layers(L)  # the cap hides the hair on top
+    assert AV.Draw(L).getbbox() and M.Sheet(L).getbbox()
+    Run(W.Get(G, 1))
+    for Item in Look.values():
+        try:
+            Run(W.SetLook(G, 1, {AV.ITEMS[Item][1]: Item}, False))
+            assert False
+        except R_.CityError as e:
+            assert e.status == 403
