@@ -60,6 +60,7 @@ Todo se **configura en `/config`** y todo se **explica en `/ayuda`**.
 - **Anti-AFK:** se activa y desactiva en `/config` → Mando Central → **⏰ Anti-AFK tickets**. Viene activado.
   - Si el staff contestó y el usuario no responde, el bot le avisa cada 6 horas.
   - Si el usuario escribe y nadie del staff le responde, el moderador que reclamó el ticket recibe un aviso a los 30 minutos y otro a los 60. Con el segundo, el ticket se libera para el resto del equipo y se avisa en el canal de feedback del staff.
+  - **`/ticket recordatorios`** (staff): lo pausa **solo en ese ticket** (recordatorios al usuario, avisos al que lo reclamó y el cierre automático). Usarlo otra vez lo reactiva, y los tiempos vuelven a contar desde ese momento.
 
 ### Quitado
 - **Connection Roles**, **Forums**, **Daily Questions (QOTD)** e **Integraciones (Roblox)**: borrados por completo.

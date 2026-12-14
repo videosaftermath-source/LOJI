@@ -53,3 +53,15 @@ def test_no_reminder_when_waiting_on_staff_and_unclaimed():
     t = ticket(claimer=None, user_last=T0 + 20 * M, staff_last=T0, pending_since=T0 + 20 * M)
     assert Decide(t, T0 + 24 * 60 * M) is None
     assert OnMessage(t, 5, True, T0) is None  # bots don't count
+
+
+def test_paused_in_one_ticket_and_resumed_from_zero():
+    t = apply(ticket(claimer=9), OnMessage(ticket(9), 5, False, T0))
+    t["afk_off"] = True
+    assert Decide(t, T0 + 300 * M, autoclose=True) is None  # paused: nothing at all
+    t["afk_off"] = False
+    t["afk"]["resumed_at"] = T0 + 300 * M  # back on: the 30 minutes count from now
+    assert Decide(t, T0 + 320 * M) is None and Decide(t, T0 + 330 * M) == "warn"
+    idle = ticket(staff_last=T0, resumed_at=T0 + 20 * 60 * M)
+    assert Decide(idle, T0 + 25 * 60 * M, autoclose=True) is None  # 24 h for the auto-close warning count from the resume
+    assert Decide(idle, T0 + 44 * 60 * M, autoclose=True) == "autoclose_warn"

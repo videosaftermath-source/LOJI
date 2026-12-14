@@ -980,6 +980,33 @@ class TicketsPub(commands.Cog):
                 content=f"{Emojis.tick} **{interaction.user.display_name}**, I've resumed automations in this ticket.",
             )
 
+    @tickets.command(name="recordatorios", description="Pausa o reactiva en este ticket los recordatorios, avisos al staff y el cierre automático")
+    @ModuleIsEnabled("Tickets")
+    async def recordatorios(self, interaction: discord.Interaction):
+        from datetime import timezone
+
+        if not await TicketPermissions(interaction):
+            return await interaction.response.send_message(f"{Emojis.no} Solo el staff de tickets puede usar esto.", ephemeral=True)
+        Result = await interaction.client.db["Tickets"].find_one({"ChannelID": interaction.channel.id, "closed": None})
+        if not Result:
+            return await interaction.response.send_message(f"{Emojis.no} Esto no es un ticket abierto.", ephemeral=True)
+        if not Result.get("afk_off"):
+            await interaction.client.db["Tickets"].update_one({"_id": Result["_id"]}, {"$set": {"afk_off": True}})
+            return await interaction.response.send_message(
+                f"🔕 **{interaction.user.display_name}** pausó los recordatorios en este ticket: nada de avisos al usuario, "
+                "avisos al staff ni cierre automático. Usa `/ticket recordatorios` otra vez para reactivarlos.",
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        # Back on: every timer starts again from now, so nothing fires straight away.
+        await interaction.client.db["Tickets"].update_one(
+            {"_id": Result["_id"]},
+            {"$set": {"afk_off": False, "afk.resumed_at": datetime.now(timezone.utc), "afk.warnings": 0, "afk.autoclose_warned": None}},
+        )
+        await interaction.response.send_message(
+            f"🔔 **{interaction.user.display_name}** reactivó los recordatorios en este ticket. Los tiempos empiezan a contar desde ahora.",
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
     @tickets.command(description="View a users ticket stats.", name="stats")
     @ModuleIsEnabled("Tickets")
     async def stats(
