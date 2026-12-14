@@ -213,23 +213,19 @@ def test_the_second_exclusive_outfit_goes_on_and_only_on_them():
             assert e.status == 403
 
 
-def test_the_braids_and_the_streaked_black_are_only_theirs():
+def test_the_streaked_black_is_only_theirs():
     from core.city import rules as R_
     from core.city import wardrobe as WD
 
     Me = 916770626356781087
     db, W = Setup(0)
-    L = Run(W.SetLook(G, Me, {"body": "c", "hair": "trenzas", "hair_color": "negro-mechas"}, False))["look"]
-    assert L["hair"] == "trenzas" and L["hair_color"] == "negro-mechas"
-    H = AV.hair_layer("trenzas", "negro-mechas")
-    assert AV.STREAKS["negro-mechas"] in H.values() and AV.TIES["trenzas"][0] in H.values()
-    assert not {p for p in H if p[1] >= 24} & set(AV.Base("c"))  # the braids fall behind the body
-    O = WD.Options(1)
-    assert "trenzas" not in O["hair"] and "negro-mechas" not in O["hair_colors"]
+    L = Run(W.SetLook(G, Me, {"body": "c", "hair": "wolf", "hair_color": "negro-mechas"}, False))["look"]
+    assert L["hair_color"] == "negro-mechas"
+    assert AV.STREAKS["negro-mechas"] in AV.hair_layer("wolf", "negro-mechas").values()
+    assert "negro-mechas" not in WD.Options(1)["hair_colors"]
     Run(W.Get(G, 1))
-    for Body in ({"hair": "trenzas"}, {"hair_color": "negro-mechas"}):
-        try:
-            Run(W.SetLook(G, 1, Body, False))
-            assert False
-        except R_.CityError as e:
-            assert e.status == 400
+    try:
+        Run(W.SetLook(G, 1, {"hair_color": "negro-mechas"}, False))
+        assert False
+    except R_.CityError as e:
+        assert e.status == 400

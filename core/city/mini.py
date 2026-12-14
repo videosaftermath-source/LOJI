@@ -265,7 +265,7 @@ def head(G, C, d, o):
 # ---------------- hair ----------------
 FAMILY = {"corto": "short", "despeinado": "spiky", "puntas": "spiky", "lateral": "side", "melena": "bob", "flequillo": "bob",
           "largo": "long", "ondulado": "long", "rizos": "curly", "afro": "afro", "coletas": "tails", "coleta": "pony",
-          "mono": "bun", "chongos": "buns", "trenza": "braid", "cresta": "mohawk", "rapado": "shaved", "wolf": "bob", "trenzas": "tails"}
+          "mono": "bun", "chongos": "buns", "trenza": "braid", "cresta": "mohawk", "rapado": "shaved", "wolf": "bob"}
 
 
 def hair(G, C, d, o):

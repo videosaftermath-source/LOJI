@@ -68,10 +68,6 @@ HAIR_COLORS = {"negro": (36, 30, 36), "castano-oscuro": (70, 44, 32), "castano":
                "cobrizo": (132, 50, 46), "negro-mechas": (34, 30, 40)}
 # colors with light streaks through them (hair_layer paints them on the strands)
 STREAKS = {"negro-mechas": (196, 200, 214)}
-# little hair ties, in small-head coordinates, for the styles that have them
-TIES = {"trenzas": ((150, 96, 214), [(23, 32), (40, 32), (22, 45), (42, 45)])}
-# styles whose braids fall behind the body: they show beside the neck and the shoulders, not over the clothes
-BEHIND = {"trenzas"}
 
 
 # ---------------- the base ----------------
@@ -640,7 +636,7 @@ ITEMS = {
 
 # What only some members get: {user id: {"bodies", "hair", "hair_colors", "items"}}. Their items are theirs from the start.
 EXCLUSIVE = {
-    916770626356781087: {"bodies": ["c"], "hair": ["wolf", "trenzas"], "hair_colors": ["cobrizo", "negro-mechas"],
+    916770626356781087: {"bodies": ["c"], "hair": ["wolf"], "hair_colors": ["cobrizo", "negro-mechas"],
                          "items": ["camisa-leopardo", "chandal-grafiti", "botas-plataforma", "pendientes-plata",
                                    "top-chaleco", "cargo-cuadros", "botines-lila", "gafas-lila", "gorra-ladeada"]},
 }
@@ -1053,12 +1049,6 @@ def styles() -> dict:
                                     22: [(29, 35)], 23: [(30, 34)]}), [(32, 15), (32, 18)])
     H["rapado"] = ("Rapado", rows({18: [(29, 35)], 19: [(27, 37)], 20: [(26, 38)], 21: [(26, 38)], **{y: [(25, 39)] for y in range(22, 25)},
                                    25: [(25, 27), (37, 39)], 26: [(25, 26), (38, 39)]}), [])
-    # trenzas: a short blunt fringe with a few wisps, hair tucked behind the ears and two thin braids hanging in front
-    # of the shoulders, tied at the top and the end
-    bl, dl = braid(23.6, 31, 6, (-0.22, 2.6))
-    br, dr = braid(40.4, 31, 6, (0.22, 2.6))
-    fringe = rows({27: [(24, 40)], 28: [(24, 40)], 29: [(24, 27), (29, 30), (33, 34), (37, 40)], 30: [(24, 25), (29, 29), (39, 40)]})
-    H["trenzas"] = ("Trenzas", CROWN | fringe | sides(27, 31, (23, 25), (39, 41), taper=1) | bl | br, sorted(dl | dr))
     # wolf: a messy wolf cut, a wispy fringe with strands between the eyes, layers down to the collarbone, two tufts on top
     top = {(x, y) for (x, y) in CROWN if y <= 24}
     wisps = rows({25: [(24, 40)], 26: [(24, 27), (29, 31), (33, 35), (37, 40)], 27: [(24, 26), (29, 30), (34, 35), (38, 40)],
@@ -1137,18 +1127,6 @@ def hair_layer(style, color):
     for p in Darks:
         if p in out and out[p] != Cl["1"]:
             out[p] = Deep
-    if style in TIES:  # the hair ties
-        tie, spots = TIES[style]
-        for sx, sy in spots:
-            X, Y = round(C + (sx - 32) * SX), round(8 + (sy - 21) * SY)
-            for p in ((X, Y), (X + 1, Y)):
-                if p in H:
-                    out[p] = tie
-            if (X, Y + 1) in H:
-                out[(X, Y + 1)] = mul(tie, 0.7)
-    if style in BEHIND:
-        Body = {p for b in BODIES for p in Base(b) if p[1] >= 24}
-        out = {p: c for p, c in out.items() if p not in Body}
     for (x, y) in H:  # the hair's shadow on the forehead
         if (x, y + 1) not in H and (x, y + 1) in FACE and y >= 12:
             out.setdefault((x, y + 1), (0, 0, 0, 60))
