@@ -85,6 +85,11 @@ Cada casa tiene su interior, que **empieza vacío**: los muebles se compran.
 - **Solo tuyo**: algunas personas tienen opciones hechas para ellas (`EXCLUSIVE` en `core/city/avatar.py`): un cuerpo
   (el C: cara y barriga del B sobre el cuerpo A, con un poco de delineado), un peinado, un color de pelo y ropa. Nadie
   más las ve en el editor ni se las puede poner; la ropa se les regala y no se vende ni se revende.
+  Hay dos conjuntos: la camisa de leopardo con el chándal, y otro urbano con gorra negra ladeada (visera lila por
+  debajo), gafas redondas lila, top verde corto con mangas de ribete naranja bajo un chaleco negro de lunares con una
+  cajita metálica, manguito negro, pulsera roja, cargo negro con cinturón de cuadros y zapatillas altas lila. Cada
+  prenda se combina por separado. Para el pelo, el color «Negro con mechas» (negro con mechones blancos
+  suaves).
 - Tu avatar se ve dentro de tu casa y en las casas que visitas. Hay 17 peinados para todos.
 
 ## Compañeros (mascotas)

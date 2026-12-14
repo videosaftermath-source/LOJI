@@ -65,7 +65,9 @@ EYES = {"azul": (40, 120, 190), "verde": (60, 140, 80), "marron": (110, 64, 40),
 HAIR_COLORS = {"negro": (36, 30, 36), "castano-oscuro": (70, 44, 32), "castano": (120, 72, 44), "pelirrojo": (176, 74, 40),
                "rubio": (236, 200, 112), "platino": (240, 232, 206), "blanco": (222, 222, 230), "rojo": (190, 40, 52),
                "rosa": (240, 120, 180), "morado": (130, 80, 200), "azul": (60, 110, 220), "turquesa": (60, 200, 210),
-               "cobrizo": (132, 50, 46)}
+               "cobrizo": (132, 50, 46), "negro-mechas": (34, 30, 40)}
+# colors with light streaks through them (hair_layer paints them on the strands)
+STREAKS = {"negro-mechas": (196, 200, 214)}
 
 
 # ---------------- the base ----------------
@@ -471,7 +473,7 @@ def ellipse(cx, cy, rx, ry) -> set:
             if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1.0}
 
 
-HATS = ("gorro", "gorro-pompon", "gorra", "sombrero-ala", "sombrero-pluma", "bucket", "capucha")  # they hide the hair on top
+HATS = ("gorro", "gorro-pompon", "gorra", "gorra-ladeada", "sombrero-ala", "sombrero-pluma", "bucket", "capucha")  # they hide the hair on top
 BRIM = 13  # under a hat, the hair over the head only shows from here down
 
 
@@ -625,12 +627,18 @@ ITEMS = {
     "chandal-grafiti": ("Chándal grafiti", "bottom", 0, "exclusivo", "chandal", {"3": (50, 52, 56), "w": (236, 236, 232), "k": (196, 146, 74)}),
     "botas-plataforma": ("Botas de plataforma", "shoes", 0, "exclusivo", "botas", {"3": (30, 28, 32)}),
     "pendientes-plata": ("Pendientes de plata", "face", 0, "exclusivo", "pendientes", {"3": (206, 208, 216)}),
+    "top-chaleco": ("Top verde con chaleco", "top", 0, "exclusivo", "chaleco-crop", {"3": (84, 128, 66), "k": (34, 36, 40), "w": (236, 138, 44)}),
+    "cargo-cuadros": ("Cargo negro de cuadros", "bottom", 0, "exclusivo", "cargo-cuadros", {"3": (40, 40, 46), "w": (232, 232, 236), "k": (170, 110, 230)}),
+    "botines-lila": ("Zapatillas altas lila", "shoes", 0, "exclusivo", "botines-lila", {"3": (36, 34, 40), "w": (240, 240, 244), "k": (164, 100, 226)}),
+    "gafas-lila": ("Gafas redondas lila", "face", 0, "exclusivo", "gafas-lila", {"3": (156, 100, 214)}),
+    "gorra-ladeada": ("Gorra ladeada", "head", 0, "exclusivo", "gorra-ladeada", {"3": (34, 34, 40), "k": (150, 96, 210), "w": (240, 240, 244)}),
 }
 
 # What only some members get: {user id: {"bodies", "hair", "hair_colors", "items"}}. Their items are theirs from the start.
 EXCLUSIVE = {
-    916770626356781087: {"bodies": ["c"], "hair": ["wolf"], "hair_colors": ["cobrizo"],
-                         "items": ["camisa-leopardo", "chandal-grafiti", "botas-plataforma", "pendientes-plata"]},
+    916770626356781087: {"bodies": ["c"], "hair": ["wolf"], "hair_colors": ["cobrizo", "negro-mechas"],
+                         "items": ["camisa-leopardo", "chandal-grafiti", "botas-plataforma", "pendientes-plata",
+                                   "top-chaleco", "cargo-cuadros", "botines-lila", "gafas-lila", "gorra-ladeada"]},
 }
 EXCLUSIVE_OPTIONS = {"bodies": {b for V in EXCLUSIVE.values() for b in V["bodies"]},
                      "hair": {h for V in EXCLUSIVE.values() for h in V["hair"]},
@@ -797,7 +805,156 @@ def earrings(body, colors):
     return {(15, 22): c, (15, 23): d, (15, 24): c, (15, 25): c, (31, 22): c, (31, 23): d, (31, 24): c}
 
 
-DRAWN = {"leopardo": leopard_shirt, "chandal": sweatpants, "pendientes": earrings}
+def rig_top(body, colors):
+    """A green crop tee with short sleeves and an orange stripe on each, under a black dotted vest held by grey straps,
+    with a small metal box on the chest (a green screen, two bolts); a black sleeve on the left forearm, a red cord
+    bracelet on the right wrist."""
+    P = Base(body)
+    L, R = Shape(body)
+    arm = lambda x: x <= L or x >= R
+    D = cloth(P, lambda x, y: 25 <= y <= 40 and (not arm(x) or y <= 31) and not (y == 25 and abs(x - C) > 4), bulk=1)
+    for x in list(range(0, L + 1)) + list(range(R, 48)):
+        if (x, 31) in D:
+            D[(x, 31)] = "1"
+    row(D, 40, "1")
+    Cp = pal(colors["3"])
+    out = {p: Cp[k] for p, k in D.items()}
+    stripe = colors["w"]
+    for y in range(27, 31):  # the orange stripe down the outside of each sleeve
+        xs = sorted(x for (x, yy) in D if yy == y and D[(x, yy)] != "1" and arm(x))
+        for x in (xs[:1] + xs[-1:]) if xs else []:
+            out[(x, y)] = stripe if y % 3 else mul(stripe, 0.82)
+        if y == 30:  # and round the hem
+            for x in xs:
+                out[(x, y)] = stripe
+    vest, strap, metal = colors["k"], (112, 116, 124), (176, 180, 188)
+    dot = mix(vest, (255, 255, 255), 0.22)
+    for y in range(29, 38):  # the vest over the chest, a little narrower than the tee: the green shows below it
+        for x in range(L + 2, R - 1):
+            if (x, y) in P:
+                edge = x in (L + 2, R - 2) or y == 37
+                out[(x, y)] = mul(vest, 0.55) if edge else dot if (x + 2 * y) % 4 == 0 else vest
+    for y in range(25, 30):  # straps over the shoulders
+        for x in (C - 5, C + 5):
+            if (x, y) in P:
+                out[(x, y)] = strap if y % 2 else mul(strap, 0.8)
+    for y in range(30, 35):  # the metal box: a rim, a green screen, two bolts
+        for x in range(C - 3, C + 4):
+            rim = y in (30, 34) or x in (C - 3, C + 3)
+            out[(x, y)] = mul(metal, 0.6) if rim else metal
+    for x in range(C - 2, C + 3):
+        out[(x, 31)] = (176, 204, 90) if x != C + 2 else (126, 156, 62)
+        out[(x, 32)] = (126, 156, 62)
+    out[(C - 2, 33)] = out[(C + 2, 33)] = (240, 242, 246)
+    out[(C, 33)] = mul(metal, 0.75)
+    sleeve = (30, 30, 34)
+    for (x, y) in P:  # the black sleeve on the left forearm (on the right of the picture), to the wrist
+        if x >= R and 35 <= y <= 46:
+            out[(x, y)] = mul(sleeve, 0.6) if (x + 1, y) not in P or (x - 1, y) not in P else sleeve if (x + y) % 5 else (48, 48, 54)
+    cord = (196, 44, 52)
+    for x in range(0, L + 1):  # a red cord bracelet on the right wrist
+        if (x, 45) in P:
+            out[(x, 45)] = cord if x % 2 else (240, 236, 230)
+    return out
+
+
+def checked_cargo(body, colors):
+    """Baggy black cargo trousers with a checkered belt, a pocket on the left thigh, a strap hanging from the belt and
+    a white zigzag down one leg."""
+    P = Base(body)
+    L, R = Shape(body)
+    hands = {p for p in P if p[1] <= 50 and (p[0] <= L or p[0] >= R)}
+    P = {p: c for p, c in P.items() if p not in hands}
+    D = cloth(P, lambda x, y: 47 <= y <= 67, bulk=2)
+    row(D, 65, "2")
+    for (x, y) in list(D):
+        if y in (56, 61) and abs(x - C) in (4, 5) and D[(x, y)] != "1":
+            D[(x, y)] = "2"
+    Cp = pal(colors["3"])
+    out = {p: Cp[k] for p, k in D.items()}
+    W, K = colors["w"], (24, 24, 28)
+    for x in range(48):  # the checkered belt
+        for y in (46, 47):
+            if (x, y) in P:
+                out[(x, y)] = W if (x + y) % 2 else K
+    out[(C, 46)] = out[(C, 47)] = (176, 180, 188)  # the buckle
+    pocket = [(x, y) for x in range(C + 4, C + 9) for y in range(53, 58)]
+    for (x, y) in pocket:  # a cargo pocket on the left thigh (right of the picture)
+        if (x, y) in out:
+            out[(x, y)] = mul(colors["3"], 0.62) if x in (C + 4, C + 8) or y in (53, 57) else mix(colors["3"], W, 0.1)
+    for y in range(48, 56):  # a grey strap hanging from the belt, with a buckle
+        if (C - 6, y) in out:
+            out[(C - 6, y)] = (112, 116, 124) if y != 52 else (190, 194, 200)
+    for x0, y0 in ((C - 7, 58), (C - 6, 62), (C + 3, 60)):  # grey slashes across the legs
+        for i in range(3):
+            if (x0 + i, y0 - i) in out:
+                out[(x0 + i, y0 - i)] = (150, 152, 160)
+    lila = colors["k"]
+    for y in (49, 50):  # a lilac keyring on the strap
+        out[(C - 7, y)] = lila
+    return out
+
+
+def lilac_sneakers(body, colors):
+    """Black high-top sneakers with lilac laces and white soles."""
+    D = shoes(body, "botines")
+    Cp = pal(colors["3"])
+    out = {}
+    for (x, y), k in D.items():
+        out[(x, y)] = Cp[k] if k in Cp else Cp["3"]
+    for (x, y) in D:
+        if y == 71:
+            out[(x, y)] = mul(colors["w"], 0.7)
+        elif y == 70:
+            out[(x, y)] = colors["w"]
+        elif y in (64, 66, 68) and D[(x, y)] != "1" and abs(x - C) >= 3:
+            out[(x, y)] = colors["k"]
+    return out
+
+
+def round_shades(body, colors):
+    """Small round sunglasses with lilac lenses and a thin dark frame."""
+    out = {}
+    frame, lens = (36, 30, 44), colors["3"]
+    for cx in (19, 27):
+        for x in range(cx - 3, cx + 3):
+            for y in range(17, 22):
+                corner = x in (cx - 3, cx + 2) and y in (17, 21)
+                if corner:
+                    continue
+                edge = x in (cx - 3, cx + 2) or y in (17, 21)
+                out[(x, y)] = frame if edge else lens if y > 18 else mix(lens, (255, 255, 255), 0.35)
+        out[(cx - 1, 18)] = (250, 246, 255)
+    for x in (22, 23):
+        out[(x, 18)] = frame
+    out[(15, 18)] = out[(31, 18)] = frame
+    return out
+
+
+def side_cap(body, colors):
+    """A black cap with a lilac under-brim and a small white spark on the front."""
+    D = {}
+    crown = {(x, y) for (x, y) in ellipse(24, 12, 10, 7.5) if y <= 14}
+    for p in crown:
+        D[p] = "3"
+    for y in (14, 15):
+        for x in range(15 - (y == 14), 34 + (y == 14) + 3):
+            D[(x, y)] = "k" if y == 15 else "3"
+    for x in range(17, 31):
+        D[(x, 16)] = "k"
+    for x in range(30, 37):  # the visor tilted to one side
+        D[(x, 16)] = "3"
+    for p in [(25, 7), (24, 8), (23, 9), (24, 9), (25, 9), (24, 10), (23, 11)]:  # a little white lightning bolt
+        D[p] = "w"
+    for x in range(16, 33, 4):
+        for y in range(8, 13):
+            if D.get((x, y)) == "3":
+                D[(x, y)] = "2"
+    return outlined({(x - 1, y): k for (x, y), k in D.items()}, colors)
+
+
+DRAWN = {"leopardo": leopard_shirt, "chandal": sweatpants, "pendientes": earrings, "chaleco-crop": rig_top,
+         "cargo-cuadros": checked_cargo, "botines-lila": lilac_sneakers, "gafas-lila": round_shades, "gorra-ladeada": side_cap}
 
 
 # ---------------- hair ----------------
@@ -957,6 +1114,9 @@ def hair_layer(style, color):
             k = "4"
         if d == 2 and lo + 4 <= x <= lo + 7:
             out[(x, y)] = Shine
+            continue
+        if color in STREAKS and d >= 4 and (x * 5 + y // 6) % 11 == 0 and k != "2":  # light streaks through the strands
+            out[(x, y)] = STREAKS[color] if d % 4 else mix(STREAKS[color], Cl["3"], 0.4)
             continue
         if d >= 6 and (x * 7 + y // 4) % 4 == 0:  # strands
             k = "2" if k == "3" else k
