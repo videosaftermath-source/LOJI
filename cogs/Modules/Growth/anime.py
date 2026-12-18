@@ -48,7 +48,7 @@ async def Shows(guild_id: int) -> list[dict]:
     return sorted(Docs, key=lambda S: (S["day"], S["hour"], S["minute"]))
 
 
-async def ScheduleImage(guild: discord.Guild) -> discord.File:
+async def SchedulePng(guild: discord.Guild) -> bytes:
     import asyncio
 
     from core.anime_art import Schedule
@@ -59,8 +59,31 @@ async def ScheduleImage(guild: discord.Guild) -> discord.File:
         M = guild.get_member(S.get("streamer") or 0)
         if M:
             Names[M.id] = M.display_name
-    Png = await asyncio.to_thread(Schedule, All, guild.name, Names)
-    return discord.File(io.BytesIO(Png), filename="horario.png")
+    return await asyncio.to_thread(Schedule, All, guild.name, Names)
+
+
+async def ScheduleImage(guild: discord.Guild) -> discord.File:
+    return discord.File(io.BytesIO(await SchedulePng(guild)), filename="horario.png")
+
+
+async def PublishSchedule(guild: discord.Guild) -> str:
+    """📤 Publicar horario (/config and the website): the schedule in the viewers' channel, replacing the old one."""
+    S = await Settings(guild.id)
+    Channel = guild.get_channel(S.get("channel") or 0)
+    if not Channel:
+        return "❌ Elige primero el canal de avisos (ahí se publica el horario)."
+    Old = S.get("schedule_message")
+    if Old:
+        try:
+            await guild.get_channel(Old["channel"]).get_partial_message(Old["id"]).delete()
+        except (discord.HTTPException, AttributeError):
+            pass
+    try:
+        Sent = await Channel.send(view=ScheduleView(guild), file=await ScheduleImage(guild))
+    except discord.HTTPException as e:
+        return f"❌ No pude publicar: {e.text or e}"
+    await Community().Set(guild.id, "anime", {"schedule_message": {"channel": Channel.id, "id": Sent.id}})
+    return f"✅ Horario publicado en #{Channel.name}: se actualizará solo con cada cambio."
 
 
 def ScheduleView(guild: discord.Guild) -> ui.LayoutView:
@@ -367,22 +390,10 @@ class AnimePanel(Owned):
     @ui.button(label="Publicar horario", emoji="📤", style=discord.ButtonStyle.green, row=4)
     async def Publish(self, interaction: discord.Interaction, _):
         S = await Settings(interaction.guild.id)
-        Channel = interaction.guild.get_channel(S.get("channel") or 0)
-        if not Channel:
+        if not interaction.guild.get_channel(S.get("channel") or 0):
             return await AnimePanel.Open(interaction, self.author, "❌ Elige primero el canal de avisos (ahí se publica el horario).")
         await interaction.response.defer()
-        Old = S.get("schedule_message")
-        if Old:
-            try:
-                await interaction.guild.get_channel(Old["channel"]).get_partial_message(Old["id"]).delete()
-            except (discord.HTTPException, AttributeError):
-                pass
-        try:
-            Sent = await Channel.send(view=ScheduleView(interaction.guild), file=await ScheduleImage(interaction.guild))
-        except discord.HTTPException as e:
-            return await AnimePanel.Open(interaction, self.author, f"❌ No pude publicar: {e.text or e}")
-        await Community().Set(interaction.guild.id, "anime", {"schedule_message": {"channel": Channel.id, "id": Sent.id}})
-        await AnimePanel.Open(interaction, self.author, f"✅ Horario publicado en {Channel.mention}: se actualizará solo con cada cambio.")
+        await AnimePanel.Open(interaction, self.author, await PublishSchedule(interaction.guild))
 
     @ui.button(label="Volver", emoji="⬅️", style=discord.ButtonStyle.grey, row=4)
     async def Back(self, interaction: discord.Interaction, _):

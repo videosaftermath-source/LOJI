@@ -195,7 +195,7 @@ Para **apagar la web**, borra `WEB_SECRET` del `.env` y reinicia. El bot sigue f
   - **Tag y vanity**: las ventajas de la tarjeta "TAG & VANITY" y las de la economía (`/config` → Vanity y tag).
   - Te marca cuál tienes. El aviso del casino dice ahora que los VIP de pago reciben monedas, y que las monedas nunca se pueden cambiar por dinero.
 - **Ciudad** (`/ciudad` en la web): *Ciudad del Sótano*, el mapa isométrico donde se compran parcelas con monedas. Pasas el cursor por un barrio, haces clic y entras (como en Club Penguin); rueda o botones para el zoom y arrastrar para moverse. Cada parcela dice de quién es o cuánto cuesta. Tu casa sale en tu perfil. Todo se explica en [`docs/city.md`](city.md).
-- **Entretenimiento** (`/entretenimiento`, solo el rol de Crecimiento): crear, publicar, finalizar y cancelar eventos como con `/evento`, con la vista previa del anuncio en vivo. Detalles en [`docs/eventos.md`](eventos.md).
+- **Entretenimiento** (`/entretenimiento`, solo el rol de Crecimiento): crear, publicar, finalizar y cancelar eventos como con `/evento`, con la vista previa del anuncio en vivo. Detalles en [`docs/eventos.md`](eventos.md). El horario de anime (añadir, editar, quitar, marcar episodios, publicar y ajustes) también está ahí: [`docs/anime.md`](anime.md).
 - **Regla de rango** (también en Discord): nadie puede sancionarse, suspenderse o bajarse de rango a sí mismo, ni hacerlo con alguien de rango igual o superior. El dueño del servidor queda fuera de la regla.
 
 ## Lo que viene

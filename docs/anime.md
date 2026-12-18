@@ -15,3 +15,14 @@ el canal del staff (vacío = por MD). **📤 Publicar horario** deja el horario 
    (1, 2, 3 o "No se emitió"). La cuenta avanza sola y el horario se actualiza. Cuando se acaba el anime, LOJI lo dice.
 
 Las horas son las del servidor (el desfase horario de `/config` → Economía).
+
+## En la web
+En **Entretenimiento → Anime** (`/entretenimiento?t=anime`; hace falta el rol de Crecimiento y además ser del equipo de
+anime o de la administración) está lo mismo que en Discord:
+- **La semana:** cada anime con su hora, encargado, episodio, barra de progreso y cuándo es el próximo; **Editar** y **Quitar**.
+- **＋ Añadir anime:** título, día, hora del servidor, próximo episodio, total (opcional) y quién lo transmite
+  (el equipo aparece a un clic; a cualquier otra persona se la busca por nombre).
+- **Por marcar:** las transmisiones de las dos últimas semanas que nadie marcó, con los mismos botones ✅ 1/2/3 y
+  ❌ No se emitió. Si ya se marcó desde Discord, la web lo dice y no cuenta dos veces.
+- **Horario en imagen:** la misma imagen de `/horario anime`, y **📤 Publicar horario** (borra el anterior y deja uno nuevo).
+- **Ajustes:** los ve todo el equipo; solo la administración los cambia (igual que en `/config`).

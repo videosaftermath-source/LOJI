@@ -46,6 +46,8 @@ Routes:
   POST /api/fun/events/{id}/preview | publish | discard | finish {winners: [ids]} | cancel
   GET  /api/fun/giveaways | drops, POST .../render | preview | (publish), POST .../{id}/end | reroll | cancel | close
        (core/web/fun_prizes.py)
+  GET  /api/fun/anime (| members?q= | schedule.png), POST /api/fun/anime {show} | settings | publish,
+       POST /api/fun/anime/{id}/remove | aired {key, n} (core/web/fun_anime.py)
 """
 
 import hmac
@@ -645,6 +647,40 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     @app.post("/api/fun/drops/{drop_id}/{action}")
     async def FunDropAct(request: Request, drop_id: str, action: str):
         return await Fun(request, lambda F, M: F.DropAct(M, drop_id, action))
+
+    @app.get("/api/fun/anime")
+    async def FunAnime(request: Request):
+        return await Fun(request, lambda F, M: F.AnimeOverview(M))
+
+    @app.get("/api/fun/anime/members")
+    async def FunAnimeMembers(request: Request, q: str = ""):
+        return await Fun(request, lambda F, M: F.AnimeMembers(M, q[:50]))
+
+    @app.get("/api/fun/anime/schedule.png")
+    async def FunAnimeImage(request: Request):
+        Png = await Fun(request, lambda F, M: F.AnimeImage(M))
+        return Response(Png, media_type="image/png", headers={"Cache-Control": "private, no-store"})
+
+    @app.post("/api/fun/anime")
+    async def FunAnimeSave(request: Request):
+        Data = await Body(request)
+        return await Fun(request, lambda F, M: F.AnimeSave(M, Data))
+
+    @app.post("/api/fun/anime/{name}")
+    async def FunAnimeTeam(request: Request, name: str):
+        Data = await Body(request) if name == "settings" else {}
+        Calls = {"settings": lambda F, M: F.AnimeSettingsSave(M, Data), "publish": lambda F, M: F.AnimePublish(M)}
+        if name not in Calls:
+            raise HTTPException(404, "No existe")
+        return await Fun(request, Calls[name])
+
+    @app.post("/api/fun/anime/{show_id}/{action}")
+    async def FunAnimeAct(request: Request, show_id: str, action: str):
+        Data = await Body(request) if action == "aired" else {}
+        Calls = {"remove": lambda F, M: F.AnimeRemove(M, show_id), "aired": lambda F, M: F.AnimeAired(M, show_id, Data)}
+        if action not in Calls:
+            raise HTTPException(404, "No existe")
+        return await Fun(request, Calls[action])
 
     async def Fresh(request: Request):
         """Admin actions: the session must have started in the last 72 hours."""
