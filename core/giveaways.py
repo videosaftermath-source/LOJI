@@ -19,6 +19,7 @@ MIN_TIME, MAX_TIME = timedelta(minutes=1), timedelta(days=60)
 MAX_WINNERS = 20
 MAX_BONUS = 10.0
 MAX_ROLES = 5  # required / blocked / with bonus
+MAX_CONDITIONS, CONDITION_MAX = 3, 120  # free-text requirements ("Seguir a @x en Instagram")
 COUNT_EVERY = 15  # seconds between updates of the participant count on the message
 
 SETTINGS = {
@@ -193,7 +194,31 @@ def Values(gw: dict, participants: int) -> dict:
         "premios_auto": AutoPrizeText(gw),
         "frase": gw.get("phrase") or "",
         "id": gw["_id"],
+        "unix": str(int(Ends.timestamp())),
+        "banner": gw.get("banner") or "",
+        "entrada_frase": f"la entrada cuesta **{Coins(gw['cost'])}** monedas" if gw.get("cost") else "no cuesta nada",
+        "como_participar": HowToJoin(gw),
+        "condiciones": "\n".join(gw.get("conditions") or []),
     }
+
+
+def HowToJoin(gw: dict) -> str:
+    """The team template's "Cómo participar" list, from what the giveaway really asks."""
+    from core.fun_templates import Lines
+
+    Items = ["**Pulsa Participar** abajo para entrar al sorteo." + (f" La entrada cuesta **{Coins(gw['cost'])}** monedas." if gw.get("cost") else "")]
+    if gw.get("required"):
+        Items.append("**Necesitas** " + ", ".join(f"<@&{R}>" for R in gw["required"]))
+    if gw.get("blocked"):
+        Items.append("**No pueden** " + ", ".join(f"<@&{R}>" for R in gw["blocked"]))
+    Age = [X for X in (f"cuenta de {gw['min_account_days']} días" if gw.get("min_account_days") else "",
+                       f"{gw['min_member_days']} días en el servidor" if gw.get("min_member_days") else "") if X]
+    if Age:
+        Items.append("**Antigüedad:** " + " · ".join(Age))
+    Items += [f"**{C}**" for C in gw.get("conditions") or []]
+    if gw.get("bonuses"):
+        Items.append("**Más suerte:** " + " · ".join(f"<@&{B['role']}> x{B['x']:g}" for B in gw["bonuses"]))
+    return Lines(Items)
 
 
 def DefaultDesign(gw: dict, banner: str, color: int) -> list[dict]:
@@ -244,3 +269,13 @@ def Buttons(gw: dict, participants: int) -> list[dict]:
     else:
         Join = {"type": 2, "style": 2, "custom_id": f"gw:join:{Id}", "label": "Cancelado" if gw["status"] == "cancelled" else "Terminado", "disabled": True}
     return [{"type": 1, "components": [Join, {"type": 2, "style": 2, "custom_id": f"gw:info:{Id}", "label": "Info"}]}]
+
+
+def Components(gw: dict, participants: int) -> list[dict]:
+    """The components of the giveaway message (its design + LOJI's buttons). Raises ValueError."""
+    from core.community import Color, FillJson, ParseCardJson
+    from core.fun_templates import DropMedia
+    from core.ticket_v2 import Assemble
+
+    Design = ParseCardJson(gw["json"]) if gw.get("json") else DefaultDesign(gw, gw.get("banner") or "", Color(gw.get("color") or "#BBA896", 0xBBA896))
+    return Assemble(DropMedia(FillJson(Design, Values(gw, participants))), Buttons(gw, participants))

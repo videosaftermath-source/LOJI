@@ -4,6 +4,8 @@ import { api, formatNumber } from "../../api.js";
 import SilkWaves from "../../components/SilkWaves.jsx";
 import EventEditor from "./EventEditor.jsx";
 import FinishEvent from "./FinishEvent.jsx";
+import Giveaways from "./Giveaways.jsx";
+import Drops from "./Drops.jsx";
 import "../staff/staff.css";
 import "./fun.css";
 
@@ -212,8 +214,8 @@ export default function Fun() {
             <span className="sx-line"><span className="appear in-mask" style={{ "--d": "0.4s" }}>al servidor.</span></span>
           </h1>
           <p className="sx-lede appear in-soft" style={{ "--d": "0.6s" }}>
-            Crea eventos con su anuncio, inscripción y premios, y míralos tal cual saldrán en Discord.
-            Funciona igual que <code>/evento</code>: lo que publiques aquí aparece allí.
+            Eventos, sorteos y drops con su mensaje, y míralos tal cual saldrán en Discord.
+            Los publica el bot de LOJI, igual que <code>/evento</code> y <code>/sorteo</code>.
           </p>
         </div>
         <div className="sx-stats">
@@ -230,7 +232,7 @@ export default function Fun() {
       <nav className="sx-tabs" role="tablist" aria-label="Secciones de entretenimiento">
         {tabs.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
-            {label}{k !== "eventos" && <small className="fx-pill">pronto</small>}
+            {label}{k === "anime" && <small className="fx-pill">pronto</small>}
           </button>
         ))}
       </nav>
@@ -238,8 +240,10 @@ export default function Fun() {
       <div className="sx-panel" key={tab}>
         {tab === "eventos" && (data.access.events ? <Events data={data} reload={load} />
           : <Soon title="Eventos" text="En Discord no tienes permiso para gestionar eventos: hace falta el rol del equipo de eventos (o ser admin), igual que para /evento." />)}
-        {tab === "sorteos" && <Soon title="Sorteos" text="Crear sorteos desde aquí con su mensaje en JSON (plantillas) llega en la siguiente parte." />}
-        {tab === "drops" && <Soon title="Drops" text="Mensajes sorpresa con premio: el primero que lo pulse gana, o un sorteo rápido. Llega pronto." />}
+        {tab === "sorteos" && (data.access.giveaways ? <Giveaways offset={data.settings?.utc_offset ?? 0} />
+          : <Soon title="Sorteos" text="En Discord no tienes permiso para sorteos: hace falta Gestionar eventos (o ser admin), igual que para /sorteo." />)}
+        {tab === "drops" && (data.access.drops ? <Drops />
+          : <Soon title="Drops" text="Para lanzar drops hace falta Gestionar eventos (o ser admin), igual que para /sorteo." />)}
         {tab === "anime" && <Soon title="Anime" text="La parte de anime llegará después." />}
       </div>
     </section>
