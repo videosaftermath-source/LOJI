@@ -105,6 +105,7 @@ class Backend:
         preview=None,
         songs=None,
         fun=None,
+        xmas=None,
     ):
         self.guild = guild
         self.member = member
@@ -129,6 +130,7 @@ class Backend:
         self.preview = preview  # async (member, {bio?, banner?, color?}) -> WEBP of their /perfil card with those changes
         self.songs = songs  # core.profile_extras.Songs (their song on the profile, charged)
         self.fun = fun  # core.web.fun.WebFun (Entretenimiento: /evento from the website)
+        self.xmas = xmas  # core.web.xmas.WebXmas (el Arbolito de Navidad)
 
 
 def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sessions | None = None) -> FastAPI:
@@ -248,6 +250,7 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Seen = await db[TUTORIALS].find_one({"_id": f"{Member.guild.id}:{Member.id}"}) or {}
         Data["tutorials"] = sorted(Seen.get("seen") or {})
         Data["access"]["fun"] = (await backend.fun.Access(Member))["any"] if backend.fun else False
+        Data["access"]["xmas"] = await backend.xmas.Access() if backend.xmas else False
         return await WithHouse(Data, Member, mine=True)
 
     @app.post("/api/me/tutorial")
@@ -516,6 +519,45 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
             return await call(backend.staff, Member)
         except StaffError as e:
             raise HTTPException(e.status, str(e))
+
+    async def Xmas(request: Request, call):
+        from core.xmas import XmasError
+
+        Member = await CurrentMember(request)
+        if not backend.xmas:
+            raise HTTPException(503, "El Arbolito no está disponible")
+        try:
+            return await call(backend.xmas, Member)
+        except XmasError as e:
+            raise HTTPException(e.status, str(e))
+
+    @app.get("/api/arbolito")
+    async def XmasOverview(request: Request):
+        return await Xmas(request, lambda X, M: X.Overview(M))
+
+    @app.get("/api/arbolito/miembros")
+    async def XmasMembers(request: Request, q: str = ""):
+        return await Xmas(request, lambda X, M: X.Members(M, q))
+
+    @app.get("/api/arbolito/arbol/{user_id}")
+    async def XmasTree(request: Request, user_id: str):
+        return await Xmas(request, lambda X, M: X.Tree(M, user_id))
+
+    @app.post("/api/arbolito/arbol")
+    async def XmasSaveTree(request: Request):
+        Data = await Body(request)
+        return await Xmas(request, lambda X, M: X.SaveTree(M, Data))
+
+    @app.post("/api/arbolito/regalo")
+    async def XmasGive(request: Request):
+        Data = await Body(request)
+        return await Xmas(request, lambda X, M: X.Give(M, Data))
+
+    @app.post("/api/arbolito/regalo/{gift_id}/{action}")
+    async def XmasGiftAction(request: Request, gift_id: str, action: str):
+        if action not in ("abrir", "retirar"):
+            raise HTTPException(404, "No existe")
+        return await Xmas(request, lambda X, M: X.Open(M, gift_id) if action == "abrir" else X.TakeBack(M, gift_id))
 
     async def Fun(request: Request, call):
         from core.web.fun import FunError
