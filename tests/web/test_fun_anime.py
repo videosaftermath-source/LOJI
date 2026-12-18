@@ -210,10 +210,9 @@ def test_cover_is_for_the_team():
     assert Other.get(f"/api/fun/anime/{Show['id']}/cover.jpg").status_code == 403
 
 
-def test_each_show_has_the_four_countries():
+def test_the_page_gets_the_countries_and_the_next_airing():
+    """The browser works out each country's time from "next" (the bot needs no time zone data)."""
     client, _, _, _ = Client()
     Show = client.post("/api/fun/anime", json=SHOW).json()["show"]
-    assert [C["code"] for C in Show["clocks"]] == ["ES", "CO", "MX", "AR"]
-    CO = Show["clocks"][1]
-    assert CO["time"] == "21:00" and CO["shift"] == 0  # the server is UTC-5, like Colombia
-    assert [Z["zone"] for Z in client.get("/api/fun/anime").json()["zones"]][0] == "Europe/Madrid"
+    assert Show["next"].endswith("+00:00") and "clocks" not in Show
+    assert [Z["code"] for Z in client.get("/api/fun/anime").json()["zones"]] == ["ES", "CO", "MX", "AR"]

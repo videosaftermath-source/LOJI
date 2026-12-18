@@ -9,7 +9,7 @@ from discord import app_commands, ui
 from discord.ext import commands, tasks
 
 from cogs.Modules.Community.panel import Field, Owned, Show
-from core.anime import COVERS, DAYS, SHOWS, ClockLine, CoverJpeg, EpisodeText, Finished, NextAt, Now, ParseTime, Stage
+from core.anime import COVERS, DAYS, SHOWS, CoverJpeg, EpisodeText, Finished, NextAt, Now, ParseTime, Stage
 from core.community import Store as Community
 
 logger = logging.getLogger(__name__)
@@ -60,7 +60,7 @@ async def SchedulePng(guild: discord.Guild) -> bytes:
         if M:
             Names[M.id] = M.display_name
     Covers = {D["_id"]: bytes(D["data"]) for D in await Db()[COVERS].find({"_id": {"$in": [S["_id"] for S in All if S.get("cover")]}}).to_list(length=None)}
-    return await asyncio.to_thread(Schedule, All, guild.name, Names, Covers, await Offset(guild.id), Now())
+    return await asyncio.to_thread(Schedule, All, guild.name, Names, Covers, await Offset(guild.id))
 
 
 async def SaveCover(show_id: str, attachment: discord.Attachment) -> int:
@@ -94,18 +94,29 @@ async def PublishSchedule(guild: discord.Guild) -> str:
         except (discord.HTTPException, AttributeError):
             pass
     try:
-        Sent = await Channel.send(view=ScheduleView(guild), file=await ScheduleImage(guild))
+        Sent = await Channel.send(view=await ScheduleView(guild), file=await ScheduleImage(guild))
     except discord.HTTPException as e:
         return f"❌ No pude publicar: {e.text or e}"
     await Community().Set(guild.id, "anime", {"schedule_message": {"channel": Channel.id, "id": Sent.id}})
     return f"✅ Horario publicado en #{Channel.name}: se actualizará solo con cada cambio."
 
 
-def ScheduleView(guild: discord.Guild) -> ui.LayoutView:
+def WhenLines(shows: list[dict], now, offset: int) -> list[str]:
+    """Each show's next airing as a Discord timestamp: every member sees it in their own time zone (España, México…)."""
+    Next = sorted(((NextAt(S, now, offset), S) for S in shows if not Finished(S)), key=lambda P: P[0])
+    return [f"**{discord.utils.escape_markdown(S['title'])}** · {discord.utils.format_dt(At, 'F')} ({discord.utils.format_dt(At, 'R')})"
+            for At, S in Next]
+
+
+async def ScheduleView(guild: discord.Guild) -> ui.LayoutView:
     View = ui.LayoutView(timeout=None)
     Box = ui.Container(accent_colour=PLUM)
     Box.add_item(ui.TextDisplay(f"## 📺 Horario de anime\nTransmisiones en el auditorio de **{guild.name}** ✦"))
     Box.add_item(ui.MediaGallery(discord.MediaGalleryItem("attachment://horario.png")))
+    Lines = WhenLines(await Shows(guild.id), Now(), await Offset(guild.id))
+    if Lines:
+        Text = "### 🕒 Las próximas, en tu hora\n" + "\n".join(Lines)
+        Box.add_item(ui.TextDisplay(Text[:3900]))
     Box.add_item(ui.TextDisplay("-# ✦ Se actualiza solo · avisamos unos minutos antes de cada transmisión ✦"))
     View.add_item(Box)
     return View
@@ -118,7 +129,7 @@ async def RefreshSchedule(guild: discord.Guild):
     if not Channel:
         return
     try:
-        await Channel.get_partial_message(Ref["id"]).edit(view=ScheduleView(guild), attachments=[await ScheduleImage(guild)])
+        await Channel.get_partial_message(Ref["id"]).edit(view=await ScheduleView(guild), attachments=[await ScheduleImage(guild)])
     except discord.HTTPException as e:
         logger.warning(f"[Anime] Couldn't refresh the schedule: {e}")
 
@@ -202,7 +213,9 @@ class Anime(commands.Cog):
         if not await Shows(interaction.guild.id):
             return await interaction.response.send_message("📺 Todavía no hay animes en el horario.", ephemeral=True)
         await interaction.response.defer()
-        await interaction.followup.send(file=await ScheduleImage(interaction.guild))
+        Lines = WhenLines(await Shows(interaction.guild.id), Now(), await Offset(interaction.guild.id))
+        Text = ("🕒 **Las próximas, en tu hora**\n" + "\n".join(Lines))[:1900] if Lines else None
+        await interaction.followup.send(Text, file=await ScheduleImage(interaction.guild))
 
     @anime.command(name="añadir", description="Añadir un anime al horario semanal")
     @app_commands.describe(titulo="Nombre del anime", dia="Qué día se transmite", hora="A qué hora (21:00)", encargado="Quién lo transmite",
@@ -324,6 +337,8 @@ class Anime(commands.Cog):
                 await self.Act(Guild, Show_, S, What, Key, NextAt(Show_, Now_ - timedelta(minutes=2), Off))
             except Exception as e:
                 logger.warning(f"[Anime] {What} for {Show_['_id']} failed: {e!r}")
+            if What == "start":  # the posted schedule now points to the next airing
+                await RefreshSchedule(Guild)
             if len(Show_.get("done") or {}) > 12:  # forget old airings
                 Old = sorted(Show_["done"])[:-6]
                 await Db()[SHOWS].update_one({"_id": Show_["_id"]}, {"$unset": {f"done.{K}": "" for K in Old}})
@@ -339,10 +354,9 @@ class Anime(commands.Cog):
         Channel = guild.get_channel(s.get("channel") or 0)
         Role = guild.get_role(s.get("ping_role") or 0)
         if what == "viewers" and Channel:
-            Off = await Offset(guild.id)
             Embed = discord.Embed(title=f"📺 {show['title']}"[:256], color=PLUM,
                                   description=f"**{EpisodeText(show)}** empieza {discord.utils.format_dt(start, 'R')} en {Stage_}.\n"
-                                              f"🕒 {ClockLine(start, Off)}\n-# Tu hora: {discord.utils.format_dt(start, 't')} · "
+                                              f"🕒 {discord.utils.format_dt(start, 'F')} (tu hora)\n-# "
                                               f"Transmite {Streamer.mention if Streamer else 'el equipo de anime'}")
             Files = []
             Cover = await Db()[COVERS].find_one({"_id": show["_id"]}) if show.get("cover") else None
