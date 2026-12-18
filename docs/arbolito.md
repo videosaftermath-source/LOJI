@@ -16,6 +16,10 @@ Pestaña **Arbolito**, justo debajo de Perfil. Aparece el 1 de diciembre y se va
   - Uno por árbol. Se puede retirar mientras siga cerrado (las monedas vuelven).
 - **Abrir**: desde el 25 de diciembre cada uno abre los regalos de su árbol y cobra las monedas.
 
+En Discord, **`/arbol ver [miembro]`** enseña una foto del árbol (el tuyo o el de alguien) con los regalos que
+tiene debajo, igual que en la web. Lo de dentro de cada regalo no se ve. Funciona también fuera del servidor si tienes
+la app añadida a tu cuenta.
+
 Avisos por MD: cuando te dejan un regalo (como mucho uno cada 8 horas) y la mañana del 25 (desde las 9:00).
 
 ## Calendario
@@ -34,6 +38,6 @@ El árbol, las faldas, las luces, las bolas y las estrellas son un kit que un ar
 
 ## Técnico
 
-- Reglas y opciones: `core/xmas.py`. API: `core/web/xmas.py` (rutas `/api/arbolito/*`).
+- Reglas y opciones: `core/xmas.py`. Foto para `/arbol ver`: `core/xmas_picture.py` (cog `cogs/Modules/xmas.py`). API: `core/web/xmas.py` (rutas `/api/arbolito/*`).
 - Colecciones: `xmas_trees`, `xmas_gifts`, `xmas_notes` (control de los MD).
 - Tras desplegar hay que **reiniciar el bot** (código Python nuevo).

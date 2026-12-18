@@ -151,6 +151,13 @@ class WebXmas:
         return {"user": self.Person(Owner), "tree": await self.TreeOf(S["year"], Owner.id), "me": Owner.id == member.id,
                 "gifts": [self.Box(D, member.id) for D in Gifts], "given": any(D["from"] == member.id for D in Gifts)}
 
+    async def Snapshot(self, user_id: int) -> dict:
+        """What /arbol ver draws: someone's tree and the boxes under it (never what's inside)."""
+        S = await self.Need()
+        Gifts = await self.gifts.find({"guild_id": self.guild().id, "year": S["year"], "to": int(user_id)}).sort("at", 1).to_list(length=None)
+        return {"season": S, "tree": await self.TreeOf(S["year"], int(user_id)),
+                "gifts": [{"box": D["box"], "opened": D["status"] == "opened"} for D in Gifts]}
+
     # ---------------- your tree ----------------
 
     async def SaveTree(self, member, body: dict) -> dict:
