@@ -194,6 +194,7 @@ class Client(commands.AutoShardedBot):
             "cogs.Modules.roleban",
             "cogs.Modules.afk",
             "cogs.Modules.Growth.giveaways",
+            "cogs.Modules.Growth.drops",
             "cogs.Modules.Growth.levels",
             "cogs.Modules.Growth.cards",
             "cogs.Modules.Growth.medals",

@@ -15,8 +15,7 @@ from discord import app_commands, ui
 from discord.ext import commands, tasks
 
 from core import giveaways as G
-from core.community import Color, FillJson, ParseCardJson, Store
-from core.ticket_v2 import Assemble
+from core.community import Color, ParseCardJson, Store
 
 logger = logging.getLogger(__name__)
 LOJI_RED = discord.Color.from_rgb(150, 12, 18)
@@ -47,8 +46,7 @@ async def Participants(gw_id: str) -> int:
 
 def Render(gw: dict, participants: int) -> list[dict]:
     """The components of the giveaway message (its design + LOJI's buttons). Raises ValueError."""
-    Design = ParseCardJson(gw["json"]) if gw.get("json") else G.DefaultDesign(gw, gw.get("banner") or "", Color(gw.get("color") or "#BBA896", 0xBBA896))
-    return Assemble(FillJson(Design, G.Values(gw, participants)), G.Buttons(gw, participants))
+    return G.Components(gw, participants)
 
 
 async def SendRaw(http, channel_id: int, components: list[dict]) -> dict:
@@ -441,7 +439,7 @@ class Giveaways(commands.Cog):
             "_id": gw_id, "guild_id": guild.id, "channel_id": d["channel"], "message_id": None, "host": author.id,
             "prize": d["prize"] or "Premio sorpresa", "description": d["description"], "winners_count": d["winners"],
             "cost": d["cost"], "required": d["required"], "blocked": d["blocked"], "bonuses": d["bonuses"],
-            "json": d["json"], "banner": d["banner"], "color": d["color"], "ping": d["ping"],
+            "json": d["json"], "banner": d["banner"], "color": d["color"], "ping": d["ping"], "conditions": d.get("conditions") or [],
             "phrase": d.get("phrase") or random.choice(G.PHRASES), "status": "active", "ends_at": Ends,
             "created_at": G.Now(), "winners": [], "rerolled": [],
             **{K: d.get(K, V) for K, V in EXTRAS.items()}, "pending_claims": {}, "claimed": [], "expired": [],
@@ -461,33 +459,38 @@ class Giveaways(commands.Cog):
         await interaction.response.send_message(embed=DraftEmbed(interaction.guild, Draft), view=View, ephemeral=True)
 
     async def Publish(self, interaction: discord.Interaction, d: dict) -> str:
+        return (await self.Post(interaction.guild, interaction.user, d))[1]
+
+    async def Post(self, Guild: discord.Guild, author, d: dict) -> tuple[dict | None, str]:
+        """Publishes a giveaway from a draft (Discord's builder or the website). (the giveaway or None, what happened)."""
         from core.bot.Module import ModuleCheck
         from core.economy.constants import MODULE
         from core.economy.shop import NewId
 
-        Guild = interaction.guild
         if not d["prize"] or not d["duration_text"]:
-            return "Falta el premio o la duración: pulsa **Premio y tiempo**."
+            return None, "Falta el premio o la duración: pulsa **Premio y tiempo**."
         Channel = Guild.get_channel(d["channel"] or 0)
         if not Channel:
-            return "Elige el canal donde se publica."
+            return None, "Elige el canal donde se publica."
         if d["cost"] and not await ModuleCheck(Guild.id, MODULE):
-            return "La economía está apagada: no puedo cobrar entrada."
-        Gw = self.Sketch(Guild, interaction.user, d, NewId(8))
+            return None, "La economía está apagada: no puedo cobrar entrada."
+        Gw = self.Sketch(Guild, author, d, NewId(8))
+        if d.get("ends_at"):  # the website sends the end itself
+            Gw["ends_at"] = d["ends_at"]
         try:
             Components = Render(Gw, 0)
         except ValueError as e:
-            return f"El diseño no sirve: {e}"
+            return None, f"El diseño no sirve: {e}"
         Ping = Guild.get_role(d["ping"] or 0)
         try:
-            if Ping:
-                await Channel.send(Ping.mention, allowed_mentions=discord.AllowedMentions(roles=[Ping]))
             Message = await SendRaw(self.client.http, Channel.id, Components)
+            if Ping:  # after the message, so the ping points at it (@everyone is the server's default role)
+                await Channel.send(Ping.mention, allowed_mentions=discord.AllowedMentions(roles=[Ping], everyone=Ping.is_default()))
         except discord.HTTPException as e:
-            return f"No pude publicar en {Channel.mention}: {e.text or e}"
-        Gw.update(channel_id=Channel.id, message_id=int(Message["id"]))
+            return None, f"No pude publicar en {Channel.mention}: {e.text or e}"
+        Gw.update(channel_id=Channel.id, message_id=int(Message["id"]), source=d.get("source") or "discord")
         await Db()[G.GIVEAWAYS].insert_one(Gw)
-        return f"Publicado en {Channel.mention}: **{Gw['prize']}** · termina {G.Values(Gw, 0)['fin']} · ID `{Gw['_id']}`"
+        return Gw, f"Publicado en {Channel.mention}: **{Gw['prize']}** · termina {G.Values(Gw, 0)['fin']} · ID `{Gw['_id']}`"
 
     # ---- joining ----
 
@@ -849,22 +852,26 @@ class Giveaways(commands.Cog):
         if not await self.Check(interaction):
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
-        Gw = await Db()[G.GIVEAWAYS].find_one({"_id": sorteo.upper(), "guild_id": interaction.guild.id})
+        New, Text = await self.Reroll(interaction.guild, sorteo.upper(), cantidad)
+        await interaction.followup.send(Text, ephemeral=True, allowed_mentions=NONE)
+
+    async def Reroll(self, guild: discord.Guild, gw_id: str, count: int) -> tuple[list[int], str]:
+        Gw = await Db()[G.GIVEAWAYS].find_one({"_id": gw_id, "guild_id": guild.id})
         if not Gw or Gw["status"] != "ended":
-            return await interaction.followup.send("Solo se puede repetir un sorteo terminado.", ephemeral=True)
+            return [], "Solo se puede repetir un sorteo terminado."
         async with self.Lock(f"reroll:{Gw['_id']}"):
             Gw = await Db()[G.GIVEAWAYS].find_one({"_id": Gw["_id"]})
             Before = set(Gw.get("winners") or []) | set(Gw.get("rerolled") or [])
-            New = G.Draw(await self.Pool(interaction.guild, Gw, Before), cantidad)
+            New = G.Draw(await self.Pool(guild, Gw, Before), count)
             if not New:
-                return await interaction.followup.send("No queda nadie más que pueda ganar.", ephemeral=True)
+                return [], "No queda nadie más que pueda ganar."
             Gw["rerolled"] = list(Gw.get("rerolled") or []) + list(Gw.get("winners") or [])
             Gw["winners"] = New
             await Db()[G.GIVEAWAYS].update_one({"_id": Gw["_id"]}, {"$set": {"winners": New, "rerolled": Gw["rerolled"]}})
         await self.Redraw(Gw)
-        await self.AfterWin(interaction.guild, Gw, New)
-        await self.Announce(interaction.guild, Gw, New, await Participants(Gw["_id"]), reroll=True)
-        await interaction.followup.send("Nuevos ganadores: " + " ".join(f"<@{U}>" for U in New), ephemeral=True, allowed_mentions=NONE)
+        await self.AfterWin(guild, Gw, New)
+        await self.Announce(guild, Gw, New, await Participants(Gw["_id"]), reroll=True)
+        return New, "Nuevos ganadores: " + " ".join(f"<@{U}>" for U in New)
 
     @repetir.autocomplete("sorteo")
     async def repetir_auto(self, interaction, current):
@@ -875,10 +882,13 @@ class Giveaways(commands.Cog):
         if not await self.Check(interaction):
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
-        Gw = await Db()[G.GIVEAWAYS].find_one_and_update({"_id": sorteo.upper(), "guild_id": interaction.guild.id, "status": "active"},
-                                                         {"$set": {"status": "cancelled", "ended_by": interaction.user.id}})
+        await interaction.followup.send(await self.Cancel(interaction.guild, sorteo.upper(), interaction.user.id), ephemeral=True)
+
+    async def Cancel(self, guild: discord.Guild, gw_id: str, by: int) -> str:
+        Gw = await Db()[G.GIVEAWAYS].find_one_and_update({"_id": gw_id, "guild_id": guild.id, "status": "active"},
+                                                         {"$set": {"status": "cancelled", "ended_by": by}})
         if not Gw:
-            return await interaction.followup.send("Ese sorteo no está en curso.", ephemeral=True)
+            return "Ese sorteo no está en curso."
         Gw["status"] = "cancelled"
         Refunded = 0
         for E in await Db()[G.ENTRIES].find({"giveaway": Gw["_id"], "paid": {"$gt": 0}}).to_list(length=None):
@@ -887,7 +897,7 @@ class Giveaways(commands.Cog):
                 await Refund(Gw["guild_id"], E["user_id"], E["paid"], Gw["prize"])
                 Refunded += 1
         await self.Redraw(Gw)
-        await interaction.followup.send(f"Cancelado. Devolví la entrada a {Refunded} persona{'s' if Refunded != 1 else ''}.", ephemeral=True)
+        return f"Cancelado. Devolví la entrada a {Refunded} persona{'s' if Refunded != 1 else ''}."
 
     @cancelar.autocomplete("sorteo")
     async def cancelar_auto(self, interaction, current):

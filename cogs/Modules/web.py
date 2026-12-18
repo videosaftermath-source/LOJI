@@ -157,6 +157,29 @@ class Web(commands.Cog):
         from cogs.Modules.Growth import events as EV
         from core.web.fun import WebFun
 
+        def Cog(name):
+            from core.web.fun import FunError
+
+            Found = Bot.get_cog(name)
+            if not Found:
+                raise FunError(503, "Esa parte del bot no está cargada ahora mismo.")
+            return Found
+
+        async def GiveawaySettings():
+            return (await Store().Get(Settings.guild_id))["giveaways"]
+
+        async def DmComponents(guild, member, components):
+            from cogs.Modules.Community.community import SendJson
+
+            try:
+                Dm = await member.create_dm()
+                await SendJson(Bot.http, Dm.id, components)
+                return ""
+            except discord.Forbidden:
+                return "No puedo escribirte por MD: abre los mensajes directos del servidor."
+            except discord.HTTPException as e:
+                return f"Discord no acepta el diseño: {e.text or e}"
+
         async def EventSettings():
             return (await Store().Get(Settings.guild_id))["events"]
 
@@ -169,7 +192,15 @@ class Web(commands.Cog):
             components=EV.Components,
             finish=lambda G, E, W, M, S: EV.Finish(Bot, G, E, W, M, S),
             cancel=lambda G, E, M, S: EV.Cancelled(Bot, G, E, M, S),
-        ))
+            dm=DmComponents,
+            gw_post=lambda G, M, Dr: Cog("Giveaways").Post(G, M, Dr),
+            gw_end=lambda Id, By: Cog("Giveaways").End(Id, By),
+            gw_reroll=lambda G, Id, N: Cog("Giveaways").Reroll(G, Id, N),
+            gw_cancel=lambda G, Id, By: Cog("Giveaways").Cancel(G, Id, By),
+            drop_create=lambda G, M, Dr, C, A, P, J: Cog("Drops").Create(G, M, Dr, C, A, P, J),
+            drop_cancel=lambda G, Id, By: Cog("Drops").Cancel(G, Id, By),
+            drop_close=lambda Doc, By: Cog("Drops").Close(Doc, By),
+        ), prize_settings=GiveawaySettings)
 
         App = CreateApp(
             Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip, City,
