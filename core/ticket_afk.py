@@ -14,6 +14,9 @@ State lives in the ticket's "afk" field:
   claimed_at             when the current claimer took it (they get 30 min from then at least)
   autoclose_warned       when the user was told the ticket closes soon (any new message clears it)
   autoclosed             LOJI closed it for inactivity
+  resumed_at             when staff turned it back on in this ticket (every timer counts from then at least)
+
+"afk_off" on the ticket (outside "afk"): staff paused all of this for that ticket with /ticket recordatorios.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -48,14 +51,20 @@ def OnMessage(ticket: dict, author_id: int, is_bot: bool, now: datetime) -> dict
 def Decide(ticket: dict, now: datetime, autoclose: bool = False, afk: bool = True) -> str | None:
     """What the checker should do now: "autoclose", "autoclose_warn", "remind_user", "warn", "abandon" or None.
     afk: the anti-AFK is on (reminders and claimer warnings). autoclose: this ticket's panel closes idle tickets."""
+    if ticket.get("afk_off"):
+        return None  # paused in this ticket: no reminders, warnings or auto-close
     Afk = ticket.get("afk") or {}
     Claimer = (ticket.get("claimed") or {}).get("claimer")
     Pending = Aware(Afk.get("pending_since"))
+    Resumed = Aware(Afk.get("resumed_at"))
+
+    def After(t):
+        return max(t, Resumed) if Resumed and t else t
     if afk and Claimer and Pending:
         Warnings = int(Afk.get("warnings") or 0)
         # Counted from the later of: the user's waiting message, or the claim itself.
         ClaimedAt = Aware(Afk.get("claimed_at"))
-        Start = max(Pending, ClaimedAt) if ClaimedAt else Pending
+        Start = After(max(Pending, ClaimedAt) if ClaimedAt else Pending)
         if now - Start >= STAFF_WARNING * (Warnings + 1):
             return "abandon" if Warnings + 1 >= MAX_WARNINGS else "warn"
         return None
@@ -66,10 +75,10 @@ def Decide(ticket: dict, now: datetime, autoclose: bool = False, afk: bool = Tru
         Warned = Aware(Afk.get("autoclose_warned"))
         if Warned and now - Warned >= AUTOCLOSE_AFTER:
             return "autoclose"
-        if not Warned and now - StaffLast >= AUTOCLOSE_WARN:
+        if not Warned and now - After(StaffLast) >= AUTOCLOSE_WARN:
             return "autoclose_warn"
     if afk and WaitingOnUser and not (autoclose and Afk.get("autoclose_warned")):  # warned already: no extra pings
-        Since = max(StaffLast, Aware(Afk.get("reminded_at")) or StaffLast)
+        Since = After(max(StaffLast, Aware(Afk.get("reminded_at")) or StaffLast))
         if now - Since >= USER_REMINDER:
             return "remind_user"
     return None

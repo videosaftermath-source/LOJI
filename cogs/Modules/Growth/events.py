@@ -101,8 +101,14 @@ def JsonComponents(guild: discord.Guild, event: dict) -> list[dict]:
 
     Design = FillJson(ParseCardJson(event["json"]), Values(event, guild))
     Rows = [B.item.to_component_dict() for B in Buttons(event)]
-    if not Rows:
-        return Design
+    if not Rows:  # no sign-up: the {botones} line goes away instead of showing as text
+        from core.ticket_v2 import PLACEHOLDER
+
+        def Strip(items):
+            return [dict(I, components=Strip(I["components"])) if I.get("type") == 17 else I for I in items
+                    if not (I.get("type") == 10 and str(I.get("content", "")).strip() == PLACEHOLDER)]
+
+        return Strip(Design)
     return Assemble(Design, [{"type": 1, "components": Rows}])
 
 
@@ -483,48 +489,7 @@ class Events(commands.Cog):
             return await interaction.response.send_message("❌ Ese evento no está abierto (¿ya se finalizó?).", ephemeral=True)
         await interaction.response.defer()
         Winners = list(dict.fromkeys(int(I) for I in re.findall(r"\d{15,21}", ganadores or "")))
-        Lines, Manual = [], []
-        for User, Prize in Awards(Event.get("prizes") or [], Winners):
-            Member = interaction.guild.get_member(User)
-            Got = []
-            if Prize["coins"]:
-                try:
-                    from core.economy.constants import CREATED
-                    from core.economy.service import Economy
-
-                    await Economy().Add(interaction.guild.id, User, Prize["coins"], f"Premio del evento {Event['title']}", kind=CREATED, ref=f"event:{Event['_id']}")
-                    Got.append(f"🪙 {Prize['coins']:,}".replace(",", "."))
-                except Exception as e:
-                    Got.append(f"⚠️ monedas sin pagar ({e})")
-            for RoleId in Prize["roles"]:
-                Role = interaction.guild.get_role(RoleId)
-                try:
-                    if Role and Member:
-                        await Member.add_roles(Role, reason=f"Premio del evento {Event['title']}")
-                        Got.append(Role.mention)
-                    else:
-                        Got.append(f"⚠️ rol <@&{RoleId}> sin dar")
-                except discord.HTTPException:
-                    Got.append(f"⚠️ no pude dar <@&{RoleId}>")
-            if Prize["manual"]:
-                Manual.append(f"<@{User}>: {', '.join(Prize['manual'])}")
-                Got.append("🎁 " + ", ".join(Prize["manual"]) + " *(lo entrega el staff)*")
-            Lines.append(f"{MEDALS.get(Prize['place'], str(Prize['place']) + 'º')} <@{User}> · " + (" · ".join(Got) or "—"))
-        await Save(Event["_id"], {"winners": Winners, "results": Lines})
-        await Refresh(self.client, interaction.guild, Event)
-        await self.EndNative(interaction.guild, Event)
-        Result = discord.Embed(title=f"🏁 {Event['title']} · Resultados"[:256], color=discord.Color.from_rgb(187, 168, 150), timestamp=Now())
-        Result.description = "\n".join(Lines) or "Sin ganadores."
-        Result.set_footer(text=f"{len(Event.get('participants') or [])} participante(s) · organizado por {interaction.guild.get_member(Event['organizer']) or 'el equipo de eventos'}")
-        Ref = Event.get("message")
-        Channel = interaction.guild.get_channel(Ref["channel"]) if Ref else None
-        if Channel:
-            try:
-                await Channel.send(" ".join(f"<@{W}>" for W in Winners) or None, embed=Result, reference=Channel.get_partial_message(Ref["id"]),
-                                   allowed_mentions=discord.AllowedMentions(users=True))
-            except discord.HTTPException:
-                pass
-        await Log(interaction.guild, S, f"🏁 **{Event['title']}** finalizado por {interaction.user.mention}.\n" + "\n".join(Lines))
+        Lines, Manual = await Finish(self.client, interaction.guild, Event, Winners, interaction.user, S)
         Pending = ("\n\n🎁 **Premios para entregar a mano:**\n" + "\n".join(Manual)) if Manual else ""
         await interaction.followup.send(f"🏁 Evento finalizado y premios repartidos.{Pending}", ephemeral=True)
 
@@ -539,9 +504,7 @@ class Events(commands.Cog):
         if not Event:
             return await interaction.response.send_message("❌ Ese evento no está abierto.", ephemeral=True)
         await interaction.response.defer(ephemeral=True)
-        await Refresh(self.client, interaction.guild, Event)
-        await self.EndNative(interaction.guild, Event, cancel=True)
-        await Log(interaction.guild, S, f"❌ **{Event['title']}** cancelado por {interaction.user.mention}.")
+        await Cancelled(self.client, interaction.guild, Event, interaction.user, S)
         await interaction.followup.send("❌ Evento cancelado.", ephemeral=True)
 
     @evento.command(name="historial", description="Últimos eventos, ganadores y quién los organizó")
@@ -564,18 +527,6 @@ class Events(commands.Cog):
         if ByOrganizer:
             embed.add_field(name="🏅 Eventos finalizados en 30 días", value="\n".join(f"<@{U}> · {N}" for U, N in sorted(ByOrganizer.items(), key=lambda X: -X[1]))[:1024], inline=False)
         await interaction.response.send_message(embed=embed, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-
-    async def EndNative(self, guild: discord.Guild, event: dict, cancel: bool = False):
-        if not event.get("native_id"):
-            return
-        try:
-            Native = await guild.fetch_scheduled_event(event["native_id"])
-            if Native.status == discord.EventStatus.active and not cancel:
-                await Native.end()
-            elif Native.status == discord.EventStatus.scheduled:
-                await (Native.cancel() if cancel else Native.delete())
-        except (discord.HTTPException, ValueError):
-            pass
 
     @tasks.loop(minutes=2)
     async def Reminders(self):
@@ -615,6 +566,103 @@ class Events(commands.Cog):
     @Reminders.before_loop
     async def BeforeReminders(self):
         await self.client.wait_until_ready()
+
+
+# ---------------- finishing (shared by /evento and the website) ----------------
+
+
+async def EndNative(guild: discord.Guild, event: dict, cancel: bool = False):
+    if not event.get("native_id"):
+        return
+    try:
+        Native = await guild.fetch_scheduled_event(event["native_id"])
+        if Native.status == discord.EventStatus.active and not cancel:
+            await Native.end()
+        elif Native.status == discord.EventStatus.scheduled:
+            await (Native.cancel() if cancel else Native.delete())
+    except (discord.HTTPException, ValueError):
+        pass
+
+
+async def Finish(client, guild: discord.Guild, event: dict, winners: list[int], by, settings: dict) -> tuple[list[str], list[str]]:
+    """The event is already marked finished: pays the prizes in order, updates the post and announces the results."""
+    Lines, Manual = [], []
+    for User, Prize in Awards(event.get("prizes") or [], winners):
+        Member = guild.get_member(User)
+        Got = []
+        if Prize["coins"]:
+            try:
+                from core.economy.constants import CREATED
+                from core.economy.service import Economy
+
+                await Economy().Add(guild.id, User, Prize["coins"], f"Premio del evento {event['title']}", kind=CREATED, ref=f"event:{event['_id']}")
+                Got.append(f"🪙 {Prize['coins']:,}".replace(",", "."))
+            except Exception as e:
+                Got.append(f"⚠️ monedas sin pagar ({e})")
+        for RoleId in Prize["roles"]:
+            Role = guild.get_role(RoleId)
+            try:
+                if Role and Member:
+                    await Member.add_roles(Role, reason=f"Premio del evento {event['title']}")
+                    Got.append(Role.mention)
+                else:
+                    Got.append(f"⚠️ rol <@&{RoleId}> sin dar")
+            except discord.HTTPException:
+                Got.append(f"⚠️ no pude dar <@&{RoleId}>")
+        if Prize["manual"]:
+            Manual.append(f"<@{User}>: {', '.join(Prize['manual'])}")
+            Got.append("🎁 " + ", ".join(Prize["manual"]) + " *(lo entrega el staff)*")
+        Lines.append(f"{MEDALS.get(Prize['place'], str(Prize['place']) + 'º')} <@{User}> · " + (" · ".join(Got) or "—"))
+    await Save(event["_id"], {"winners": winners, "results": Lines, "manual": Manual, "finished_by": by.id})
+    await Refresh(client, guild, event)
+    await EndNative(guild, event)
+    Result = discord.Embed(title=f"🏁 {event['title']} · Resultados"[:256], color=discord.Color.from_rgb(187, 168, 150), timestamp=Now())
+    Result.description = "\n".join(Lines) or "Sin ganadores."
+    Result.set_footer(text=f"{len(event.get('participants') or [])} participante(s) · organizado por {guild.get_member(event['organizer']) or 'el equipo de eventos'}")
+    Ref = event.get("message")
+    Channel = guild.get_channel(Ref["channel"]) if Ref else None
+    if Channel:
+        try:
+            await Channel.send(" ".join(f"<@{W}>" for W in winners) or None, embed=Result, reference=Channel.get_partial_message(Ref["id"]),
+                               allowed_mentions=discord.AllowedMentions(users=True))
+        except discord.HTTPException:
+            pass
+    await Log(guild, settings, f"🏁 **{event['title']}** finalizado por {by.mention}.\n" + "\n".join(Lines))
+    return Lines, Manual
+
+
+async def Cancelled(client, guild: discord.Guild, event: dict, by, settings: dict):
+    """The event is already marked cancelled: updates the post and the Discord event."""
+    await Refresh(client, guild, event)
+    await EndNative(guild, event, cancel=True)
+    await Log(guild, settings, f"❌ **{event['title']}** cancelado por {by.mention}.")
+
+
+async def Components(guild: discord.Guild, event: dict) -> list[dict]:
+    """The announcement as raw components, for the website's live preview."""
+    View, Raw = await Render(guild, {**event, "status": "open"}, await Settings(guild.id))
+    return Raw if Raw is not None else View.to_components()
+
+
+async def SendPreview(client, guild: discord.Guild, event: dict, member) -> str:
+    """The website's preview: the announcement exactly as it will look, by DM. '' if it went, else why not."""
+    from cogs.Modules.Community.community import SendJson
+
+    View, Raw = await Render(guild, {**event, "status": "open"}, await Settings(guild.id))
+    try:
+        Dm = await member.create_dm()
+        if Raw is not None:
+            await SendJson(client.http, Dm.id, Raw)
+            return ""
+        Banner = await Db()[EVENTS + "_banners"].find_one({"_id": event["_id"]})
+        Kwargs = {"file": discord.File(io.BytesIO(bytes(Banner["data"])), filename=event["banner"])} if Banner and event.get("banner") else {}
+        await Dm.send(view=View, allowed_mentions=discord.AllowedMentions.none(), **Kwargs)
+        return ""
+    except discord.Forbidden:
+        return "No puedo escribirte por MD: abre los mensajes directos del servidor."
+    except discord.HTTPException as e:
+        return f"Discord no acepta el diseño: {e.text or e}"
+
 
 
 async def setup(client: commands.Bot) -> None:

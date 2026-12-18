@@ -40,6 +40,10 @@ Routes:
   POST /api/staff/promotions/preview {staff, reason, department?, rank?} -> who goes from what to what
   POST /api/staff/promotions {..., confirm: true} -> promote (same as /promote)
   Admin actions need a login from the last 72 hours; otherwise 403 with "relogin": true.
+  GET  /api/fun             -> Entretenimiento (events team and admins): settings, open events, your drafts, history
+  POST /api/fun/events      -> save your draft {id?, title, description, start, prizes, signup, slots, native, voice, json, banner?}
+  GET  /api/fun/events/{id}/render | banner -> the live preview's components / the draft's banner
+  POST /api/fun/events/{id}/preview | publish | discard | finish {winners: [ids]} | cancel
 """
 
 import hmac
@@ -69,6 +73,8 @@ GUIDES = ("web", "ciudad")  # Xiao Yue's guides: the website and the city
 SECRET_HEADER = "x-loji-secret"
 
 
+FUN_BODY_MAX = 12 * 1024 * 1024  # an 8 MB banner as base64, plus the rest
+
 class Backend:
     """What the API needs from the bot. The cog gives the real one; tests give a fake."""
 
@@ -96,6 +102,7 @@ class Backend:
         pets=None,
         preview=None,
         songs=None,
+        fun=None,
     ):
         self.guild = guild
         self.member = member
@@ -119,6 +126,7 @@ class Backend:
         self.tea = tea  # core.city.tea.TeaHouse (la Casa de té de Xiao Yue)
         self.preview = preview  # async (member, {bio?, banner?, color?}) -> WEBP of their /perfil card with those changes
         self.songs = songs  # core.profile_extras.Songs (their song on the profile, charged)
+        self.fun = fun  # core.web.fun.WebFun (Entretenimiento: /evento from the website)
 
 
 def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sessions | None = None) -> FastAPI:
@@ -237,6 +245,7 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Data = await P.Build(db, Guild, Member, await backend.config(), await backend.levels(), backend.badges)
         Seen = await db[TUTORIALS].find_one({"_id": f"{Member.guild.id}:{Member.id}"}) or {}
         Data["tutorials"] = sorted(Seen.get("seen") or {})
+        Data["access"]["fun"] = (await backend.fun.Access(Member))["any"] if backend.fun else False
         return await WithHouse(Data, Member, mine=True)
 
     @app.post("/api/me/tutorial")
@@ -505,6 +514,50 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
             return await call(backend.staff, Member)
         except StaffError as e:
             raise HTTPException(e.status, str(e))
+
+    async def Fun(request: Request, call):
+        from core.web.fun import FunError
+
+        Member = await CurrentMember(request)
+        if not backend.fun:
+            raise HTTPException(503, "Entretenimiento no está disponible")
+        try:
+            return await call(backend.fun, Member)
+        except FunError as e:
+            raise HTTPException(e.status, str(e))
+
+    @app.get("/api/fun")
+    async def FunOverview(request: Request):
+        return await Fun(request, lambda F, M: F.Overview(M))
+
+    @app.post("/api/fun/events")
+    async def FunSave(request: Request):
+        if int(request.headers.get("content-length") or 0) > FUN_BODY_MAX:
+            raise HTTPException(413, "El banner pesa demasiado (máximo 8 MB).")
+        Data = await Body(request)
+        return await Fun(request, lambda F, M: F.Save(M, Data))
+
+    @app.get("/api/fun/events/{event_id}/render")
+    async def FunRender(request: Request, event_id: str):
+        return await Fun(request, lambda F, M: F.Render(M, event_id))
+
+    @app.get("/api/fun/events/{event_id}/banner")
+    async def FunBanner(request: Request, event_id: str):
+        Data = await Fun(request, lambda F, M: F.BannerOf(M, event_id))
+        if not Data:
+            raise HTTPException(404, "Sin banner")
+        Kind = "image/png" if Data[:4] == b"\x89PNG" else "image/gif" if Data[:4] == b"GIF8" else "image/webp" if Data[:4] == b"RIFF" else "image/jpeg"
+        return Response(Data, media_type=Kind, headers={"Cache-Control": "private, no-store"})
+
+    @app.post("/api/fun/events/{event_id}/{action}")
+    async def FunAction(request: Request, event_id: str, action: str):
+        Data = await Body(request) if action == "finish" else {}
+        Calls = {"preview": lambda F, M: F.Preview(M, event_id), "publish": lambda F, M: F.Publish(M, event_id),
+                 "discard": lambda F, M: F.Discard(M, event_id), "finish": lambda F, M: F.Finish(M, event_id, Data),
+                 "cancel": lambda F, M: F.Cancel(M, event_id)}
+        if action not in Calls:
+            raise HTTPException(404, "No existe")
+        return await Fun(request, Calls[action])
 
     async def Fresh(request: Request):
         """Admin actions: the session must have started in the last 72 hours."""

@@ -29,6 +29,9 @@ export const Icon = {
   vip: (p) => (
     <svg viewBox="0 0 24 24" {...p}><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" {...P} /><path d="M8 16h8" {...P} /></svg>
   ),
+  fun: (p) => (
+    <svg viewBox="0 0 24 24" {...p}><path d="M4 20l5-13 8 8z" {...P} /><path d="M7.5 11.5l5 5M14 4c0 1.5 1 2 2 2M20 10c-1.5 0-2 1-2 2M17 3l.01 0M21 7l.01 0" {...P} /></svg>
+  ),
   logout: (p) => (
     <svg viewBox="0 0 24 24" {...p}><path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 17l5-5-5-5M15 12H4" {...P} /></svg>
   ),
