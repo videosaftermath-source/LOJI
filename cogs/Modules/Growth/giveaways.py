@@ -22,7 +22,7 @@ LOJI_RED = discord.Color.from_rgb(150, 12, 18)
 NONE = discord.AllowedMentions.none()
 TEMP_ROLES = "giveaway_temp_roles"  # roles won for some days
 EXTRAS = {"min_account_days": 0, "min_member_days": 0, "claim_hours": 0, "auto_coins": 0, "auto_role": None,
-          "auto_role_days": 0, "auto_vip": None, "auto_vip_days": 7}
+          "auto_role_days": 0, "auto_vip": None, "auto_vip_days": 7, "manual_prize": "", "secret_prizes": []}
 
 
 def Db():
@@ -140,6 +140,11 @@ def DraftEmbed(guild: discord.Guild, d: dict) -> discord.Embed:
                           f"{d['claim_hours']} h para reclamar" if d.get("claim_hours") else "") if X]
     embed.add_field(name="Requisitos extra", value=" · ".join(Extra) or "—", inline=True)
     embed.add_field(name="Se entrega solo", value=G.AutoPrizeText(d) or "—", inline=True)
+    if d.get("manual_prize") or d.get("secret_prizes"):
+        Secrets = len(d.get("secret_prizes") or [])
+        embed.add_field(name="Premio propio", value="\n".join(X for X in (
+            f"A mano: {d['manual_prize']}" if d.get("manual_prize") else "",
+            (f"{Secrets} código{'s' if Secrets != 1 else ''} por MD" + (" (el mismo para todos)" if Secrets == 1 else "")) if Secrets else "") if X), inline=True)
     embed.add_field(
         name="Diseño",
         value=("JSON propio" if d["json"] else "El de LOJI") + (" · banner" if d["banner"] else "") + (f" · avisa a <@&{d['ping']}>" if d["ping"] else ""),
@@ -208,10 +213,9 @@ class Builder(ui.View):
             return await interaction.response.send_message(f"Como mucho {G.MAX_ROLES} roles con bonus.", ephemeral=True)
         await interaction.response.send_modal(BonusModal(self))
 
-    @ui.button(label="Quitar bonus", style=discord.ButtonStyle.grey, row=3)
-    async def ClearBonus(self, interaction: discord.Interaction, _):
-        self.d["bonuses"] = []
-        await self.Refresh(interaction, "Sin bonus.")
+    @ui.button(label="Premio propio", style=discord.ButtonStyle.grey, row=3)
+    async def OwnPrize(self, interaction: discord.Interaction, _):
+        await interaction.response.send_modal(OwnPrizeModal(self))
 
     @ui.button(label="Guardar bonus por defecto", style=discord.ButtonStyle.grey, row=3)
     async def SaveBonus(self, interaction: discord.Interaction, _):
@@ -393,17 +397,46 @@ class BonusModal(ui.Modal, title="Más suerte para un rol"):
         self.b = builder
         self.role = ui.RoleSelect(min_values=1, max_values=1)
         self.add_item(ui.Label(text="Rol", component=self.role))
-        self.x = ui.TextInput(label="Multiplicador (1.2 = un 20 % más de suerte)", placeholder="1.2", max_length=5)
+        self.x = ui.TextInput(label="Multiplicador (1.2 = 20 % más · 1 = quitarlo)", placeholder="1.2", max_length=5)
         self.add_item(self.x)
 
     async def on_submit(self, interaction: discord.Interaction):
+        Role = self.role.values[0]
+        Others = [B for B in self.b.d["bonuses"] if B["role"] != Role.id]
+        if self.x.value.strip().lower().lstrip("x").replace(",", ".") in ("1", "1.0", "0"):  # 1 = no bonus for that role
+            self.b.d["bonuses"] = Others
+            return await self.b.Refresh(interaction, f"Sin bonus para {Role.mention}.")
         try:
             X = G.ParseBonus(self.x.value)
         except ValueError as e:
             return await interaction.response.send_message(str(e), ephemeral=True)
-        Role = self.role.values[0]
-        self.b.d["bonuses"] = [B for B in self.b.d["bonuses"] if B["role"] != Role.id] + [{"role": Role.id, "x": X}]
+        self.b.d["bonuses"] = Others + [{"role": Role.id, "x": X}]
         await self.b.Refresh(interaction)
+
+
+class OwnPrizeModal(ui.Modal, title="Premio propio"):
+    def __init__(self, builder: "Builder"):
+        super().__init__()
+        self.b = builder
+        D = builder.d
+        self.manual = ui.TextInput(label="Premio que entregas tú (opcional)", default=D.get("manual_prize") or None, required=False,
+                                   max_length=G.MANUAL_MAX, placeholder="Nitro Basic, un dibujo, un rol hecho a medida…")
+        self.secrets = ui.TextInput(label="Códigos o enlaces por MD (uno por línea)", style=discord.TextStyle.paragraph, required=False,
+                                    default="\n".join(D.get("secret_prizes") or [])[:4000] or None, max_length=4000,
+                                    placeholder="Uno por ganador, en orden. Con uno solo, se lo mando a todos. Nadie más los ve.")
+        self.add_item(self.manual)
+        self.add_item(self.secrets)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        try:
+            Secrets = G.ParseSecrets(self.secrets.value)
+        except ValueError as e:
+            return await interaction.response.send_message(str(e), ephemeral=True)
+        self.b.d.update(manual_prize=" ".join(self.manual.value.split()), secret_prizes=Secrets)
+        Note = None
+        if len(Secrets) > 1 and len(Secrets) < int(self.b.d["winners"]):
+            Note = f"Ojo: hay {len(Secrets)} códigos y {self.b.d['winners']} ganadores; a los que falten te avisaré para que se lo des tú."
+        await self.b.Refresh(interaction, Note)
 
 
 # ---------------- the cog ----------------
@@ -691,6 +724,8 @@ class Giveaways(commands.Cog):
             Auto = G.AutoPrizeText(gw)
             How = (f"Pulsa **Reclamar premio** en el sorteo antes de {gw['claim_hours']} h o se lo daré a otra persona." if Claim
                    else (f"Ya te entregué: {Auto}." if Auto else ""))
+            if gw.get("manual_prize"):
+                How += f"\n**{discord.utils.escape_markdown(gw['manual_prize'])}** te lo entrega <@{gw['host']}>."
             embed = discord.Embed(title="Ganaste un sorteo", color=LOJI_RED,
                                   description=f"Te llevas **{discord.utils.escape_markdown(gw['prize'])}** en **{guild.name}**.\n[Ver el sorteo]({Jump})\n"
                                               + (f"{How}\n" if How else "") + f"-# Para lo demás, habla con <@{gw['host']}>.")
@@ -746,6 +781,38 @@ class Giveaways(commands.Cog):
                                                                "by": gw["host"]}})
                 except discord.HTTPException as e:
                     logger.warning(f"[Giveaways] VIP tier for {user_id}: {e}")
+        if gw.get("secret_prizes"):
+            await self.SendSecret(guild, gw["_id"], user_id)
+
+    async def SendSecret(self, guild: discord.Guild, gw_id: str, user_id: int):
+        """The host's code or link, privately: each winner gets one (and keeps it if they're drawn again)."""
+        async with self.Lock(f"secret:{gw_id}"):
+            Gw = await Db()[G.GIVEAWAYS].find_one({"_id": gw_id})
+            if not Gw or str(user_id) in (Gw.get("secret_given") or {}):
+                return
+            Code = G.NextSecret(Gw.get("secret_prizes") or [], Gw.get("secret_given") or {}, user_id)
+            Prize = discord.utils.escape_markdown(Gw["prize"])
+            Host = guild.get_member(Gw["host"])
+            if Code is None:
+                if Host:
+                    try:
+                        await Host.send(f"⚠️ No quedan códigos del sorteo **{Prize}** para <@{user_id}>: dáselo tú, por favor.")
+                    except discord.HTTPException:
+                        pass
+                return
+            await Db()[G.GIVEAWAYS].update_one({"_id": gw_id}, {"$set": {f"secret_given.{user_id}": Code}})
+        Member = guild.get_member(user_id)
+        embed = discord.Embed(title="🎁 Tu premio", color=LOJI_RED,
+                              description=f"Del sorteo **{Prize}** en **{guild.name}**:\n||{discord.utils.escape_markdown(Code)}||\n"
+                                          f"-# Solo tú lo ves. Si hay algún problema, habla con <@{Gw['host']}>.")
+        try:
+            await Member.send(embed=embed)
+        except (discord.HTTPException, AttributeError):
+            if Host:
+                try:
+                    await Host.send(f"⚠️ No pude mandarle por MD su premio de **{Prize}** a <@{user_id}> (tiene los MD cerrados): dáselo tú.")
+                except discord.HTTPException:
+                    pass
 
     async def Claim(self, interaction: discord.Interaction, gw_id: str):
         Key = f"pending_claims.{interaction.user.id}"
@@ -766,7 +833,8 @@ class Giveaways(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         await self.Deliver(interaction.guild, Gw, interaction.user.id)
         Auto = G.AutoPrizeText(Gw)
-        await interaction.followup.send(f"Reclamado: **{discord.utils.escape_markdown(Gw['prize'])}** es tuyo." + (f"\nYa tienes: {Auto}." if Auto else "")
+        Hand = f"\n**{discord.utils.escape_markdown(Gw['manual_prize'])}** te lo entrega <@{Gw['host']}>." if Gw.get("manual_prize") else ""
+        await interaction.followup.send(f"Reclamado: **{discord.utils.escape_markdown(Gw['prize'])}** es tuyo." + (f"\nYa tienes: {Auto}." if Auto else "") + Hand
                                         + f"\n-# Para lo demás, habla con <@{Gw['host']}>.", ephemeral=True, allowed_mentions=NONE)
         Channel = interaction.guild.get_channel(Gw["channel_id"])
         if Channel:

@@ -48,6 +48,18 @@ def Ids(values, limit: int, what: str, guild) -> list[int]:
     return Out
 
 
+def VipTiers():
+    from core.vip import TIERS
+
+    return TIERS
+
+
+def VipOrder():
+    from core.vip import ORDER
+
+    return ORDER
+
+
 class Prizes:
     """Mixed into core.web.fun.WebFun."""
 
@@ -136,6 +148,24 @@ class Prizes:
         if not (0 <= Account <= 3650 and 0 <= Joined <= 3650 and 0 <= Claim <= 168 and AutoCoins >= 0 and 0 <= RoleDays <= 3650):
             raise FunError(400, "Días hasta 3650, horas para reclamar hasta 168 y monedas positivas.")
         Description = str(body.get("description") or "").strip()[:800]
+        from core.vip import TIERS
+
+        Manual = " ".join(str(body.get("manual_prize") or "").split())
+        if len(Manual) > G.MANUAL_MAX:
+            raise FunError(400, f"El premio que entregas tú puede tener hasta {G.MANUAL_MAX} caracteres.")
+        try:
+            Secrets = G.ParseSecrets(body.get("secret_prizes"))
+        except ValueError as e:
+            raise FunError(400, str(e))
+        Vip = str(body.get("auto_vip") or "") or None
+        if Vip and Vip not in TIERS:
+            raise FunError(400, "Ese tier VIP no existe.")
+        try:
+            VipDays = int(body.get("auto_vip_days") or 7)
+        except (TypeError, ValueError):
+            VipDays = 0
+        if not 1 <= VipDays <= 365:
+            raise FunError(400, "Los días de VIP van de 1 a 365.")
         Banner = str(body.get("banner") or "").strip()
         if Banner and not Banner.startswith(("http://", "https://")):
             raise FunError(400, "El banner tiene que ser un enlace https://.")
@@ -170,7 +200,7 @@ class Prizes:
             "channel": self.Channel(G_, body.get("channel"), "el canal del sorteo"), "phrase": str(body.get("phrase") or "") or random.choice(G.PHRASES),
             "conditions": Conditions, "min_account_days": Account, "min_member_days": Joined, "claim_hours": Claim,
             "auto_coins": AutoCoins, "auto_role": AutoRole[0] if AutoRole else None, "auto_role_days": RoleDays,
-            "auto_vip": None, "auto_vip_days": 7, "source": "web",
+            "auto_vip": Vip, "auto_vip_days": VipDays, "manual_prize": Manual, "secret_prizes": Secrets, "source": "web",
         }
 
     def GiveawayDoc(self, member, d: dict) -> dict:
@@ -179,7 +209,7 @@ class Prizes:
                 "description": d["description"], "winners_count": d["winners"], "status": "active", "ends_at": d["ends_at"],
                 "winners": [], **{K: d[K] for K in ("cost", "required", "blocked", "bonuses", "json", "banner", "color", "phrase", "conditions",
                                                     "min_account_days", "min_member_days", "claim_hours", "auto_coins", "auto_role",
-                                                    "auto_role_days", "auto_vip", "auto_vip_days")}}
+                                                    "auto_role_days", "auto_vip", "auto_vip_days", "manual_prize", "secret_prizes")}}
 
     def Giveaway(self, guild, doc: dict, count: int) -> dict:
         C = guild.get_channel(doc.get("channel_id") or 0)
@@ -208,6 +238,7 @@ class Prizes:
             "defaults": {"color": Settings.get("color") or "#BBA896", "banner": Settings.get("banner") or "",
                          "bonuses": [{"role": str(B["role"]), "x": B["x"]} for B in Settings.get("bonuses") or [] if G_.get_role(B["role"])]},
             "channels": self.Channels(G_), "roles": self.RoleList(G_), "template": GIVEAWAY,
+            "vip_tiers": [{"id": T, "name": VipTiers()[T]["name"]} for T in VipOrder()],
             "active": [O for O in Out if O["status"] == "active"], "recent": [O for O in Out if O["status"] != "active"],
         }
 
