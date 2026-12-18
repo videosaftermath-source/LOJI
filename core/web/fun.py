@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 
 from core.events import EVENTS, Aware, ParsePrizes, ResolveRoles
 from core.web import profile as P
+from core.web.fun_anime import Anime, CanAnime
 from core.web.fun_prizes import CanPrizes, Prizes
 
 BANNER_MAX = 8 * 1024 * 1024
@@ -111,25 +112,29 @@ def Banner(data_url: str) -> tuple[bytes, str]:
     raise FunError(400, "El banner tiene que ser una imagen (PNG, JPG, GIF o WEBP).")
 
 
-class WebFun(Prizes):
-    def __init__(self, db, guild, settings, offset, bot, prize_settings=None):
+class WebFun(Prizes, Anime):
+    def __init__(self, db, guild, settings, offset, bot, prize_settings=None, anime_settings=None, anime_save=None):
         """guild() -> the server; settings() -> the events settings; offset() -> the server's UTC offset in hours;
         bot -> the Discord side: publish(guild, event) -> text, preview(guild, event, member) -> '' or why not,
         components(guild, event) -> list, finish(guild, event, winners, member, settings) -> (lines, manual),
         cancel(guild, event, member, settings); and for giveaways and drops (core/web/fun_prizes.py): dm(guild, member,
         components), gw_post, gw_end, gw_reroll, gw_cancel, drop_create, drop_cancel, drop_close.
-        prize_settings() -> the giveaway settings (default color, banner and bonuses)."""
+        prize_settings() -> the giveaway settings (default color, banner and bonuses). anime_settings() / anime_save(changes)
+        -> the anime settings (core/web/fun_anime.py), with bot.anime_refresh, anime_publish and anime_image."""
         self.db = db
         self.guild = guild
         self.settings = settings
         self.offset = offset
         self.bot = bot
         self.prize_settings = prize_settings
+        self.anime_settings, self.anime_save = anime_settings, anime_save
 
     async def Access(self, member) -> dict:
         Growth = IsGrowth(member)
         Prizes_ = Growth and CanPrizes(member)
-        return {"any": Growth, "events": Growth and CanRunEvents(member, await self.settings()), "giveaways": Prizes_, "drops": Prizes_}
+        Anime_ = Growth and bool(self.anime_settings) and CanAnime(member, await self.anime_settings())
+        return {"any": Growth, "events": Growth and CanRunEvents(member, await self.settings()), "giveaways": Prizes_, "drops": Prizes_,
+                "anime": Anime_}
 
     async def Need(self, member) -> dict:
         Settings = await self.settings()

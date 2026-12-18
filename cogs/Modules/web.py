@@ -180,6 +180,11 @@ class Web(commands.Cog):
             except discord.HTTPException as e:
                 return f"Discord no acepta el diseño: {e.text or e}"
 
+        from cogs.Modules.Growth import anime as AN
+
+        async def AnimeSettings():
+            return (await Store().Get(Settings.guild_id))["anime"]
+
         async def EventSettings():
             return (await Store().Get(Settings.guild_id))["events"]
 
@@ -200,7 +205,9 @@ class Web(commands.Cog):
             drop_create=lambda G, M, Dr, C, A, P, J: Cog("Drops").Create(G, M, Dr, C, A, P, J),
             drop_cancel=lambda G, Id, By: Cog("Drops").Cancel(G, Id, By),
             drop_close=lambda Doc, By: Cog("Drops").Close(Doc, By),
-        ), prize_settings=GiveawaySettings)
+            anime_refresh=AN.RefreshSchedule, anime_publish=AN.PublishSchedule, anime_image=AN.SchedulePng,
+        ), prize_settings=GiveawaySettings, anime_settings=AnimeSettings,
+            anime_save=lambda Changes: Store().Set(Settings.guild_id, "anime", Changes))
 
         from core.web.xmas import WebXmas
 
