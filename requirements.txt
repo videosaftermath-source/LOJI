@@ -15,4 +15,3 @@ pillow
 python-Levenshtein
 signalrcore
 pymongo
-tzdata

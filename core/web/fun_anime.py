@@ -19,7 +19,7 @@ like /config.
 
 from datetime import datetime, timedelta, timezone
 
-from core.anime import COVERS, DAYS, SHOWS, Clocks, CoverJpeg, EpisodeText, Finished, NextAt, ParseTime, ZONES
+from core.anime import COVERS, DAYS, SHOWS, CoverJpeg, EpisodeText, Finished, NextAt, ParseTime, ZONES
 
 MAX_SHOWS = 30
 TITLE_MAX = 80
@@ -66,7 +66,7 @@ class Anime:
             "id": doc["_id"], "title": doc["title"], "day": doc["day"], "day_name": DAYS[doc["day"]],
             "time": f"{doc['hour']:02d}:{doc['minute']:02d}", "streamer": self.Person(guild, doc.get("streamer") or 0),
             "episode": int(doc.get("episode") or 1), "total": doc.get("total"), "episode_text": EpisodeText(doc),
-            "finished": Finished(doc), "next": Next.isoformat(), "clocks": Clocks(Next, offset),
+            "finished": Finished(doc), "next": Next.isoformat(),
             "cover": f"/api/fun/anime/{doc['_id']}/cover.jpg?v={doc['cover']}" if doc.get("cover") else None,
         }
 

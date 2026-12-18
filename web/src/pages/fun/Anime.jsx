@@ -185,7 +185,7 @@ function ShowForm({ data, show, onClose }) {
           <div className="an-zones">
             <span className="sx-label">En cada país</span>
             <Clocks clocks={clocks} />
-            <small className="sx-meta">Con las zonas horarias reales: cuando España cambia de hora, esto se ajusta solo.</small>
+            <small className="sx-meta">Lo calcula tu navegador con las zonas horarias reales (el cambio de hora de España incluido). En Discord, cada persona ve la hora en la suya.</small>
           </div>
         )}
         <fieldset className="fx-field">
@@ -322,7 +322,7 @@ export default function Anime() {
                     <span className="an-ep">{sh.finished ? "🎉 Terminado" : sh.episode_text}</span>
                     {sh.total ? <span className="an-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, ((sh.episode - 1) / sh.total) * 100)}%` }} /></span> : null}
                     {!sh.finished && <small className="sx-meta">{relative(sh.next)}</small>}
-                    {!sh.finished && sh.clocks && <Clocks clocks={sh.clocks} />}
+                    {!sh.finished && <Clocks clocks={clocksFor(new Date(sh.next), s.utc_offset, data.zones || [])} />}
                     <span className="an-acts">
                       <button className="fx-link" onClick={() => setEditing(sh)}>Editar</button>
                       <button className="fx-link an-del" disabled={busy} onClick={() => act(`/fun/anime/${sh.id}/remove`, null, `¿Quitar ${sh.title} del horario?`)}>Quitar</button>
