@@ -27,6 +27,7 @@ import HiLo from "./pages/casino/HiLo.jsx";
 import Race from "./pages/casino/Race.jsx";
 import Gacha from "./pages/Gacha.jsx";
 import Staff from "./pages/staff/Staff.jsx";
+import Fun from "./pages/fun/Fun.jsx";
 import Vip from "./pages/vip/Vip.jsx";
 import City from "./pages/city/City.jsx";
 import CityHome from "./pages/city/Home.jsx";
@@ -54,6 +55,7 @@ function Nav({ me }) {
     ["/plaza", "Plaza", Icon.plaza],
     ["/vip", "VIP", Icon.vip],
   ];
+  if (me.access.fun) items.push(["/entretenimiento", "Entretenimiento", Icon.fun]);
   if (me.access.staff) items.push(["/staff", "Staff", Icon.staff]);
   // on a narrow phone the bar at the bottom doesn't fit: it slides sideways, fades at the edge that has more, and
   // brings the section you're in into view
@@ -231,6 +233,7 @@ export default function App() {
               <Route path="/plaza/vias" element={<Navigate to="/plaza" replace state={{ sala: "vias" }} />} />
               <Route path="/plaza/ramen" element={<Navigate to="/plaza" replace state={{ sala: "ramen" }} />} />
               <Route path="/plaza/te" element={<Navigate to="/plaza" replace state={{ sala: "te" }} />} />
+              <Route path="/entretenimiento" element={me.access.fun ? <Fun /> : <Soon title="Solo Crecimiento" text="Esta sección es para el equipo de Crecimiento del servidor." />} />
               <Route path="/staff" element={me.access.staff ? <Staff /> : <Soon title="Solo staff" text="Esta sección es para el staff del servidor." />} />
               <Route path="*" element={<Soon title="No encontrado" text="Esta página no existe." />} />
             </Routes>
