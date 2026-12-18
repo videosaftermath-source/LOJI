@@ -2,6 +2,9 @@
 const P = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" };
 
 export const Icon = {
+  tree: (p) => (
+    <svg viewBox="0 0 24 24" {...p}><path d="M12 2.8l1 2-1-.4-1 .4z" fill="currentColor" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" /><path d="M12 6l-4 5h2.2L6.5 15.5h3L5.5 20h13l-4-4.5h3L13.8 11H16z" {...P} /><path d="M12 20v2" {...P} /></svg>
+  ),
   profile: (p) => (
     <svg viewBox="0 0 24 24" {...p}><circle cx="12" cy="8" r="4" {...P} /><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" {...P} /></svg>
   ),
