@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 
 from core.events import EVENTS, Aware, ParsePrizes, ResolveRoles
 from core.web import profile as P
+from core.web.fun_prizes import CanPrizes, Prizes
 
 BANNER_MAX = 8 * 1024 * 1024
 TITLE_MAX, TEXT_MAX, PRIZES_MAX, JSON_MAX = 100, 2000, 1000, 40_000
@@ -110,21 +111,25 @@ def Banner(data_url: str) -> tuple[bytes, str]:
     raise FunError(400, "El banner tiene que ser una imagen (PNG, JPG, GIF o WEBP).")
 
 
-class WebFun:
-    def __init__(self, db, guild, settings, offset, bot):
+class WebFun(Prizes):
+    def __init__(self, db, guild, settings, offset, bot, prize_settings=None):
         """guild() -> the server; settings() -> the events settings; offset() -> the server's UTC offset in hours;
         bot -> the Discord side: publish(guild, event) -> text, preview(guild, event, member) -> '' or why not,
         components(guild, event) -> list, finish(guild, event, winners, member, settings) -> (lines, manual),
-        cancel(guild, event, member, settings)."""
+        cancel(guild, event, member, settings); and for giveaways and drops (core/web/fun_prizes.py): dm(guild, member,
+        components), gw_post, gw_end, gw_reroll, gw_cancel, drop_create, drop_cancel, drop_close.
+        prize_settings() -> the giveaway settings (default color, banner and bonuses)."""
         self.db = db
         self.guild = guild
         self.settings = settings
         self.offset = offset
         self.bot = bot
+        self.prize_settings = prize_settings
 
     async def Access(self, member) -> dict:
         Growth = IsGrowth(member)
-        return {"any": Growth, "events": Growth and CanRunEvents(member, await self.settings())}
+        Prizes_ = Growth and CanPrizes(member)
+        return {"any": Growth, "events": Growth and CanRunEvents(member, await self.settings()), "giveaways": Prizes_, "drops": Prizes_}
 
     async def Need(self, member) -> dict:
         Settings = await self.settings()
@@ -151,7 +156,11 @@ class WebFun:
             M = guild.get_member(int(m.group(1))) if guild else None
             return f"@{M.display_name}" if M else "@alguien"
 
-        return re.sub(r"<@!?(\d{15,21})>", User, ROLE.sub(Role, text or ""))
+        def Channel(m):
+            C = guild.get_channel(int(m.group(1))) if guild else None
+            return f"#{C.name}" if C else "#canal"
+
+        return re.sub(r"<#(\d+)>", Channel, re.sub(r"<@!?(\d+)>", User, ROLE.sub(Role, text or "")))
 
     def Event(self, guild, doc: dict, people: bool = False) -> dict:
         Prizes = doc.get("prizes") or []
@@ -178,7 +187,7 @@ class WebFun:
         if not Access["any"]:
             raise FunError(403, "Entretenimiento es solo para el equipo de Crecimiento.")
         if not Access["events"]:  # in the tab, but Discord doesn't let them run events
-            return {"access": Access}
+            return {"access": Access, "settings": {"utc_offset": await self.offset()}}
         Settings = await self.Need(member)
         G = self.guild()
         Docs = await self.db[EVENTS].find({"guild_id": G.id, "$or": [

@@ -44,6 +44,8 @@ Routes:
   POST /api/fun/events      -> save your draft {id?, title, description, start, prizes, signup, slots, native, voice, json, banner?}
   GET  /api/fun/events/{id}/render | banner -> the live preview's components / the draft's banner
   POST /api/fun/events/{id}/preview | publish | discard | finish {winners: [ids]} | cancel
+  GET  /api/fun/giveaways | drops, POST .../render | preview | (publish), POST .../{id}/end | reroll | cancel | close
+       (core/web/fun_prizes.py)
 """
 
 import hmac
@@ -558,6 +560,49 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         if action not in Calls:
             raise HTTPException(404, "No existe")
         return await Fun(request, Calls[action])
+
+    @app.get("/api/fun/giveaways")
+    async def FunGiveaways(request: Request):
+        return await Fun(request, lambda F, M: F.Giveaways(M))
+
+    @app.get("/api/fun/drops")
+    async def FunDrops(request: Request):
+        return await Fun(request, lambda F, M: F.Drops(M))
+
+    @app.post("/api/fun/giveaways")
+    async def FunGiveawayPublish(request: Request):
+        Data = await Body(request)
+        return await Fun(request, lambda F, M: F.GiveawayPublish(M, Data))
+
+    @app.post("/api/fun/drops")
+    async def FunDropCreate(request: Request):
+        Data = await Body(request)
+        return await Fun(request, lambda F, M: F.DropCreate(M, Data))
+
+    @app.post("/api/fun/giveaways/{name}")
+    async def FunGiveawayDraft(request: Request, name: str):
+        Data = await Body(request)
+        Calls = {"render": lambda F, M: F.GiveawayRender(M, Data), "preview": lambda F, M: F.GiveawayPreview(M, Data)}
+        if name not in Calls:
+            raise HTTPException(404, "No existe")
+        return await Fun(request, Calls[name])
+
+    @app.post("/api/fun/drops/{name}")
+    async def FunDropDraft(request: Request, name: str):
+        Data = await Body(request)
+        Calls = {"render": lambda F, M: F.DropRender(M, Data), "preview": lambda F, M: F.DropPreview(M, Data)}
+        if name not in Calls:
+            raise HTTPException(404, "No existe")
+        return await Fun(request, Calls[name])
+
+    @app.post("/api/fun/giveaways/{gw_id}/{action}")
+    async def FunGiveawayAct(request: Request, gw_id: str, action: str):
+        Data = await Body(request) if action == "reroll" else {}
+        return await Fun(request, lambda F, M: F.GiveawayAct(M, gw_id, action, Data))
+
+    @app.post("/api/fun/drops/{drop_id}/{action}")
+    async def FunDropAct(request: Request, drop_id: str, action: str):
+        return await Fun(request, lambda F, M: F.DropAct(M, drop_id, action))
 
     async def Fresh(request: Request):
         """Admin actions: the session must have started in the last 72 hours."""

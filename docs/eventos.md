@@ -36,3 +36,33 @@ de Crecimiento pero no ese permiso ve la pestaña, pero no puede gestionar event
 
 API (`core/web/fun.py`): `GET /api/fun`, `POST /api/fun/events` (guardar borrador),
 `GET /api/fun/events/{id}/render|banner` y `POST /api/fun/events/{id}/preview|publish|discard|finish|cancel`.
+
+## Sorteos desde la web
+
+Pestaña **Entretenimiento → Sorteos**. Hace falta el rol de Crecimiento para ver la pestaña y, como en `/sorteo`, ser admin o tener **Gestionar servidor** o **Gestionar eventos**.
+
+- **Nuevo sorteo** tiene los mismos campos que `/sorteo crear`: premio, cuándo termina (hora del servidor), ganadores, entrada en monedas, canal, aviso, roles que lo necesitan o que no pueden, más suerte, días mínimos, horas para reclamar, monedas y rol al ganar, banner y color.
+- **Requisitos de texto**: hasta 3 líneas (por ejemplo «Seguir a LOJI en Instagram»). Salen en «Cómo participar». LOJI no las comprueba.
+- **Diseño del mensaje**:
+  - **Plantilla del equipo** (la de Crecimiento, `core/fun_templates.py`);
+  - **Diseño de LOJI**;
+  - **Mi JSON**, con variables como `{premio}`, `{unix}`, `{anfitrion}`, `{ganadores}`, `{como_participar}`, `{banner}` y `{botones}`. `{botones}` es donde van Participar e Info.
+- La vista previa se dibuja sola. **Enviarme la vista previa por MD** te lo manda tal cual. **Publicar sorteo** lo envía el bot de LOJI, y el aviso de rol o @everyone va en un mensaje aparte.
+- En la lista puedes **terminar ya**, **cancelar** (se devuelven las entradas) o **repetir** el sorteo con N ganadores nuevos.
+
+## Drops
+
+Un drop es un premio sorpresa en el chat. Hay tres formas de ganarlo:
+
+| Modo | Cómo se gana |
+| --- | --- |
+| Palabra clave | LOJI publica la señal y gana el primero que escriba la palabra. Hay un intento por persona y no importan mayúsculas ni tildes. |
+| El primero en pulsar | Sale el botón **¡Mío!** y gana quien lo pulse primero. |
+| Sorteo rápido | Sale **Participar** durante unos minutos y luego LOJI elige al azar. |
+
+- Se lanza **ahora mismo** o **a una hora** (hasta 30 días después).
+- Puede llevar antes un **anuncio** con la plantilla del equipo y un aviso.
+- Se entregan **monedas** y/o un **rol** automáticamente a cada ganador. Si el premio es otro, el ganador lo reclama por ticket.
+- Si nadie gana en los minutos indicados, el drop se cierra solo.
+- Desde la lista puedes **cerrar** un drop (en el sorteo rápido, sortea ya) o **cancelarlo**.
+- Necesita el cog `cogs/Modules/Growth/drops.py`, así que hay que **reiniciar el bot** al desplegar.
