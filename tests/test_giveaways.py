@@ -250,3 +250,57 @@ def test_without_a_deadline_prizes_go_out_at_once(X):
     run(X.Cog.Join(Interaction(X.Guild, P), "ABCD1234"))
     run(X.Cog.End("ABCD1234", by=7))
     assert X.Balances[60] == 300
+
+
+def test_codes_for_the_winners():
+    assert G.ParseSecrets("  A-1 \n\n B-2 ") == ["A-1", "B-2"] and G.ParseSecrets(None) == []
+    with pytest.raises(ValueError):
+        G.ParseSecrets("\n".join(str(K) for K in range(G.SECRETS_MAX + 1)))
+    with pytest.raises(ValueError):
+        G.ParseSecrets("x" * (G.SECRET_MAX + 1))
+    assert G.NextSecret(["ALL"], {"5": "ALL"}, 6) == "ALL"  # one code: everybody gets it
+    assert G.NextSecret(["A", "B"], {"5": "A"}, 6) == "B" and G.NextSecret(["A", "B"], {"5": "A", "6": "B"}, 7) is None
+    assert G.NextSecret(["A", "B"], {"5": "A"}, 5) is None  # never twice to the same person
+    Text = G.AutoPrizeText({"secret_prizes": ["SECRET-CODE"]})
+    assert "MD" in Text and "SECRET" not in Text  # the code itself is never shown
+
+
+def test_codes_and_hand_prizes_go_to_the_winners(X):
+    run(X.D[G.GIVEAWAYS].update_one({"_id": "ABCD1234"}, {"$set": {"cost": 0, "winners_count": 2, "secret_prizes": ["AAA", "BBB"],
+                                                                  "manual_prize": "Un dibujo", "required": [], "blocked": [], "bonuses": []}}))
+    Got = {}
+    for K in (60, 61):
+        P = X.Members[K] = Member(K)
+
+        async def Send(embed=None, P=P, **kw):
+            Got.setdefault(P.id, []).append(embed.description if embed else kw)
+        P.send = Send
+        run(X.Cog.Join(Interaction(X.Guild, P), "ABCD1234"))
+    Host = X.Members[7] = Member(7)
+    run(X.Cog.End("ABCD1234", by=7))
+    Gw = run(X.D[G.GIVEAWAYS].find_one({"_id": "ABCD1234"}))
+    assert sorted(Gw["secret_given"].values()) == ["AAA", "BBB"]
+    for K in (60, 61):
+        assert any("Un dibujo" in D and "<@7>" in D for D in Got[K])  # who hands it over
+        assert any(f"||{Gw['secret_given'][str(K)]}||" in D for D in Got[K])  # their own code, as a spoiler
+    assert all("AAA" not in T and "BBB" not in T for T, _ in X.Sent)  # never in the channel
+    run(X.Cog.SendSecret(X.Guild, "ABCD1234", 60))  # again: nothing new
+    assert len([D for D in Got[60] if "||" in D]) == 1
+    X.Members[62] = Member(62)
+    run(X.Cog.SendSecret(X.Guild, "ABCD1234", 62))  # none left: the host is told
+    assert Host.dms
+
+
+def test_removing_a_bonus_with_one():
+    import cogs.Modules.Growth.giveaways as gc
+
+    Builder = N(d={"bonuses": [{"role": 2, "x": 2.0}, {"role": 3, "x": 1.5}]}, Refresh=None)
+    Notes = []
+
+    async def Refresh(interaction, note=None):
+        Notes.append(note)
+    Builder.Refresh = Refresh
+    M = gc.BonusModal.__new__(gc.BonusModal)
+    M.b, M.role, M.x = Builder, N(values=[N(id=2, mention="<@&2>")]), N(value="1")
+    run(M.on_submit(N()))
+    assert Builder.d["bonuses"] == [{"role": 3, "x": 1.5}] and "Sin bonus" in Notes[-1]
