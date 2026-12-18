@@ -19,10 +19,12 @@ Las horas son las del servidor (el desfase horario de `/config` → Economía).
 ## Portadas y horas por país
 - **Portada:** cada anime puede tener una (desde la web o con `portada` en `/anime añadir|editar`). Se recorta a un póster
   vertical 5:7 y sale en la web, en el horario en imagen y en el aviso al público de Discord.
-- **España, Colombia, México y Argentina:** junto a la hora del servidor se ve la misma emisión en los cuatro países, en la
-  web, en el horario en imagen y en el aviso al público (que además lleva la hora de cada quien con la marca de tiempo de
-  Discord). Se calcula con las zonas horarias reales, así que cuando España cambia de hora (marzo y octubre) la hora
-  española se ajusta sola, sin tocar el horario. Si un país cae en otro día, se indica (por ejemplo, `03:00 sáb`).
+- **La hora de cada quien:** el horario en imagen va en hora del servidor, y debajo, en el mismo mensaje, cada anime
+  lleva su próxima emisión con la marca de tiempo de Discord: cada persona la ve en su zona horaria (España, México,
+  Argentina…), con el cambio de hora incluido. Igual en `/horario anime` y en el aviso al público. El mensaje publicado se
+  actualiza tras cada emisión para mostrar siempre la siguiente.
+- **En la web,** cada tarjeta y el formulario muestran la hora en España, Colombia, México y Argentina, calculada por el
+  navegador.
 
 ## En la web
 En **Entretenimiento → Anime** (`/entretenimiento?t=anime`; hace falta el rol de Crecimiento y además ser del equipo de

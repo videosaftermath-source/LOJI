@@ -116,17 +116,16 @@ def test_the_minute_loop_runs(monkeypatch):
     assert Acts == ["staff"]
 
 
-def test_the_four_countries_follow_spains_time_change():
-    from core.anime import ClockLine, Clocks
+def test_the_posted_schedule_has_each_members_own_time():
+    """Discord timestamps: España, México, Argentina… each member sees the airing in their own time zone."""
+    from cogs.Modules.Growth.anime import WhenLines
 
-    Winter = datetime(2026, 12, 19, 2, 0, tzinfo=timezone.utc)  # Friday 21:00 in a UTC-5 server
-    Summer = datetime(2026, 7, 18, 2, 0, tzinfo=timezone.utc)
-    W = {C["code"]: C for C in Clocks(Winter, -5)}
-    S = {C["code"]: C for C in Clocks(Summer, -5)}
-    assert (W["ES"]["time"], W["ES"]["shift"], W["ES"]["day"]) == ("03:00", 1, "sáb")
-    assert S["ES"]["time"] == "04:00"  # summer time in Spain
-    assert W["CO"]["time"] == S["CO"]["time"] == "21:00" and W["MX"]["time"] == "20:00" and W["AR"]["time"] == "23:00"
-    assert ClockLine(Winter, -5) == "🇪🇸 03:00 (sáb) · 🇨🇴 21:00 · 🇲🇽 20:00 · 🇦🇷 23:00"
+    Now_ = datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)  # Friday 07:00 in a UTC-5 server
+    Shows = [{"title": "Frieren", "day": 4, "hour": 21, "minute": 0, "episode": 3, "total": 28},
+             {"title": "Dandadan", "day": 0, "hour": 20, "minute": 0, "episode": 13, "total": 12}]  # finished: left out
+    Lines = WhenLines(Shows, Now_, -5)
+    At = int(datetime(2026, 12, 19, 2, 0, tzinfo=timezone.utc).timestamp())
+    assert Lines == [f"**Frieren** · <t:{At}:F> (<t:{At}:R>)"]
 
 
 def test_schedule_image_with_covers():

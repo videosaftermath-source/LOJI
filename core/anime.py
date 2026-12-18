@@ -7,15 +7,14 @@ were shown (the count moves on). /horario anime draws the week as an image.
 """
 
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 SHOWS = "anime_shows"
 COVERS = "anime_covers"  # {_id: show id, data: JPEG}; the show keeps "cover": a version number
 COVER_SIZE = (360, 504)  # a 5:7 poster
-# The times shown next to the server's: real time zones, so Spain's summer/winter change is followed on its own.
+# The countries shown on the website. The browser works out each one's time (with Spain's summer time), and in Discord
+# every member sees their own time through Discord's timestamps, so the bot itself needs no time zone data.
 ZONES = [("España", "ES", "🇪🇸", "Europe/Madrid"), ("Colombia", "CO", "🇨🇴", "America/Bogota"),
          ("México", "MX", "🇲🇽", "America/Mexico_City"), ("Argentina", "AR", "🇦🇷", "America/Argentina/Buenos_Aires")]
-SHORT_DAYS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
 SETTINGS = {
     "team_role": None,  # who manages the schedule and streams
     "stage": None,  # the auditorium (stage or voice channel)
@@ -82,23 +81,6 @@ def EpisodeText(show: dict) -> str:
 
 def Finished(show: dict) -> bool:
     return bool(show.get("total")) and int(show.get("episode") or 1) > int(show["total"])
-
-
-def Clocks(start: datetime, utc_offset: int) -> list[dict]:
-    """The same airing (UTC) in each country: {name, code, flag, time, day, shift}. shift: -1/0/1 day from the server's day."""
-    Server = (start + timedelta(hours=utc_offset)).date()
-    Out = []
-    for Name, Code, Flag, Zone in ZONES:
-        Local = start.astimezone(ZoneInfo(Zone))
-        Out.append({"name": Name, "code": Code, "flag": Flag, "time": Local.strftime("%H:%M"),
-                    "day": SHORT_DAYS[Local.weekday()], "shift": (Local.date() - Server).days})
-    return Out
-
-
-def ClockLine(start: datetime, utc_offset: int, flags: bool = True) -> str:
-    """'🇪🇸 03:00 (sáb) · 🇨🇴 21:00 · …' — the day only where it isn't the server's."""
-    return " · ".join(f"{C['flag'] if flags else C['code']} {C['time']}" + (f" ({C['day']})" if C["shift"] else "")
-                      for C in Clocks(start, utc_offset))
 
 
 def CoverJpeg(raw: bytes) -> bytes:
