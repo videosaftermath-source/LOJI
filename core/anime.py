@@ -7,7 +7,6 @@ were shown (the count moves on). /horario anime draws the week as an image.
 """
 
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 SHOWS = "anime_shows"
 COVERS = "anime_covers"  # {_id: show id, data: JPEG}; the show keeps "cover": a version number
@@ -16,6 +15,24 @@ COVER_SIZE = (360, 504)  # a 5:7 poster
 ZONES = [("España", "ES", "🇪🇸", "Europe/Madrid"), ("Colombia", "CO", "🇨🇴", "America/Bogota"),
          ("México", "MX", "🇲🇽", "America/Mexico_City"), ("Argentina", "AR", "🇦🇷", "America/Argentina/Buenos_Aires")]
 SHORT_DAYS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
+STANDARD = {"Europe/Madrid": 1, "America/Bogota": -5, "America/Mexico_City": -6, "America/Argentina/Buenos_Aires": -3}
+
+
+def Zone(name: str):
+    """The real time zone (with Spain's summer time). zoneinfo needs the system's or the tzdata package's data; if the
+    host has neither, pytz brings its own; as a last resort, the standard offset (no summer time)."""
+    try:
+        from zoneinfo import ZoneInfo
+
+        return ZoneInfo(name)
+    except Exception:
+        pass
+    try:
+        import pytz
+
+        return pytz.timezone(name)
+    except Exception:
+        return timezone(timedelta(hours=STANDARD.get(name, 0)))
 SETTINGS = {
     "team_role": None,  # who manages the schedule and streams
     "stage": None,  # the auditorium (stage or voice channel)
@@ -88,8 +105,8 @@ def Clocks(start: datetime, utc_offset: int) -> list[dict]:
     """The same airing (UTC) in each country: {name, code, flag, time, day, shift}. shift: -1/0/1 day from the server's day."""
     Server = (start + timedelta(hours=utc_offset)).date()
     Out = []
-    for Name, Code, Flag, Zone in ZONES:
-        Local = start.astimezone(ZoneInfo(Zone))
+    for Name, Code, Flag, Name_ in ZONES:
+        Local = start.astimezone(Zone(Name_))
         Out.append({"name": Name, "code": Code, "flag": Flag, "time": Local.strftime("%H:%M"),
                     "day": SHORT_DAYS[Local.weekday()], "shift": (Local.date() - Server).days})
     return Out

@@ -144,3 +144,22 @@ def test_schedule_image_with_covers():
                    "S", {1: "A"}, {"a": Cover}, -5)
     Img = Image.open(io.BytesIO(Png)).convert("RGB")
     assert any(Img.getpixel((X, 600)) == (10, 200, 30) or abs(Img.getpixel((X, 600))[1] - 200) < 12 for X in range(0, Img.width, 4))
+
+
+@pytest.mark.parametrize("missing", [("zoneinfo",), ("zoneinfo", "pytz")])
+def test_the_clocks_work_without_the_systems_time_zones(monkeypatch, missing):
+    """Some hosts have no time zone data: pytz still follows Spain's summer time; without it, the standard offsets."""
+    import builtins
+
+    from core.anime import Clocks
+
+    Real = builtins.__import__
+
+    def Without(name, *a, **kw):
+        if name in missing:
+            raise ImportError("no data")
+        return Real(name, *a, **kw)
+    monkeypatch.setattr(builtins, "__import__", Without)
+    Summer = datetime(2026, 7, 18, 2, 0, tzinfo=timezone.utc)
+    Spain = "04:00" if "pytz" not in missing else "03:00"
+    assert {C["code"]: C["time"] for C in Clocks(Summer, -5)} == {"ES": Spain, "CO": "21:00", "MX": "20:00", "AR": "23:00"}
