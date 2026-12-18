@@ -122,10 +122,13 @@ def test_a_giveaway_is_drawn_previewed_and_published_like_in_discord():
     Text = str(R["components"])
     assert "**Nitro**" in Text and "Seguir a LOJI" in Text and "https://img/x.png" in Text and R["roles"][str(ROLE)]["name"] == "Ganador"
     assert client.post("/api/fun/giveaways/preview", json=Giveaway()).json()["ok"] and ("dm", 20) in bot.calls
-    P = client.post("/api/fun/giveaways", json=Giveaway()).json()
+    assert [T["id"] for T in Info["vip_tiers"]] == ["icono", "estrella", "leyenda"]
+    P = client.post("/api/fun/giveaways", json=Giveaway(manual_prize=" Un  dibujo ", secret_prizes="AAA\n\nBBB", auto_vip="estrella", auto_vip_days=14)).json()
     assert P["ok"] and "#sorteos" in P["message"] and "`" not in P["message"]
     Sent = next(C[1] for C in bot.calls if C[0] == "gw_post")
     assert Sent["ping"] == 1 and Sent["required"] == [ROLE] and Sent["bonuses"] == [{"role": ROLE, "x": 1.2}] and Sent["source"] == "web"
+    assert Sent["manual_prize"] == "Un dibujo" and Sent["secret_prizes"] == ["AAA", "BBB"] and (Sent["auto_vip"], Sent["auto_vip_days"]) == ("estrella", 14)
+    assert "AAA" not in str(client.get("/api/fun/giveaways").json())  # the codes never come back
     assert client.get("/api/fun/giveaways").json()["active"][0]["prize"] == "Nitro"
 
 
@@ -134,7 +137,8 @@ def test_giveaway_forms_say_what_is_wrong():
     for Bad, Why in (({"prize": ""}, "premio"), ({"duration": "5s"}, "duración"), ({"winners": 0}, "Ganadores"),
                      ({"channel": "1"}, "canal"), ({"required": ["999999999999999999"]}, "ya no existe"),
                      ({"json": "{"}, "JSON"), ({"banner": "img.png"}, "https"), ({"conditions": ["a", "b", "c", "d"]}, "requisitos"),
-                     ({"ends": "2000-01-01T00:00"}, "futura"), ({"ping": "123"}, "avisar")):
+                     ({"ends": "2000-01-01T00:00"}, "futura"), ({"ping": "123"}, "avisar"), ({"auto_vip": "dios"}, "VIP"), ({"manual_prize": "x" * 151}, "entregas tú"),
+                     ({"secret_prizes": "x" * 301}, "caracteres")):
         R = client.post("/api/fun/giveaways/render", json=Giveaway(**Bad))
         assert R.status_code == 400 and Why in R.json()["error"], (Bad, R.json())
 

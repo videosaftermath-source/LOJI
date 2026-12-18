@@ -5,7 +5,7 @@ import { ChannelSelect, DesignPicker, Field, RolePicker, RoleSelect, localIn, us
 
 const VARIABLES = ["premio", "descripcion", "ganadores", "ganadores_lista", "fin", "fin_fecha", "unix", "anfitrion", "participantes",
   "costo", "entrada_frase", "como_participar", "requisitos", "bloqueados", "bonus", "antiguedad", "reclamo", "premios_auto",
-  "condiciones", "banner", "estado", "frase", "botones"];
+  "condiciones", "banner", "estado", "frase", "botones", "premio_mano"];
 const QUICK = [["1 h", 60], ["1 día", 1440], ["3 días", 4320], ["1 semana", 10080]];
 const when = (iso) => (iso ? new Date(iso).toLocaleString("es", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 
@@ -13,7 +13,8 @@ function Editor({ info, offset, onClose }) {
   const [f, setF] = useState(() => ({
     prize: "", description: "", ends: localIn(1440, offset), winners: 1, channel: "", cost: 0, ping: "",
     required: [], blocked: [], bonuses: info.defaults.bonuses, conditions: ["", "", ""], min_account_days: 0, min_member_days: 0,
-    claim_hours: 0, auto_coins: 0, auto_role: "", auto_role_days: 0, banner: info.defaults.banner, color: info.defaults.color,
+    claim_hours: 0, auto_coins: 0, auto_role: "", auto_role_days: 0, auto_vip: "", auto_vip_days: 7,
+    manual_prize: "", secret_prizes: "", banner: info.defaults.banner, color: info.defaults.color,
   }));
   const [design, setDesign] = useState("team");
   const [json, setJson] = useState("");
@@ -101,6 +102,25 @@ function Editor({ info, offset, onClose }) {
               <Field label="Rol de premio"><RoleSelect roles={info.roles} value={f.auto_role} onChange={set("auto_role")} /></Field>
               <Field label="Días con el rol" hint="0 = siempre"><input type="number" min="0" value={f.auto_role_days} onChange={set("auto_role_days")} /></Field>
             </div>
+            <div className="fx-row">
+              <Field label="Tier VIP de regalo">
+                <select value={f.auto_vip} onChange={set("auto_vip")}>
+                  <option value="">Ninguno</option>
+                  {(info.vip_tiers || []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </Field>
+              <Field label="Días de VIP" hint="1–365"><input type="number" min="1" max="365" value={f.auto_vip_days} onChange={set("auto_vip_days")} disabled={!f.auto_vip} /></Field>
+            </div>
+            <Field label="Premio que entregas tú" hint="opcional">
+              <input value={f.manual_prize} onChange={set("manual_prize")} maxLength={150} placeholder="Nitro Basic, un dibujo, un rol hecho a medida…" />
+            </Field>
+            <Field label="Códigos o enlaces por MD" hint="opcional · uno por línea">
+              <textarea rows={3} value={f.secret_prizes} onChange={set("secret_prizes")} placeholder={"XXXX-XXXX-XXXX\nhttps://discord.gift/…"} spellCheck={false} />
+            </Field>
+            <small className="sx-meta">
+              Los códigos le llegan en privado a cada ganador (uno por ganador, en orden; si pones uno solo, a todos el mismo). Nadie más los ve.
+              {(() => { const n = f.secret_prizes.split("\n").filter((l) => l.trim()).length; return n > 1 && n < Number(f.winners) ? ` Ojo: ${n} códigos para ${f.winners} ganadores; te aviso por MD de los que falten.` : ""; })()}
+            </small>
           </fieldset>
 
           <div className="fx-row">

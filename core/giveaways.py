@@ -99,8 +99,36 @@ def AgeOk(created_at, joined_at, now: datetime, gw: dict) -> tuple[bool, str]:
     return True, ""
 
 
+MANUAL_MAX = 150  # a prize the host hands over themselves ("Nitro Basic")
+SECRETS_MAX = 50  # codes or links sent privately to the winners, one each (or the same one to all)
+SECRET_MAX = 300
+
+
+def ParseSecrets(value) -> list[str]:
+    """Codes or links, one per line (or a list). ValueError with what's wrong."""
+    Lines = value if isinstance(value, list) else str(value or "").splitlines()
+    Out = [str(L).strip() for L in Lines if str(L).strip()]
+    if len(Out) > SECRETS_MAX:
+        raise ValueError(f"Como mucho {SECRETS_MAX} códigos o enlaces.")
+    if any(len(L) > SECRET_MAX for L in Out):
+        raise ValueError(f"Cada código o enlace puede tener hasta {SECRET_MAX} caracteres.")
+    return Out
+
+
+def NextSecret(secrets: list[str], given: dict, user_id: int) -> str | None:
+    """The code for this winner: the same one if they already got it; one code = everybody gets it; else the next unused."""
+    if not secrets:
+        return None
+    if str(user_id) in (given or {}):
+        return None
+    if len(secrets) == 1:
+        return secrets[0]
+    Used = set((given or {}).values())
+    return next((S for S in secrets if S not in Used), None)
+
+
 def AutoPrizeText(gw: dict) -> str:
-    """The automatic prizes, in words ("" if none)."""
+    """The automatic prizes, in words ("" if none). Never the codes themselves."""
     Parts = []
     if int(gw.get("auto_coins") or 0):
         Parts.append(f"{Coins(gw['auto_coins'])} monedas")
@@ -111,6 +139,8 @@ def AutoPrizeText(gw: dict) -> str:
         from core.vip import TIERS
 
         Parts.append(f"tier {TIERS[gw['auto_vip']]['name']} durante {int(gw.get('auto_vip_days') or 7)} días")
+    if gw.get("secret_prizes"):
+        Parts.append("un premio privado por MD")
     return " · ".join(Parts)
 
 
@@ -192,6 +222,7 @@ def Values(gw: dict, participants: int) -> dict:
                                               f"{gw['min_member_days']} días en el servidor" if gw.get("min_member_days") else "") if X),
         "reclamo": f"{gw['claim_hours']} h para reclamar" if gw.get("claim_hours") else "",
         "premios_auto": AutoPrizeText(gw),
+        "premio_mano": gw.get("manual_prize") or "",
         "frase": gw.get("phrase") or "",
         "id": gw["_id"],
         "unix": str(int(Ends.timestamp())),
@@ -242,6 +273,8 @@ def DefaultDesign(gw: dict, banner: str, color: int) -> list[dict]:
             Lines.append("**Antigüedad** {antiguedad}")
         if AutoPrizeText(gw):
             Lines.append("**Se entrega solo** {premios_auto}")
+        if gw.get("manual_prize"):
+            Lines.append("**Entrega {anfitrion}** {premio_mano}")
         if gw.get("claim_hours"):
             Lines.append("**Reclamar** el ganador tiene {reclamo}; si no, se repite")
         Items.append({"type": 10, "content": "\n".join(Lines)})
