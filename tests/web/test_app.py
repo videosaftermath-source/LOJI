@@ -146,7 +146,7 @@ def test_login_and_profile():
     assert Me["points"]["total"] == 150 and Me["points"]["rank"] == 1
     assert Me["points"]["role"]["name"] == "Nivel 1" and Me["points"]["role"]["color"] == "#ff0000"
     assert Me["points"]["next"] is None  # role 999 doesn't exist in the guild
-    assert Me["access"] == {"staff": False, "admin": False, "fun": False}
+    assert Me["access"] == {"staff": False, "admin": False, "fun": False, "xmas": False}
 
 
 def test_session_token_is_stored_hashed():
@@ -161,7 +161,7 @@ def test_session_token_is_stored_hashed():
 def test_staff_and_admin_use_the_bot_roles(uid, staff, admin):
     client, _, _ = Setup(user_id=uid)
     Login(client)
-    assert client.get("/api/me").json()["access"] == {"staff": staff, "admin": admin, "fun": False}
+    assert client.get("/api/me").json()["access"] == {"staff": staff, "admin": admin, "fun": False, "xmas": False}
 
 
 def test_wrong_state_is_rejected():

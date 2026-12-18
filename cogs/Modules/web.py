@@ -202,11 +202,21 @@ class Web(commands.Cog):
             drop_close=lambda Doc, By: Cog("Drops").Close(Doc, By),
         ), prize_settings=GiveawaySettings)
 
+        from core.web.xmas import WebXmas
+
+        async def Dm(member, text):
+            await member.send(text, allowed_mentions=discord.AllowedMentions.none())
+
+        Xmas = WebXmas(Db, Guild, Eco().economy, Offset, dm=Dm, url=Settings.public_url)
+        await Xmas.Setup()
+        self.xmas = Xmas
+        self.tasks.append(asyncio.create_task(self.XmasMorning()))
+
         App = CreateApp(
             Settings, Db, Backend(Guild, Member, Config, Levels, Badges, Banner, Casino, Gacha, Staff, Vip, City,
                     plaza=PlazaChat(Db, Bot), fishing=Fishing(Db, CityService().eco, EconomyConfig),
                     cart=Cart(Db, CityService().eco, EconomyConfig), ramen=Ramen(Db, CityService().eco, EconomyConfig), sacks=Sacks(Db, CityService().eco, EconomyConfig), tea=TeaHouse(Db, CityService().eco), medals=Medals, card=Card, pets=WebPets(Eco(), EconomyConfig),
-                    preview=Preview, songs=PX.Songs(Db, Eco().economy), fun=Fun),
+                    preview=Preview, songs=PX.Songs(Db, Eco().economy), fun=Fun, xmas=Xmas),
             DiscordOAuth(Settings.client_id, Settings.client_secret, Settings.redirect_uri),
         )
         await App.state.sessions.Setup()
@@ -220,6 +230,17 @@ class Web(commands.Cog):
 
             self.tunnel = Tunnel(Settings.tunnel_token)
             self.tasks.append(asyncio.create_task(self.tunnel.Run()))
+
+    async def XmasMorning(self):
+        """On Christmas morning, a DM to everyone with gifts under their tree (once)."""
+        while True:
+            try:
+                Told = await self.xmas.Morning()
+                if Told:
+                    logger.info(f"[Web] Told {Told} people about their Christmas gifts")
+            except Exception:
+                logger.exception("[Web] Christmas morning failed")
+            await asyncio.sleep(600)
 
     async def cog_unload(self):
         if getattr(self, "casino", None):
