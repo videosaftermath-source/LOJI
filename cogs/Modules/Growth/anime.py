@@ -9,7 +9,7 @@ from discord import app_commands, ui
 from discord.ext import commands, tasks
 
 from cogs.Modules.Community.panel import Field, Owned, Show
-from core.anime import DAYS, SHOWS, EpisodeText, Finished, NextAt, Now, ParseTime, Stage
+from core.anime import COVERS, DAYS, SHOWS, ClockLine, CoverJpeg, EpisodeText, Finished, NextAt, Now, ParseTime, Stage
 from core.community import Store as Community
 
 logger = logging.getLogger(__name__)
@@ -48,7 +48,7 @@ async def Shows(guild_id: int) -> list[dict]:
     return sorted(Docs, key=lambda S: (S["day"], S["hour"], S["minute"]))
 
 
-async def ScheduleImage(guild: discord.Guild) -> discord.File:
+async def SchedulePng(guild: discord.Guild) -> bytes:
     import asyncio
 
     from core.anime_art import Schedule
@@ -59,8 +59,46 @@ async def ScheduleImage(guild: discord.Guild) -> discord.File:
         M = guild.get_member(S.get("streamer") or 0)
         if M:
             Names[M.id] = M.display_name
-    Png = await asyncio.to_thread(Schedule, All, guild.name, Names)
-    return discord.File(io.BytesIO(Png), filename="horario.png")
+    Covers = {D["_id"]: bytes(D["data"]) for D in await Db()[COVERS].find({"_id": {"$in": [S["_id"] for S in All if S.get("cover")]}}).to_list(length=None)}
+    return await asyncio.to_thread(Schedule, All, guild.name, Names, Covers, await Offset(guild.id), Now())
+
+
+async def SaveCover(show_id: str, attachment: discord.Attachment) -> int:
+    """/anime añadir|editar portada: keeps the poster; returns its version. ValueError if it isn't an image."""
+    import asyncio
+    import time
+
+    from bson.binary import Binary
+
+    if (attachment.size or 0) > 8 * 1024 * 1024:
+        raise ValueError("too big")
+    Jpeg = await asyncio.to_thread(CoverJpeg, await attachment.read())
+    await Db()[COVERS].update_one({"_id": show_id}, {"$set": {"data": Binary(Jpeg)}}, upsert=True)
+    return int(time.time())
+
+
+async def ScheduleImage(guild: discord.Guild) -> discord.File:
+    return discord.File(io.BytesIO(await SchedulePng(guild)), filename="horario.png")
+
+
+async def PublishSchedule(guild: discord.Guild) -> str:
+    """📤 Publicar horario (/config and the website): the schedule in the viewers' channel, replacing the old one."""
+    S = await Settings(guild.id)
+    Channel = guild.get_channel(S.get("channel") or 0)
+    if not Channel:
+        return "❌ Elige primero el canal de avisos (ahí se publica el horario)."
+    Old = S.get("schedule_message")
+    if Old:
+        try:
+            await guild.get_channel(Old["channel"]).get_partial_message(Old["id"]).delete()
+        except (discord.HTTPException, AttributeError):
+            pass
+    try:
+        Sent = await Channel.send(view=ScheduleView(guild), file=await ScheduleImage(guild))
+    except discord.HTTPException as e:
+        return f"❌ No pude publicar: {e.text or e}"
+    await Community().Set(guild.id, "anime", {"schedule_message": {"channel": Channel.id, "id": Sent.id}})
+    return f"✅ Horario publicado en #{Channel.name}: se actualizará solo con cada cambio."
 
 
 def ScheduleView(guild: discord.Guild) -> ui.LayoutView:
@@ -168,10 +206,12 @@ class Anime(commands.Cog):
 
     @anime.command(name="añadir", description="Añadir un anime al horario semanal")
     @app_commands.describe(titulo="Nombre del anime", dia="Qué día se transmite", hora="A qué hora (21:00)", encargado="Quién lo transmite",
-                           episodio="Por qué episodio vais (el próximo que toca)", total="Episodios totales (opcional)")
+                           episodio="Por qué episodio vais (el próximo que toca)", total="Episodios totales (opcional)",
+                           portada="La portada del anime (imagen, opcional)")
     @app_commands.choices(dia=DAY_CHOICES)
     async def añadir(self, interaction: discord.Interaction, titulo: app_commands.Range[str, 1, 80], dia: int, hora: str,
-                     encargado: discord.Member, episodio: app_commands.Range[int, 1, 5000] = 1, total: app_commands.Range[int, 1, 5000] | None = None):
+                     encargado: discord.Member, episodio: app_commands.Range[int, 1, 5000] = 1, total: app_commands.Range[int, 1, 5000] | None = None,
+                     portada: discord.Attachment | None = None):
         from core.economy.shop import NewId
 
         if not await self.Allowed(interaction):
@@ -184,6 +224,11 @@ class Anime(commands.Cog):
             return await interaction.response.send_message(f"❌ Máximo {MAX_SHOWS} animes en el horario.", ephemeral=True)
         Show_ = {"_id": NewId(8), "guild_id": interaction.guild.id, "title": titulo.strip(), "day": dia, "hour": H, "minute": M,
                  "streamer": encargado.id, "episode": episodio, "total": total, "done": {}, "marked": []}
+        if portada:
+            try:
+                Show_["cover"] = await SaveCover(Show_["_id"], portada)
+            except ValueError:
+                return await interaction.response.send_message("❌ La portada tiene que ser una imagen de menos de 8 MB.", ephemeral=True)
         await Db()[SHOWS].insert_one(Show_)
         await interaction.response.send_message(
             f"📺 **{Show_['title']}** · {DAYS[dia]} {H:02d}:{M:02d} · {encargado.mention} · {EpisodeText(Show_)}.", ephemeral=True,
@@ -194,13 +239,26 @@ class Anime(commands.Cog):
     @anime.command(name="editar", description="Cambiar día, hora, encargado o episodios de un anime")
     @app_commands.autocomplete(anime=ShowChoices)
     @app_commands.choices(dia=DAY_CHOICES)
-    @app_commands.describe(episodio="El próximo episodio que toca", total="Episodios totales (0 = sin total)")
+    @app_commands.describe(episodio="El próximo episodio que toca", total="Episodios totales (0 = sin total)",
+                           portada="Nueva portada (imagen)", sin_portada="Quitar la portada")
     async def editar(self, interaction: discord.Interaction, anime: str, titulo: str | None = None, dia: int | None = None, hora: str | None = None,
                      encargado: discord.Member | None = None, episodio: app_commands.Range[int, 1, 5000] | None = None,
-                     total: app_commands.Range[int, 0, 5000] | None = None):
+                     total: app_commands.Range[int, 0, 5000] | None = None, portada: discord.Attachment | None = None,
+                     sin_portada: bool = False):
         if not await self.Allowed(interaction):
             return
         Changes = {}
+        if portada or sin_portada:
+            if not await Db()[SHOWS].count_documents({"_id": anime, "guild_id": interaction.guild.id}):
+                return await interaction.response.send_message("❌ Elige un anime de la lista.", ephemeral=True)
+            if portada:
+                try:
+                    Changes["cover"] = await SaveCover(anime, portada)
+                except ValueError:
+                    return await interaction.response.send_message("❌ La portada tiene que ser una imagen de menos de 8 MB.", ephemeral=True)
+            else:
+                await Db()[COVERS].delete_one({"_id": anime})
+                Changes["cover"] = None
         if titulo:
             Changes["title"] = titulo.strip()[:80]
         if dia is not None:
@@ -217,7 +275,7 @@ class Anime(commands.Cog):
         if total is not None:
             Changes["total"] = total or None
         if not Changes:
-            return await interaction.response.send_message("Dime qué cambiar (título, día, hora, encargado, episodio o total).", ephemeral=True)
+            return await interaction.response.send_message("Dime qué cambiar (título, día, hora, encargado, episodio, total o portada).", ephemeral=True)
         Show_ = await Db()[SHOWS].find_one_and_update({"_id": anime, "guild_id": interaction.guild.id}, {"$set": Changes}, return_document=True)
         if not Show_:
             return await interaction.response.send_message("❌ Elige un anime de la lista.", ephemeral=True)
@@ -235,6 +293,7 @@ class Anime(commands.Cog):
         Show_ = await Db()[SHOWS].find_one_and_delete({"_id": anime, "guild_id": interaction.guild.id})
         if not Show_:
             return await interaction.response.send_message("❌ Elige un anime de la lista.", ephemeral=True)
+        await Db()[COVERS].delete_one({"_id": Show_["_id"]})
         await interaction.response.send_message(f"🗑️ **{Show_['title']}** quitado del horario.", ephemeral=True)
         await RefreshSchedule(interaction.guild)
 
@@ -280,9 +339,18 @@ class Anime(commands.Cog):
         Channel = guild.get_channel(s.get("channel") or 0)
         Role = guild.get_role(s.get("ping_role") or 0)
         if what == "viewers" and Channel:
+            Off = await Offset(guild.id)
             Embed = discord.Embed(title=f"📺 {show['title']}"[:256], color=PLUM,
-                                  description=f"**{EpisodeText(show)}** empieza {discord.utils.format_dt(start, 'R')} en {Stage_}.\n-# Transmite {Streamer.mention if Streamer else 'el equipo de anime'}")
-            await Channel.send(Role.mention if Role else None, embed=Embed, allowed_mentions=discord.AllowedMentions(roles=[Role] if Role else False))
+                                  description=f"**{EpisodeText(show)}** empieza {discord.utils.format_dt(start, 'R')} en {Stage_}.\n"
+                                              f"🕒 {ClockLine(start, Off)}\n-# Tu hora: {discord.utils.format_dt(start, 't')} · "
+                                              f"Transmite {Streamer.mention if Streamer else 'el equipo de anime'}")
+            Files = []
+            Cover = await Db()[COVERS].find_one({"_id": show["_id"]}) if show.get("cover") else None
+            if Cover:
+                Files.append(discord.File(io.BytesIO(bytes(Cover["data"])), filename="portada.jpg"))
+                Embed.set_thumbnail(url="attachment://portada.jpg")
+            await Channel.send(Role.mention if Role else None, embed=Embed, files=Files,
+                               allowed_mentions=discord.AllowedMentions(roles=[Role] if Role else False))
         if what == "start":
             if Channel:
                 await Channel.send(f"🔴 {Role.mention + ' ' if Role else ''}¡Empieza {Title} en {Stage_}!",
@@ -367,22 +435,10 @@ class AnimePanel(Owned):
     @ui.button(label="Publicar horario", emoji="📤", style=discord.ButtonStyle.green, row=4)
     async def Publish(self, interaction: discord.Interaction, _):
         S = await Settings(interaction.guild.id)
-        Channel = interaction.guild.get_channel(S.get("channel") or 0)
-        if not Channel:
+        if not interaction.guild.get_channel(S.get("channel") or 0):
             return await AnimePanel.Open(interaction, self.author, "❌ Elige primero el canal de avisos (ahí se publica el horario).")
         await interaction.response.defer()
-        Old = S.get("schedule_message")
-        if Old:
-            try:
-                await interaction.guild.get_channel(Old["channel"]).get_partial_message(Old["id"]).delete()
-            except (discord.HTTPException, AttributeError):
-                pass
-        try:
-            Sent = await Channel.send(view=ScheduleView(interaction.guild), file=await ScheduleImage(interaction.guild))
-        except discord.HTTPException as e:
-            return await AnimePanel.Open(interaction, self.author, f"❌ No pude publicar: {e.text or e}")
-        await Community().Set(interaction.guild.id, "anime", {"schedule_message": {"channel": Channel.id, "id": Sent.id}})
-        await AnimePanel.Open(interaction, self.author, f"✅ Horario publicado en {Channel.mention}: se actualizará solo con cada cambio.")
+        await AnimePanel.Open(interaction, self.author, await PublishSchedule(interaction.guild))
 
     @ui.button(label="Volver", emoji="⬅️", style=discord.ButtonStyle.grey, row=4)
     async def Back(self, interaction: discord.Interaction, _):

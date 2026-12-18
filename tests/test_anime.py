@@ -114,3 +114,33 @@ def test_the_minute_loop_runs(monkeypatch):
     asyncio.run(an.Anime.Tick.coro(Cog))
     asyncio.run(an.Anime.Tick.coro(Cog))  # the same step never twice
     assert Acts == ["staff"]
+
+
+def test_the_four_countries_follow_spains_time_change():
+    from core.anime import ClockLine, Clocks
+
+    Winter = datetime(2026, 12, 19, 2, 0, tzinfo=timezone.utc)  # Friday 21:00 in a UTC-5 server
+    Summer = datetime(2026, 7, 18, 2, 0, tzinfo=timezone.utc)
+    W = {C["code"]: C for C in Clocks(Winter, -5)}
+    S = {C["code"]: C for C in Clocks(Summer, -5)}
+    assert (W["ES"]["time"], W["ES"]["shift"], W["ES"]["day"]) == ("03:00", 1, "sáb")
+    assert S["ES"]["time"] == "04:00"  # summer time in Spain
+    assert W["CO"]["time"] == S["CO"]["time"] == "21:00" and W["MX"]["time"] == "20:00" and W["AR"]["time"] == "23:00"
+    assert ClockLine(Winter, -5) == "🇪🇸 03:00 (sáb) · 🇨🇴 21:00 · 🇲🇽 20:00 · 🇦🇷 23:00"
+
+
+def test_schedule_image_with_covers():
+    import io
+
+    from PIL import Image
+
+    from core.anime import CoverJpeg
+    from core.anime_art import Schedule
+
+    Raw = io.BytesIO()
+    Image.new("RGB", (100, 200), (10, 200, 30)).save(Raw, "PNG")
+    Cover = CoverJpeg(Raw.getvalue())
+    Png = Schedule([{"_id": "a", "title": "Frieren", "day": 4, "hour": 21, "minute": 0, "streamer": 1, "episode": 3, "total": 28, "cover": 1}],
+                   "S", {1: "A"}, {"a": Cover}, -5)
+    Img = Image.open(io.BytesIO(Png)).convert("RGB")
+    assert any(Img.getpixel((X, 600)) == (10, 200, 30) or abs(Img.getpixel((X, 600))[1] - 200) < 12 for X in range(0, Img.width, 4))
