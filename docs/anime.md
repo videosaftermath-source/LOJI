@@ -4,8 +4,8 @@ avisos al público, rol a avisar (opcional) y, en **⏰ Avisos**, cuántos minut
 el canal del staff (vacío = por MD). **📤 Publicar horario** deja el horario (imagen) en el canal de avisos y se actualiza solo.
 
 ## Comandos
-- `/anime añadir titulo dia hora encargado [episodio] [total]` (equipo de anime o administración).
-- `/anime editar anime …` (cambiar título, día, hora, encargado, episodio o total) y `/anime quitar anime`.
+- `/anime añadir titulo dia hora encargado [episodio] [total] [portada]` (equipo de anime o administración).
+- `/anime editar anime …` (cambiar título, día, hora, encargado, episodio, total, `portada` o `sin_portada`) y `/anime quitar anime`.
 - `/horario anime` (cualquiera): el horario de la semana en imagen, de lunes a viernes (y el fin de semana si tiene algo).
 
 ## Cada transmisión
@@ -16,12 +16,21 @@ el canal del staff (vacío = por MD). **📤 Publicar horario** deja el horario 
 
 Las horas son las del servidor (el desfase horario de `/config` → Economía).
 
+## Portadas y horas por país
+- **Portada:** cada anime puede tener una (desde la web o con `portada` en `/anime añadir|editar`). Se recorta a un póster
+  vertical 5:7 y sale en la web, en el horario en imagen y en el aviso al público de Discord.
+- **España, Colombia, México y Argentina:** junto a la hora del servidor se ve la misma emisión en los cuatro países, en la
+  web, en el horario en imagen y en el aviso al público (que además lleva la hora de cada quien con la marca de tiempo de
+  Discord). Se calcula con las zonas horarias reales, así que cuando España cambia de hora (marzo y octubre) la hora
+  española se ajusta sola, sin tocar el horario. Si un país cae en otro día, se indica (por ejemplo, `03:00 sáb`).
+
 ## En la web
 En **Entretenimiento → Anime** (`/entretenimiento?t=anime`; hace falta el rol de Crecimiento y además ser del equipo de
 anime o de la administración) está lo mismo que en Discord:
 - **La semana:** cada anime con su hora, encargado, episodio, barra de progreso y cuándo es el próximo; **Editar** y **Quitar**.
-- **＋ Añadir anime:** título, día, hora del servidor, próximo episodio, total (opcional) y quién lo transmite
-  (el equipo aparece a un clic; a cualquier otra persona se la busca por nombre).
+- **＋ Añadir anime:** portada (opcional), título, día, hora del servidor, próximo episodio, total (opcional) y quién lo transmite
+  (el equipo aparece a un clic; a cualquier otra persona se la busca por nombre). Debajo de la hora se ve cómo queda
+  en España, Colombia, México y Argentina mientras la eliges.
 - **Por marcar:** las transmisiones de las dos últimas semanas que nadie marcó, con los mismos botones ✅ 1/2/3 y
   ❌ No se emitió. Si ya se marcó desde Discord, la web lo dice y no cuenta dos veces.
 - **Horario en imagen:** la misma imagen de `/horario anime`, y **📤 Publicar horario** (borra el anterior y deja uno nuevo).

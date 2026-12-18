@@ -46,7 +46,7 @@ Routes:
   POST /api/fun/events/{id}/preview | publish | discard | finish {winners: [ids]} | cancel
   GET  /api/fun/giveaways | drops, POST .../render | preview | (publish), POST .../{id}/end | reroll | cancel | close
        (core/web/fun_prizes.py)
-  GET  /api/fun/anime (| members?q= | schedule.png), POST /api/fun/anime {show} | settings | publish,
+  GET  /api/fun/anime (| members?q= | schedule.png | {id}/cover.jpg), POST /api/fun/anime {show} | settings | publish,
        POST /api/fun/anime/{id}/remove | aired {key, n} (core/web/fun_anime.py)
 """
 
@@ -661,8 +661,17 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Png = await Fun(request, lambda F, M: F.AnimeImage(M))
         return Response(Png, media_type="image/png", headers={"Cache-Control": "private, no-store"})
 
+    @app.get("/api/fun/anime/{show_id}/cover.jpg")
+    async def FunAnimeCover(request: Request, show_id: str):
+        Jpeg = await Fun(request, lambda F, M: F.AnimeCover(M, show_id))
+        if not Jpeg:
+            raise HTTPException(404, "Sin portada")
+        return Response(Jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
     @app.post("/api/fun/anime")
     async def FunAnimeSave(request: Request):
+        if int(request.headers.get("content-length") or 0) > FUN_BODY_MAX:
+            raise HTTPException(413, "La portada pesa demasiado (máximo 8 MB).")
         Data = await Body(request)
         return await Fun(request, lambda F, M: F.AnimeSave(M, Data))
 

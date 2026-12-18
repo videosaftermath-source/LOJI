@@ -8,7 +8,9 @@ like /config.
                                          the team, channels and roles for the settings
   GET  /api/fun/anime/members?q=      -> people to pick as the streamer
   GET  /api/fun/anime/schedule.png    -> the schedule image, as /horario anime draws it
-  POST /api/fun/anime                 -> add or change a show {id?, title, day, time, streamer, episode, total}
+  GET  /api/fun/anime/{id}/cover.jpg  -> the show's cover (a 360x504 poster)
+  POST /api/fun/anime                 -> add or change a show {id?, title, day, time, streamer, episode, total,
+                                         cover?: data URL to set it | false to take it away}
   POST /api/fun/anime/{id}/remove     -> /anime quitar
   POST /api/fun/anime/{id}/aired      -> how many episodes were shown {key, n} (the button the streamer gets)
   POST /api/fun/anime/settings        -> roles, channels and reminders (admins)
@@ -17,7 +19,7 @@ like /config.
 
 from datetime import datetime, timedelta, timezone
 
-from core.anime import DAYS, SHOWS, EpisodeText, Finished, NextAt, ParseTime
+from core.anime import COVERS, DAYS, SHOWS, Clocks, CoverJpeg, EpisodeText, Finished, NextAt, ParseTime, ZONES
 
 MAX_SHOWS = 30
 TITLE_MAX = 80
@@ -64,7 +66,8 @@ class Anime:
             "id": doc["_id"], "title": doc["title"], "day": doc["day"], "day_name": DAYS[doc["day"]],
             "time": f"{doc['hour']:02d}:{doc['minute']:02d}", "streamer": self.Person(guild, doc.get("streamer") or 0),
             "episode": int(doc.get("episode") or 1), "total": doc.get("total"), "episode_text": EpisodeText(doc),
-            "finished": Finished(doc), "next": Next.isoformat(),
+            "finished": Finished(doc), "next": Next.isoformat(), "clocks": Clocks(Next, offset),
+            "cover": f"/api/fun/anime/{doc['_id']}/cover.jpg?v={doc['cover']}" if doc.get("cover") else None,
         }
 
     def Pending(self, guild, doc: dict, now: datetime) -> list[dict]:
@@ -104,6 +107,7 @@ class Anime:
                 "posted": Named(Posted["channel"], "channel") if Posted else None, "utc_offset": Off,
             },
             "days": DAYS,
+            "zones": [{"name": N, "code": C, "flag": F, "zone": Z} for N, C, F, Z in ZONES],
             "shows": [self.Show(G, D, Now_, Off) for D in Docs],
             "pending": [P for D in Docs for P in self.Pending(G, D, Now_)],
             "team": [self.Person(G, M.id) for M in sorted(Team, key=lambda M: M.display_name.lower())],
@@ -125,6 +129,32 @@ class Anime:
     async def AnimeImage(self, member) -> bytes:
         await self.NeedAnime(member)
         return await self.bot.anime_image(self.guild())
+
+    async def AnimeCover(self, member, show_id: str) -> bytes | None:
+        await self.NeedAnime(member)
+        Doc = await self.db[COVERS].find_one({"_id": str(show_id)})
+        Show = await self.db[SHOWS].find_one({"_id": str(show_id), "guild_id": self.guild().id}) if Doc else None
+        return bytes(Doc["data"]) if Show else None
+
+    async def SetCover(self, show_id: str, value) -> dict:
+        """value: a data URL (the new cover) or False (none). Returns what to $set on the show."""
+        import asyncio
+        import time
+
+        from bson.binary import Binary
+
+        from core.web.fun import Banner, FunError
+
+        if value is False:
+            await self.db[COVERS].delete_one({"_id": show_id})
+            return {"cover": None}
+        Raw, _ = Banner(str(value))
+        try:
+            Jpeg = await asyncio.to_thread(CoverJpeg, Raw)
+        except ValueError:
+            raise FunError(400, "No pude leer la portada.")
+        await self.db[COVERS].update_one({"_id": show_id}, {"$set": {"data": Binary(Jpeg)}}, upsert=True)
+        return {"cover": int(time.time())}
 
     async def AnimeSave(self, member, body: dict) -> dict:
         """Adds a show (no id) or changes one, checked like /anime añadir and /anime editar."""
@@ -158,7 +188,12 @@ class Anime:
         Episode = Number("episode", 1, "El episodio")
         Total = Number("total", 1, "El total", optional=True)
         Fields = {"title": Title, "day": Day, "hour": H, "minute": M, "streamer": Streamer.id, "episode": Episode, "total": Total}
+        Cover = body.get("cover")
+        if Cover not in (None, False) and not (isinstance(Cover, str) and Cover.startswith("data:image/")):
+            raise FunError(400, "La portada tiene que ser una imagen (PNG, JPG, GIF o WEBP).")
         if body.get("id"):
+            if Cover is not None and await self.db[SHOWS].count_documents({"_id": str(body["id"]), "guild_id": G.id}):
+                Fields |= await self.SetCover(str(body["id"]), Cover)
             Doc = await self.db[SHOWS].find_one_and_update({"_id": str(body["id"]), "guild_id": G.id}, {"$set": Fields}, return_document=True)
             if not Doc:
                 raise FunError(404, "Ese anime ya no está en el horario.")
@@ -167,6 +202,8 @@ class Anime:
             if await self.db[SHOWS].count_documents({"guild_id": G.id}) >= MAX_SHOWS:
                 raise FunError(400, f"Máximo {MAX_SHOWS} animes en el horario.")
             Doc = {"_id": NewId(8), "guild_id": G.id, **Fields, "done": {}, "marked": []}
+            if Cover:
+                Doc |= await self.SetCover(Doc["_id"], Cover)
             await self.db[SHOWS].insert_one(Doc)
             Message = f"📺 {Title} añadido: {DAYS[Day]} {H:02d}:{M:02d}."
         await self.Refresh(G)
@@ -179,6 +216,7 @@ class Anime:
         Doc = await self.db[SHOWS].find_one_and_delete({"_id": str(show_id), "guild_id": self.guild().id})
         if not Doc:
             raise FunError(404, "Ese anime ya no está en el horario.")
+        await self.db[COVERS].delete_one({"_id": Doc["_id"]})
         await self.Refresh(self.guild())
         return {"ok": True, "message": f"🗑️ {Doc['title']} quitado del horario."}
 

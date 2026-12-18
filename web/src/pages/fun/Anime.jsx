@@ -16,6 +16,78 @@ function relative(iso) {
   return `en ${Math.round(h / 24)} días`;
 }
 
+// The UTC moment of the next airing of `day` (0 = Monday) at "HH:MM" server time (UTC + off hours).
+function nextAiring(day, time, off) {
+  const [h, m] = (time || "0:0").split(":").map(Number);
+  const local = new Date(Date.now() + off * 3600e3); // server clock, read with getUTC*
+  const wd = (local.getUTCDay() + 6) % 7;
+  const at = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + ((day - wd + 7) % 7), h, m);
+  return new Date((at <= local.getTime() - 60000 ? at + 7 * 864e5 : at) - off * 3600e3);
+}
+
+// The same airing in Spain, Colombia, Mexico and Argentina (Spain's summer time comes from the browser's zone data).
+function clocksFor(when, off, zones) {
+  const server = new Date(when.getTime() + off * 3600e3).getUTCDate();
+  return zones.map((z) => {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("es", { timeZone: z.zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short", day: "numeric" })
+      .formatToParts(when).map((x) => [x.type, x.value]));
+    return { ...z, time: `${parts.hour}:${parts.minute}`, day: parts.weekday.replace(".", ""), shift: Number(parts.day) !== server ? 1 : 0 };
+  });
+}
+
+function Clocks({ clocks }) {
+  return (
+    <ul className="an-clocks" aria-label="La misma hora en cada país">
+      {clocks.map((c) => (
+        <li key={c.code} title={c.name}><span>{c.flag} {c.code}</span><b>{c.time}</b>{c.shift ? <em>{c.day}</em> : null}</li>
+      ))}
+    </ul>
+  );
+}
+
+// A picture from the computer, made small in the browser before it's sent (the server crops it to a 5:7 poster).
+function readCover(file) {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith("image/")) return reject(new Error("La portada tiene que ser una imagen."));
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 900 / img.height, 900 / img.width);
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL("image/jpeg", 0.88));
+    };
+    img.onerror = () => reject(new Error("No pude leer esa imagen."));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+function CoverPicker({ value, onChange }) {
+  const [error, setError] = useState(null);
+  const pick = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError(null);
+    try { onChange(await readCover(file)); } catch (err) { setError(err.message); }
+  };
+  return (
+    <div className="an-coverpick">
+      <div className="an-cover big">{value ? <img src={value} alt="Portada elegida" /> : <span>Sin portada</span>}</div>
+      <div className="an-coveracts">
+        <label className="fx-btn ghost">
+          {value ? "Cambiar portada" : "Subir portada"}
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={pick} hidden />
+        </label>
+        {value && <button type="button" className="fx-link an-del" onClick={() => onChange(null)}>Quitar portada</button>}
+        <small className="sx-meta">Vertical queda mejor (se recorta a 5:7). Sale en la web, en el horario en imagen y en el aviso de Discord.</small>
+        {error && <small className="alert">{error}</small>}
+      </div>
+    </div>
+  );
+}
+
 function Person({ p }) {
   if (!p) return null;
   return (
@@ -64,7 +136,10 @@ function StreamerPicker({ team, value, onChange, initial }) {
 }
 
 function ShowForm({ data, show, onClose }) {
-  const [f, setF] = useState(show ? { ...show, streamer: show.streamer?.id || "", total: show.total ?? "" } : EMPTY);
+  const [f, setF] = useState(show ? { title: show.title, day: show.day, time: show.time, episode: show.episode, streamer: show.streamer?.id || "", total: show.total ?? "" } : EMPTY);
+  const [cover, setCover] = useState(show?.cover || null); // a URL (kept), a data URL (new) or null (none)
+  const off = data.settings.utc_offset;
+  const clocks = useMemo(() => (f.time ? clocksFor(nextAiring(Number(f.day), f.time, off), off, data.zones || []) : []), [f.day, f.time, off, data.zones]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const set = (k) => (e) => setF((o) => ({ ...o, [k]: e?.target ? e.target.value : e }));
@@ -72,7 +147,10 @@ function ShowForm({ data, show, onClose }) {
   const save = async () => {
     setBusy(true); setError(null);
     try {
-      const r = await api("/fun/anime", { method: "POST", body: { ...f, id: show?.id, day: Number(f.day), episode: Number(f.episode), total: f.total === "" ? 0 : Number(f.total) } });
+      const body = { ...f, id: show?.id, day: Number(f.day), episode: Number(f.episode), total: f.total === "" ? 0 : Number(f.total) };
+      if (cover?.startsWith("data:")) body.cover = cover;
+      else if (!cover && show?.cover) body.cover = false;
+      const r = await api("/fun/anime", { method: "POST", body });
       onClose(r.message);
     } catch (e) { setError(e.message); }
     setBusy(false);
@@ -84,7 +162,10 @@ function ShowForm({ data, show, onClose }) {
         <h2 className="fx-h">{show ? `Editar ${show.title}` : "Añadir anime"}</h2>
       </div>
       <form className="fx-form sx-glass an-form" onSubmit={(e) => { e.preventDefault(); if (ready) save(); }}>
-        <Field label="Título"><input value={f.title} onChange={set("title")} maxLength={80} placeholder="Frieren" autoFocus /></Field>
+        <div className="an-formtop">
+          <CoverPicker value={cover} onChange={setCover} />
+          <Field label="Título"><input value={f.title} onChange={set("title")} maxLength={80} placeholder="Frieren" autoFocus /></Field>
+        </div>
         <fieldset className="fx-field">
           <legend className="sx-label">Día</legend>
           <div className="sx-seg an-days" role="tablist">
@@ -100,6 +181,13 @@ function ShowForm({ data, show, onClose }) {
           <Field label="Próximo episodio"><input type="number" min="1" max="5000" value={f.episode} onChange={set("episode")} /></Field>
           <Field label="Episodios en total" hint="opcional"><input type="number" min="0" max="5000" value={f.total} onChange={set("total")} placeholder="—" /></Field>
         </div>
+        {clocks.length > 0 && (
+          <div className="an-zones">
+            <span className="sx-label">En cada país</span>
+            <Clocks clocks={clocks} />
+            <small className="sx-meta">Con las zonas horarias reales: cuando España cambia de hora, esto se ajusta solo.</small>
+          </div>
+        )}
         <fieldset className="fx-field">
           <legend className="sx-label">Quién lo transmite</legend>
           <StreamerPicker team={data.team} value={f.streamer} onChange={set("streamer")} initial={show?.streamer} />
@@ -227,12 +315,14 @@ export default function Anime() {
                 <h3><span className="an-long">{data.days[d]}</span><span className="an-short">{SHORT[d]}</span></h3>
                 {byDay[d].length === 0 ? <p className="an-free">Libre</p> : byDay[d].map((sh) => (
                   <article key={sh.id} className={`sx-glass an-show${sh.finished ? " done" : ""}`}>
+                    {sh.cover && <div className="an-cover"><img src={sh.cover} alt={`Portada de ${sh.title}`} loading="lazy" /></div>}
                     <span className="an-time">{sh.time}</span>
                     <h4>{sh.title}</h4>
                     <Person p={sh.streamer} />
                     <span className="an-ep">{sh.finished ? "🎉 Terminado" : sh.episode_text}</span>
                     {sh.total ? <span className="an-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, ((sh.episode - 1) / sh.total) * 100)}%` }} /></span> : null}
                     {!sh.finished && <small className="sx-meta">{relative(sh.next)}</small>}
+                    {!sh.finished && sh.clocks && <Clocks clocks={sh.clocks} />}
                     <span className="an-acts">
                       <button className="fx-link" onClick={() => setEditing(sh)}>Editar</button>
                       <button className="fx-link an-del" disabled={busy} onClick={() => act(`/fun/anime/${sh.id}/remove`, null, `¿Quitar ${sh.title} del horario?`)}>Quitar</button>

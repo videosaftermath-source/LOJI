@@ -157,3 +157,63 @@ def test_publish_and_picture():
     S["channel"] = None
     assert client.post("/api/fun/anime/publish").status_code == 400
     assert client.get("/api/fun/anime/members?q=user2").json()["members"][0]["name"] == "user20"
+
+
+def Picture(w=300, h=420):
+    import base64
+    import io
+
+    from PIL import Image
+
+    Out = io.BytesIO()
+    Image.new("RGB", (w, h), (200, 40, 90)).save(Out, "PNG")
+    return "data:image/png;base64," + base64.b64encode(Out.getvalue()).decode()
+
+
+def test_cover_upload_change_and_remove():
+    from PIL import Image
+    import io
+
+    client, db, _, _ = Client()
+    R = client.post("/api/fun/anime", json={**SHOW, "cover": Picture()})
+    assert R.status_code == 200, R.text
+    Show = R.json()["show"]
+    assert Show["cover"].startswith(f"/api/fun/anime/{Show['id']}/cover.jpg?v=")
+    Got = client.get(f"/api/fun/anime/{Show['id']}/cover.jpg")
+    assert Got.status_code == 200 and Got.headers["content-type"] == "image/jpeg"
+    assert Image.open(io.BytesIO(Got.content)).size == (360, 504)  # cropped to a 5:7 poster
+
+    # Saving without "cover" keeps it; false takes it away.
+    R = client.post("/api/fun/anime", json={**SHOW, "id": Show["id"], "title": "Frieren 2"})
+    assert R.json()["show"]["cover"] == Show["cover"]
+    R = client.post("/api/fun/anime", json={**SHOW, "id": Show["id"], "cover": False})
+    assert R.json()["show"]["cover"] is None
+    assert client.get(f"/api/fun/anime/{Show['id']}/cover.jpg").status_code == 404
+
+    Bad = client.post("/api/fun/anime", json={**SHOW, "cover": "data:image/png;base64,bm90IGFuIGltYWdl"})
+    assert Bad.status_code == 400 and "imagen" in Bad.json()["error"]
+    Bad = client.post("/api/fun/anime", json={**SHOW, "cover": "https://example.com/x.png"})
+    assert Bad.status_code == 400
+
+
+def test_removing_a_show_removes_its_cover():
+    client, db, _, _ = Client()
+    Show = client.post("/api/fun/anime", json={**SHOW, "cover": Picture()}).json()["show"]
+    client.post(f"/api/fun/anime/{Show['id']}/remove")
+    assert client.get(f"/api/fun/anime/{Show['id']}/cover.jpg").status_code == 404
+
+
+def test_cover_is_for_the_team():
+    client, _, _, _ = Client()
+    Show = client.post("/api/fun/anime", json={**SHOW, "cover": Picture()}).json()["show"]
+    Other, _, _, _ = Client(40)
+    assert Other.get(f"/api/fun/anime/{Show['id']}/cover.jpg").status_code == 403
+
+
+def test_each_show_has_the_four_countries():
+    client, _, _, _ = Client()
+    Show = client.post("/api/fun/anime", json=SHOW).json()["show"]
+    assert [C["code"] for C in Show["clocks"]] == ["ES", "CO", "MX", "AR"]
+    CO = Show["clocks"][1]
+    assert CO["time"] == "21:00" and CO["shift"] == 0  # the server is UTC-5, like Colombia
+    assert [Z["zone"] for Z in client.get("/api/fun/anime").json()["zones"]][0] == "Europe/Madrid"
