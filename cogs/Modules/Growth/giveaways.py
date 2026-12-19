@@ -22,7 +22,7 @@ LOJI_RED = discord.Color.from_rgb(150, 12, 18)
 NONE = discord.AllowedMentions.none()
 TEMP_ROLES = "giveaway_temp_roles"  # roles won for some days
 EXTRAS = {"min_account_days": 0, "min_member_days": 0, "claim_hours": 0, "auto_coins": 0, "auto_role": None,
-          "auto_role_days": 0, "auto_vip": None, "auto_vip_days": 7, "manual_prize": "", "secret_prizes": []}
+          "auto_role_days": 0, "auto_vip": None, "auto_vip_days": 7, "manual_prize": "", "secret_prizes": [], "required_any": False}
 
 
 def Db():
@@ -132,7 +132,7 @@ def DraftEmbed(guild: discord.Guild, d: dict) -> discord.Embed:
         + f"**Entrada** {G.Coins(d['cost']) + ' monedas' if d['cost'] else 'gratis'}\n"
         + "**Canal** " + (f"<#{d['channel']}>" if d["channel"] else "*elígelo abajo*")
     )
-    embed.add_field(name="Necesitan (todos)", value=", ".join(f"<@&{R}>" for R in d["required"]) or "—", inline=True)
+    embed.add_field(name="Necesitan (uno de ellos)" if d.get("required_any") else "Necesitan (todos)", value=G.RolesText(d["required"], bool(d.get("required_any"))) or "—", inline=True)
     embed.add_field(name="No pueden", value=", ".join(f"<@&{R}>" for R in d["blocked"]) or "—", inline=True)
     embed.add_field(name="Más suerte", value="\n".join(f"<@&{B['role']}> x{B['x']:g}" for B in d["bonuses"]) or "—", inline=True)
     Extra = [X for X in (f"cuenta de {d['min_account_days']}+ días" if d.get("min_account_days") else "",
@@ -158,7 +158,7 @@ class Builder(ui.View):
     def __init__(self, cog, author: discord.Member, draft: dict):
         super().__init__(timeout=1800)
         self.cog, self.author, self.d = cog, author, draft
-        Required = ui.RoleSelect(placeholder="Roles que necesitan (todos)", min_values=0, max_values=G.MAX_ROLES, row=1)
+        Required = ui.RoleSelect(placeholder="Roles que necesitan (todos, o uno: en Requisitos extra)", min_values=0, max_values=G.MAX_ROLES, row=1)
         Required.callback = self.Roles("required")
         Blocked = ui.RoleSelect(placeholder="Roles que NO pueden participar", min_values=0, max_values=G.MAX_ROLES, row=2)
         Blocked.callback = self.Roles("blocked")
@@ -339,6 +339,10 @@ class ExtraModal(ui.Modal, title="Requisitos extra"):
         self.claim = ui.TextInput(label="Horas para reclamar (0 = no hace falta)", default=str(D["claim_hours"]), max_length=3)
         for F in (self.account, self.member, self.claim):
             self.add_item(F)
+        self.mode = ui.Select(options=[
+            discord.SelectOption(label="Todos los roles", value="all", default=not D.get("required_any")),
+            discord.SelectOption(label="Basta con uno de ellos", value="any", default=bool(D.get("required_any")))])
+        self.add_item(ui.Label(text="Roles que necesitan", description="¿Hay que tenerlos todos o basta con uno?", component=self.mode))
 
     async def on_submit(self, interaction: discord.Interaction):
         try:
@@ -346,7 +350,8 @@ class ExtraModal(ui.Modal, title="Requisitos extra"):
             assert 0 <= Account <= 3650 and 0 <= Member <= 3650 and 0 <= Claim <= 168
         except (ValueError, AssertionError):
             return await interaction.response.send_message("Números: días hasta 3650 y horas para reclamar hasta 168 (una semana).", ephemeral=True)
-        self.b.d.update(min_account_days=Account, min_member_days=Member, claim_hours=Claim)
+        self.b.d.update(min_account_days=Account, min_member_days=Member, claim_hours=Claim,
+                        required_any=(self.mode.values or ["all"])[0] == "any")
         await self.b.Refresh(interaction)
 
 
@@ -536,7 +541,7 @@ class Giveaways(commands.Cog):
         if await Db()[G.ENTRIES].find_one({"_id": Key}):
             return await interaction.response.send_message("Ya estás dentro. ¿Te arrepientes?", view=LeaveView(self, gw_id), ephemeral=True)
         Roles = {R.id for R in Member.roles}
-        Ok, Why = G.Eligible(Roles, Gw.get("required") or [], Gw.get("blocked") or [])
+        Ok, Why = G.Eligible(Roles, Gw.get("required") or [], Gw.get("blocked") or [], bool(Gw.get("required_any")))
         if Ok:
             Ok, Why = G.AgeOk(getattr(Member, "created_at", None), getattr(Member, "joined_at", None), G.Now(), Gw)
         if not Ok:
@@ -661,7 +666,7 @@ class Giveaways(commands.Cog):
             if not Member or E["user_id"] in exclude:
                 continue
             Roles = {R.id for R in Member.roles}
-            if not G.Eligible(Roles, gw.get("required") or [], gw.get("blocked") or [])[0]:
+            if not G.Eligible(Roles, gw.get("required") or [], gw.get("blocked") or [], bool(gw.get("required_any")))[0]:
                 continue
             if not G.AgeOk(getattr(Member, "created_at", None), getattr(Member, "joined_at", None), G.Now(), gw)[0]:
                 continue

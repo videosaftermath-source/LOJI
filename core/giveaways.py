@@ -78,15 +78,33 @@ def ParseDuration(text: str) -> timedelta:
     return Total
 
 
-def Eligible(role_ids: set[int], required: list[int], blocked: list[int]) -> tuple[bool, str]:
-    """(can join, why not). Required: all of them. Blocked: none of them."""
-    Missing = [R for R in required if R not in role_ids]
-    if Missing:
-        return False, "Te falta " + ", ".join(f"<@&{R}>" for R in Missing) + "."
+def Eligible(role_ids: set[int], required: list[int], blocked: list[int], any_: bool = False) -> tuple[bool, str]:
+    """(can join, why not). Required: all of them, or with `any_` one of them is enough. Blocked: none of them."""
+    if any_ and required:
+        if not any(R in role_ids for R in required):
+            return False, "Necesitas uno de estos roles: " + RolesText(required, True) + "."
+    else:
+        Missing = [R for R in required if R not in role_ids]
+        if Missing:
+            return False, "Te falta " + ", ".join(f"<@&{R}>" for R in Missing) + "."
     Banned = [R for R in blocked if R in role_ids]
     if Banned:
         return False, "Con " + ", ".join(f"<@&{R}>" for R in Banned) + " no puedes participar."
     return True, ""
+
+
+def RolesText(roles: list[int], any_: bool = False) -> str:
+    """The required roles as one line: "@A, @B" (all of them) or "@A o @B" (one is enough)."""
+    Names = [f"<@&{R}>" for R in roles]
+    if any_ and len(Names) > 1:
+        return ", ".join(Names[:-1]) + " o " + Names[-1]
+    return ", ".join(Names)
+
+
+def Required(gw: dict) -> str:
+    """The required roles of a giveaway, with "uno de" when one is enough."""
+    R = gw.get("required") or []
+    return ("uno de " if gw.get("required_any") and len(R) > 1 else "") + RolesText(R, bool(gw.get("required_any")))
 
 
 def AgeOk(created_at, joined_at, now: datetime, gw: dict) -> tuple[bool, str]:
@@ -202,7 +220,7 @@ def Values(gw: dict, participants: int) -> dict:
     Winners = gw.get("winners") or []
     State = {"active": "En curso", "ended": "Terminado", "cancelled": "Cancelado"}[gw["status"]]
     Bonus = " · ".join(f"<@&{B['role']}> x{B['x']:g}" for B in gw.get("bonuses") or [])
-    Required = ", ".join(f"<@&{R}>" for R in gw.get("required") or [])
+    Needed = Required(gw)
     Blocked = ", ".join(f"<@&{R}>" for R in gw.get("blocked") or [])
     return {
         "premio": gw["prize"],
@@ -214,7 +232,7 @@ def Values(gw: dict, participants: int) -> dict:
         "anfitrion": f"<@{gw['host']}>",
         "participantes": Coins(participants),
         "costo": f"{Coins(gw['cost'])} monedas" if gw.get("cost") else "gratis",
-        "requisitos": Required,
+        "requisitos": Needed,
         "bloqueados": Blocked,
         "bonus": Bonus,
         "estado": State,
@@ -239,7 +257,7 @@ def HowToJoin(gw: dict) -> str:
 
     Items = ["**Pulsa Participar** abajo para entrar al sorteo." + (f" La entrada cuesta **{Coins(gw['cost'])}** monedas." if gw.get("cost") else "")]
     if gw.get("required"):
-        Items.append("**Necesitas** " + ", ".join(f"<@&{R}>" for R in gw["required"]))
+        Items.append("**Necesitas** " + Required(gw))
     if gw.get("blocked"):
         Items.append("**No pueden** " + ", ".join(f"<@&{R}>" for R in gw["blocked"]))
     Age = [X for X in (f"cuenta de {gw['min_account_days']} días" if gw.get("min_account_days") else "",
