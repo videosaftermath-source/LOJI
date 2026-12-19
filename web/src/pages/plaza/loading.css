@@ -54,16 +54,9 @@
 .ld-step { display: block; margin-top: 12px; font-size: 0.85rem; color: rgba(255, 240, 225, 0.75); letter-spacing: 0.02em; }
 
 /* ---------- going through a door: the cook on red light ---------- */
-.ld-scene { background: #14040c; }
-/* the red sky over the water (public/plaza/carga/fondo.webp), drifting slowly, darker at the edges */
-.ld-rings {
-  position: absolute; inset: -3%; background: url("/plaza/carga/fondo.webp") center / cover no-repeat; image-rendering: pixelated;
-  animation: ld-drift 18s ease-in-out infinite alternate;
-}
-.ld-rings::after {
-  content: ""; position: absolute; inset: 0;
-  background: radial-gradient(ellipse 80% 70% at 50% 48%, rgba(20, 4, 12, 0.1), rgba(20, 4, 12, 0.55) 75%, rgba(10, 2, 6, 0.85));
-}
+.ld-scene { background: #7a0f16; }
+/* a single deep red, nothing behind */
+.ld-rings { display: none; }
 /* the cook: 8 frames of 64x72, shown at 4x (5x on a big screen) without smoothing */
 .ld-cook {
   --s: 4; position: relative; width: calc(64px * var(--s)); height: calc(72px * var(--s));
