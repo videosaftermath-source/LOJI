@@ -961,9 +961,18 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Member = await CurrentMember(request)
         Data = await Body(request)
         if action == "start":
-            return await CityCall(lambda: Ramen().Start(Member.guild.id, Member.id))
+            return await CityCall(lambda: Ramen().Start(Member.guild.id, Member.id, Data.get("mode")))
         if action == "finish":
-            return await CityCall(lambda: Ramen().Finish(Member.guild.id, Member.id, Data.get("shift"), Data.get("log")))
+            Avatar = getattr(getattr(Member, "display_avatar", None), "url", None)
+            Out = await CityCall(lambda: Ramen().Finish(Member.guild.id, Member.id, Data.get("shift"), Data.get("log"),
+                                                      name=Member.display_name, avatar=Avatar))
+            if Out.get("top_of_week") and backend.plaza:
+                try:
+                    await backend.plaza.Announce(Member.guild.id, f"🍜 ¡{Member.display_name} va primero esta semana en "
+                                                                  f"el puesto de ramen (modo infinito): {Out['bowls']:,} cuencos!".replace(",", "."))
+                except Exception:
+                    pass
+            return Out
         raise HTTPException(404, "No encontrado")
 
     def Sacks():
@@ -981,9 +990,18 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
         Member = await CurrentMember(request)
         Data = await Body(request)
         if action == "start":
-            return await CityCall(lambda: Sacks().Start(Member.guild.id, Member.id))
+            return await CityCall(lambda: Sacks().Start(Member.guild.id, Member.id, Data.get("mode")))
         if action == "finish":
-            return await CityCall(lambda: Sacks().Finish(Member.guild.id, Member.id, Data.get("game"), Data.get("log")))
+            Avatar = getattr(getattr(Member, "display_avatar", None), "url", None)
+            Out = await CityCall(lambda: Sacks().Finish(Member.guild.id, Member.id, Data.get("game"), Data.get("log"),
+                                                      name=Member.display_name, avatar=Avatar))
+            if Out.get("top_of_week") and backend.plaza:
+                try:
+                    await backend.plaza.Announce(Member.guild.id, f"🍃 ¡{Member.display_name} va primero esta semana en "
+                                                                  f"Atrapabolsas (modo infinito): {Out['sacks']:,} sacos!".replace(",", "."))
+                except Exception:
+                    pass
+            return Out
         raise HTTPException(404, "No encontrado")
 
     def Tea():
