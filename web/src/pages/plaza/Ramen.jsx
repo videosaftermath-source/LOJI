@@ -230,8 +230,8 @@ export default function Ramen({ me = null, onExit }) {
         )}
 
         {phase === "lobby" && state && (
-          <GameStart eyebrow="Ciudad del Sótano" title="Puesto de" em="ramen" art="/plaza/ramen_bg.png" back="Plaza" onBack={onExit}
-            busy={busy} onPlay={() => start("normal")} onEndless={() => start("infinito")} ranking={state.ranking} unit="cuencos" me={me}
+          <GameStart title="Puesto de ramen" poster="/plaza/portadas/ramen.webp" back="Plaza" onBack={onExit}
+            busy={busy} spots={[["¡A jugar!", [4.76, 71.43, 19.94, 7.94], () => start("normal")], ["Modo infinito", [4.76, 81.75, 19.94, 8.33], () => start("infinito")]]} ranking={state.ranking} unit="cuencos" me={me}
             stats={[[fmt(state.best), "tu mejor turno"], [fmt(state.endless_best || 0), "cuencos en infinito"], [`${fmt(state.earned_today)}/${fmt(state.cap)}`, "monedas hoy"]]}
             left={left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas en el puesto.` : "Hoy ya ganaste el máximo de monedas en el puesto, pero puedes seguir cocinando por tu récord."}
             how={["Los cuencos llegan por la cinta. Mira el pedido en la pizarra.",

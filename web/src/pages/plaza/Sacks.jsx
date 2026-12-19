@@ -207,8 +207,8 @@ export default function Sacks({ me, onExit }) {
         )}
 
         {phase === "lobby" && state && (
-          <GameStart eyebrow="Casa de té" title="Atrapa" em="bolsas" art="/plaza/sacos_bg.png" back="Casa de té" onBack={onExit}
-            busy={busy} onPlay={() => start("normal")} onEndless={() => start("infinito")} ranking={state.ranking} unit="sacos" me={me}
+          <GameStart title="Atrapa bolsas" poster="/plaza/portadas/sacos.webp" back="Casa de té" onBack={onExit}
+            busy={busy} spots={[["¡A jugar!", [73.44, 71.43, 20.09, 8.2], () => start("normal")], ["Modo infinito", [73.44, 81.61, 20.09, 8.6], () => start("infinito")]]} ranking={state.ranking} unit="sacos" me={me}
             stats={[[fmt(state.best), "tu mejor partida"], [fmt(state.endless_best || 0), "sacos en infinito"], [`${fmt(state.earned_today)}/${fmt(state.cap)}`, "monedas hoy"]]}
             left={left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas aquí.` : "Hoy ya ganaste el máximo de monedas aquí, pero puedes seguir jugando por tu récord."}
             how={[`La carreta lanza sacos de té. Ponte debajo para atraparlos: los llevas en la cabeza, hasta ${CARRY}. Con uno más, te caes.`,
