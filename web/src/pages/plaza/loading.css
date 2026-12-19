@@ -54,16 +54,16 @@
 .ld-step { display: block; margin-top: 12px; font-size: 0.85rem; color: rgba(255, 240, 225, 0.75); letter-spacing: 0.02em; }
 
 /* ---------- going through a door: the cook on red light ---------- */
-.ld-scene { background: radial-gradient(circle at 50% 46%, #ff4a3d 0%, #dc2a22 32%, #b0161a 62%, #7a0a12 100%); }
-/* rings of light going out from the middle, and a fine brushed grain */
+.ld-scene { background: #14040c; }
+/* the red sky over the water (public/plaza/carga/fondo.webp), drifting slowly, darker at the edges */
 .ld-rings {
-  position: absolute; inset: 0;
-  background:
-    repeating-radial-gradient(circle at 50% 46%, rgba(255, 255, 255, 0.07) 0 46px, rgba(255, 255, 255, 0) 46px 92px),
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, rgba(0, 0, 0, 0.02) 1px 3px);
-  animation: ld-pulse 3.2s ease-in-out infinite;
+  position: absolute; inset: -3%; background: url("/plaza/carga/fondo.webp") center / cover no-repeat; image-rendering: pixelated;
+  animation: ld-drift 18s ease-in-out infinite alternate;
 }
-@keyframes ld-pulse { 50% { opacity: 0.65; transform: scale(1.03); } }
+.ld-rings::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 80% 70% at 50% 48%, rgba(20, 4, 12, 0.1), rgba(20, 4, 12, 0.55) 75%, rgba(10, 2, 6, 0.85));
+}
 /* the cook: 8 frames of 64x72, shown at 4x (5x on a big screen) without smoothing */
 .ld-cook {
   --s: 4; position: relative; width: calc(64px * var(--s)); height: calc(72px * var(--s));
