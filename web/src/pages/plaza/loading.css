@@ -53,36 +53,29 @@
 }
 .ld-step { display: block; margin-top: 12px; font-size: 0.85rem; color: rgba(255, 240, 225, 0.75); letter-spacing: 0.02em; }
 
-/* ---------- going through a door: the cook on blue light ---------- */
-.ld-scene { background: radial-gradient(circle at 50% 46%, #1f8fff 0%, #0a6fdc 32%, #0656b8 62%, #043f8f 100%); }
-/* rings of light going out from the middle, and a fine brushed grain */
-.ld-rings {
-  position: absolute; inset: 0;
-  background:
-    repeating-radial-gradient(circle at 50% 46%, rgba(255, 255, 255, 0.07) 0 46px, rgba(255, 255, 255, 0) 46px 92px),
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, rgba(0, 0, 0, 0.02) 1px 3px);
-  animation: ld-pulse 3.2s ease-in-out infinite;
-}
-@keyframes ld-pulse { 50% { opacity: 0.65; transform: scale(1.03); } }
+/* ---------- going through a door: the cook on red light ---------- */
+.ld-scene { background: #7a0f16; }
+/* a single deep red, nothing behind */
+.ld-rings { display: none; }
 /* the cook: 8 frames of 64x72, shown at 4x (5x on a big screen) without smoothing */
 .ld-cook {
   --s: 4; position: relative; width: calc(64px * var(--s)); height: calc(72px * var(--s));
   background: url("/plaza/carga/amasar.png") 0 0 / calc(512px * var(--s)) calc(72px * var(--s)) no-repeat;
   image-rendering: pixelated; animation: ld-knead 0.9s steps(8) infinite;
-  filter: drop-shadow(0 calc(4px * var(--s)) 0 rgba(0, 30, 80, 0.28));
+  filter: drop-shadow(0 calc(4px * var(--s)) 0 rgba(70, 0, 8, 0.3));
 }
 @media (min-width: 900px) and (min-height: 700px) { .ld-cook { --s: 5; } }
 @media (max-height: 520px) { .ld-cook { --s: 3; } }
 @keyframes ld-knead { to { background-position: calc(-512px * var(--s)) 0; } }
 .ld-scene-foot { position: relative; margin-top: 22px; display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(380px, 80vw); }
-.ld-where { font-size: 1.05rem; font-weight: 500; text-shadow: 0 2px 8px rgba(0, 20, 60, 0.45); }
+.ld-where { font-size: 1.05rem; font-weight: 500; text-shadow: 0 2px 8px rgba(60, 0, 6, 0.45); }
 .ld-where b { font-weight: 700; }
-.ld-bar-blue { width: 100%; height: 14px; overflow: visible; background: rgba(0, 30, 80, 0.45); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35); padding-left: 0; }
+.ld-bar-blue { width: 100%; height: 14px; overflow: visible; background: rgba(70, 0, 8, 0.45); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35); padding-left: 0; }
 .ld-bar-blue > b { left: 0; background: linear-gradient(180deg, #ffd36b, #f3a52b); box-shadow: 0 0 10px rgba(255, 200, 80, 0.5); }
 .ld-spin {
   position: absolute; z-index: 1; left: -14px; top: 50%; width: 28px; height: 28px; margin-top: -14px; border-radius: 50%;
-  display: grid; place-items: center; font-size: 16px; font-weight: 700; color: #fff; background: #0a5fc4;
-  box-shadow: 0 0 0 2px #7ec2ff, 0 2px 6px rgba(0, 0, 0, 0.35); animation: ld-turn 1s linear infinite;
+  display: grid; place-items: center; font-size: 16px; font-weight: 700; color: #fff; background: #b0161a;
+  box-shadow: 0 0 0 2px #ffb3a6, 0 2px 6px rgba(0, 0, 0, 0.35); animation: ld-turn 1s linear infinite;
 }
 @keyframes ld-turn { to { transform: rotate(360deg); } }
 .ld-tip { max-width: 36ch; text-align: center; color: rgba(255, 255, 255, 0.78); font-size: 0.82rem; line-height: 1.4; }
@@ -90,4 +83,55 @@
 @media (prefers-reduced-motion: reduce) {
   .ld-bg, .ld-lanterns i, .ld-rings, .ld-spin { animation: none; }
   .ld-cook { animation-duration: 1.8s; }
+}
+
+/* ---------- a minigame's start screen (GameStart): under SceneLoader, which fades away on top ---------- */
+.gs { z-index: 990; overflow-y: auto; justify-content: flex-start; padding: max(16px, env(safe-area-inset-top)) 14px max(20px, env(safe-area-inset-bottom)); }
+.gs-wrap { position: relative; margin: auto; width: min(1180px, 100%, calc((100vh - 150px) * 16 / 9)); min-width: min(100%, 520px);
+  display: flex; flex-direction: column; align-items: center; gap: 14px; animation: ld-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.gs-poster { position: relative; width: 100%; aspect-ratio: 1344 / 756; border-radius: 20px; overflow: hidden;
+  box-shadow: 0 0 0 4px #ffd36b, 0 0 0 8px #8a0f16, 0 28px 60px -18px rgba(40, 0, 4, 0.85); }
+.gs-poster img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+/* the real buttons, over the ones drawn on the poster */
+.gs-spot { position: absolute; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease; -webkit-tap-highlight-color: transparent; }
+.gs-spot:active:not(:disabled) { transform: translateY(2px) scale(0.985); background: rgba(0, 0, 0, 0.08); }
+.gs-spot:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.gs-spot:disabled { cursor: progress; }
+@media (hover: hover) {
+  .gs-spot:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 0 24px rgba(255, 220, 140, 0.6); transform: translateY(-1px); }
+  .gs-link:hover { color: #fff; background: rgba(255, 255, 255, 0.14); }
+}
+.gs-under { width: min(560px, 100%); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.gs-stats { display: flex; gap: 8px 22px; flex-wrap: wrap; justify-content: center; font-size: 0.82rem; color: rgba(255, 240, 232, 0.8); }
+.gs-stats b { display: block; font-size: 1.15rem; color: #fff; font-variant-numeric: tabular-nums; }
+.gs-left { font-size: 0.8rem; color: rgba(255, 240, 232, 0.75); }
+.gs-links { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.gs-link {
+  height: 34px; padding: 0 14px; border: 0; border-radius: 99px; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+  color: rgba(255, 255, 255, 0.92); background: rgba(60, 0, 6, 0.3); box-shadow: inset 0 0 0 1px rgba(255, 179, 166, 0.5);
+}
+.gs-rules { width: 100%; text-align: left; font-size: 0.86rem; line-height: 1.45; color: rgba(255, 245, 240, 0.9); background: rgba(60, 0, 6, 0.42); border-radius: 14px; padding: 12px 16px; }
+.gs-rules ul { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 6px; }
+.gs-rules p { margin: 6px 0 0; color: rgba(255, 240, 232, 0.78); }
+.gs-rules b { color: #ffd36b; }
+.gs-top { width: 100%; display: grid; gap: 6px; padding: 10px 14px; border-radius: 14px; background: rgba(60, 0, 6, 0.32); font-size: 0.85rem; }
+.gs-top > b { color: #ffd36b; font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; }
+.gs-top ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.gs-top li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 10px; border-radius: 10px; text-align: left; }
+.gs-top li.me { background: rgba(255, 211, 107, 0.18); }
+.gs-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-top li > b { color: #ffd36b; font-variant-numeric: tabular-nums; }
+.gs-top small { color: rgba(255, 240, 232, 0.7); }
+@media (max-width: 600px) { .gs-poster { border-radius: 14px; } .gs-spot { border-radius: 6px; } }
+.gs-rules kbd { display: inline-block; min-width: 22px; padding: 1px 6px; margin-right: 3px; border-radius: 6px; font: 700 0.75rem/1.5 inherit; text-align: center;
+  color: #3a2300; background: linear-gradient(180deg, #fff3d0, #f1c879); box-shadow: inset 0 -2px 0 #b98a3a; }
+.gs-big { display: none; }
+@media (max-width: 700px) {
+  .gs-big { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+  .gs-big button { height: 54px; border-radius: 14px; font: inherit; font-size: 1rem; font-weight: 800; letter-spacing: 0.04em; cursor: pointer; }
+  .gs-big button:active:not(:disabled) { transform: translateY(2px); }
+  .gs-big button:disabled { opacity: 0.6; }
+  .gs-cream { color: #4a2a10; border: 3px solid #8a5a24; background: linear-gradient(180deg, #fffaf0, #fbe7c4 55%, #f0c98a); box-shadow: 0 4px 0 #5a3410; }
+  .gs-red { color: #fff; border: 3px solid #6a0a14; background: linear-gradient(180deg, #ff6a55, #e8323c 55%, #b81622); box-shadow: 0 4px 0 #4a0610; text-shadow: 0 2px 0 #7a1020; }
 }

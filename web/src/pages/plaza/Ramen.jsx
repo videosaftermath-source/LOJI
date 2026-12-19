@@ -4,6 +4,7 @@ import { goReal, useImmersive } from "../../immersive.js";
 import { ramenSfx } from "../../sound.js";
 import { BOWL_MIN, BOWLS, BROTHS, ENDLESS_RATE, INGREDIENTS, MISTAKES, NAMES, SHORT, coins, count, crossTime, recipe, tipOf } from "./ramen.js";
 import WeekRanking from "./WeekRanking.jsx";
+import { GameStart } from "./Loading.jsx";
 import "../staff/staff.css";
 import "../city/city.css";
 import "./plaza.css";
@@ -229,21 +230,15 @@ export default function Ramen({ me = null, onExit }) {
         )}
 
         {phase === "lobby" && state && (
-          <section className="cv-panel rm-panel">
-            <h2>Ponte el delantal</h2>
-            <ul className="cv-how">
-              <li>Los cuencos llegan por la cinta. Mira el pedido en la pizarra.</li>
-              <li>Toca (o arrastra) el caldo de las ollas y los ingredientes de las bandejas para echarlos al cuenco. Con teclado: <kbd>1</kbd>…<kbd>0</kbd>.</li>
-              <li>Cuando el cuenco está completo, sale solo. Un ingrediente de más, o un cuenco que llega al final de la cinta, es un fallo.</li>
-            </ul>
-            <p className="ct-muted">{BOWLS} cuencos por turno, o hasta {MISTAKES} fallos. Cada cuenco paga 5 monedas, y la racha suma propina: +2 desde el 6.º seguido, hasta +10. Con racha, la cinta va más rápido.</p>
-            <p className="ct-muted"><b>Modo infinito:</b> sin límite de cuencos, solo acaba con {MISTAKES} fallos. Paga un {Math.round((1 - rate) * 100)} % menos, y tus cuencos entran en el ranking de la semana.</p>
-            <div className="cv-row">
-              <button type="button" className="ct-buy" onClick={() => start("normal")} disabled={busy}>Abrir el puesto</button>
-              <button type="button" className="ct-buy rm-endless" onClick={() => start("infinito")} disabled={busy}>Modo infinito</button>
-            </div>
-            <small className="ct-muted">{left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas en el puesto.` : "Hoy ya ganaste el máximo de monedas en el puesto, pero puedes seguir cocinando por tu récord."}</small>
-          </section>
+          <GameStart title="Puesto de ramen" poster="/plaza/portadas/ramen.webp" back="Plaza" onBack={onExit}
+            busy={busy} spots={[["¡A jugar!", [4.76, 71.43, 19.94, 7.94], () => start("normal")], ["Modo infinito", [4.76, 81.75, 19.94, 8.33], () => start("infinito")]]} ranking={state.ranking} unit="cuencos" me={me}
+            stats={[[fmt(state.best), "tu mejor turno"], [fmt(state.endless_best || 0), "cuencos en infinito"], [`${fmt(state.earned_today)}/${fmt(state.cap)}`, "monedas hoy"]]}
+            left={left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas en el puesto.` : "Hoy ya ganaste el máximo de monedas en el puesto, pero puedes seguir cocinando por tu récord."}
+            how={["Los cuencos llegan por la cinta. Mira el pedido en la pizarra.",
+              "Toca (o arrastra) el caldo de las ollas y los ingredientes de las bandejas para echarlos al cuenco. Con teclado: 1…0.",
+              "Cuando el cuenco está completo, sale solo. Un ingrediente de más, o un cuenco que llega al final de la cinta, es un fallo."]}
+            note={`${BOWLS} cuencos por turno, o hasta ${MISTAKES} fallos. Cada cuenco paga 5 monedas, y la racha suma propina: +2 desde el 6.º seguido, hasta +10. Con racha, la cinta va más rápido.`}
+            endless={`sin límite de cuencos, solo acaba con ${MISTAKES} fallos. Paga un ${Math.round((1 - rate) * 100)} % menos, y tus cuencos entran en el ranking de la semana.`} />
         )}
 
         {phase === "end" && end && (
@@ -264,13 +259,14 @@ export default function Ramen({ me = null, onExit }) {
             <div className="cv-row">
               <button type="button" className="ct-buy" onClick={() => start(end.mode || "normal")} disabled={busy}>Otro turno</button>
               {end.mode !== "infinito" && <button type="button" className="ct-buy rm-endless" onClick={() => start("infinito")} disabled={busy}>Modo infinito</button>}
+              <button type="button" className="cv-off" onClick={() => { setEnd(null); setPhase("lobby"); }}>Menú</button>
               <button type="button" className="cv-off" onClick={onExit}>Volver a la Plaza</button>
             </div>
           </section>
         )}
       </div>
 
-      {phase !== "play" && <WeekRanking state={state} me={me} unit="cuencos" empty="Nadie ha jugado al modo infinito esta semana. ¡Sé el primero!" />}
+      {phase === "end" && <WeekRanking state={state} me={me} unit="cuencos" empty="Nadie ha jugado al modo infinito esta semana. ¡Sé el primero!" />}
     </div>
   );
 }

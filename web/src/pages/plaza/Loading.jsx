@@ -95,3 +95,65 @@ export function SceneLoader({ label, ready, onDone }) {
     document.body,
   );
 }
+
+// The start screen of a minigame (the ramen stall, Atrapabolsas, the mine): its poster (public/plaza/portadas) on red
+// light, under SceneLoader, which fades away on top of it. The poster has its buttons drawn on it; real buttons go
+// exactly over them (spots: [label, [x, y, w, h] in % of the poster, onClick]). Under it: how to play, your marks,
+// going back and the week's top three.
+export function GameStart({ title, poster, spots, how, note, endless, left, stats, ranking, unit, me, busy, onBack, back, rules: open = false, onRules }) {
+  const [own, setOwn] = useState(false);
+  const rules = onRules ? open : own;
+  const toggle = onRules || (() => setOwn((v) => !v));
+  const top = (ranking || []).slice(0, 3);
+  return createPortal(
+    <div className="ld ld-scene gs" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="ld-rings" aria-hidden="true" />
+      <div className="gs-wrap">
+        <div className="gs-poster">
+          <img src={poster} alt={title} draggable="false" />
+          {spots.map(([label, [x, y, w, h], on]) => (
+            <button key={label} type="button" className="gs-spot" aria-label={label} disabled={busy && label !== "Instrucciones"} onClick={on}
+              style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` }} />
+          ))}
+        </div>
+        {/* on a phone the poster's buttons are small for a finger: the same ones, big, under it */}
+        <div className="gs-big">
+          {spots.map(([label, , on], i) => (
+            <button key={label} type="button" className={i === 1 && label !== "Instrucciones" ? "gs-red" : "gs-cream"}
+              disabled={busy && label !== "Instrucciones"} onClick={on}>{label.toUpperCase()}</button>
+          ))}
+        </div>
+        <div className="gs-under">
+          {stats && <div className="gs-stats">{stats.map(([v, l]) => <span key={l}><b>{v}</b>{l}</span>)}</div>}
+          {left && <small className="gs-left">{left}</small>}
+          <div className="gs-links">
+            {!spots.some(([l]) => l === "Instrucciones") && (
+              <button type="button" className="gs-link" onClick={toggle} aria-expanded={rules}>{rules ? "Ocultar instrucciones" : "Cómo se juega"}</button>
+            )}
+            <button type="button" className="gs-link" onClick={onBack}>← {back}</button>
+          </div>
+          {rules && (
+            <div className="gs-rules">
+              <ul>{how.map((h, i) => <li key={i}>{h}</li>)}</ul>
+              {note && <p>{note}</p>}
+              {endless && <p><b>Modo infinito:</b> {endless}</p>}
+            </div>
+          )}
+          {ranking && (
+            <div className="gs-top">
+              <b>Top de la semana{endless ? " · infinito" : ""}</b>
+              {top.length ? (
+                <ol>{top.map((r, i) => (
+                  <li key={r.id} className={me && String(r.id) === String(me.id) ? "me" : ""}>
+                    <span>{["🥇", "🥈", "🥉"][i]}</span><span className="gs-name">{r.name}</span><b>{r.score.toLocaleString("es-ES")} {unit}</b>
+                  </li>))}
+                </ol>
+              ) : <small>Nadie todavía esta semana. ¡Sé el primero!</small>}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

@@ -5,6 +5,7 @@ import { goReal, useImmersive } from "../../immersive.js";
 import { cartSfx, rumble } from "../../sound.js";
 import { MINI, sheetOf } from "./engine.js";
 import { AIR, COMBO_GAP, MULT_MAX, POINTS, SECTION, SPIN, STAND, WAVE, section, speedOf } from "./track.js";
+import { GameStart } from "./Loading.jsx";
 import "../staff/staff.css";
 import "../city/city.css";
 import "./plaza.css";
@@ -43,6 +44,7 @@ export default function Cart({ me: given = null, onExit }) {
   const [state, setState] = useState(null);
   const [error, setError] = useState(null);
   const [phase, setPhase] = useState("lobby"); // lobby, ride, station, end
+  const [rules, setRules] = useState(false);
   const [hud, setHud] = useState(null);
   const [end, setEnd] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -209,19 +211,18 @@ export default function Cart({ me: given = null, onExit }) {
         )}
 
         {phase === "lobby" && state && (
-          <section className="cv-panel">
-            <h2>Sube a la vagoneta</h2>
-            <ul className="cv-how">
-              <li><kbd>←</kbd><kbd>→</kbd> Inclínate en las curvas, hacia donde avisa el farol. En las rectas vas sobre una rueda.</li>
-              <li><kbd>Espacio</kbd> Salta. En el aire, <kbd>←</kbd> o <kbd>→</kbd> da un giro.</li>
-              <li><kbd>↑</kbd> Ponte de pie: todo vale más, y pillas las linternas.</li>
-              <li><kbd>↓</kbd> Agáchate (mantén) para pasar bajo las vigas.</li>
-              <li><kbd>Q</kbd> Saluda. Nunca en una curva.</li>
-            </ul>
-            <p className="ct-muted">Encadena trucos para subir el combo. En cada estación eliges: bajarte con tus puntos o seguir. Si vuelcas, pierdes la mitad de lo ganado desde la última estación.</p>
-            <button type="button" className="ct-buy" onClick={start} disabled={busy}>¡Vamos!</button>
-            <small className="ct-muted">{left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas (1 por cada 10 puntos).` : "Hoy ya ganaste el máximo de monedas, pero puedes seguir jugando por el récord."}</small>
-          </section>
+          <GameStart title="Las vías del Sótano" poster="/plaza/portadas/vias.webp" back="Plaza" onBack={onExit} busy={busy}
+            rules={rules} onRules={() => setRules((v) => !v)}
+            spots={[["¡A jugar!", [70.31, 71.69, 20.39, 8.99], () => start()], ["Instrucciones", [70.31, 81.88, 20.39, 7.94], () => setRules((v) => !v)]]}
+            ranking={state.ranking} unit="puntos" me={me}
+            stats={[[fmt(state.best), "tu récord"], [fmt(state.week_best || 0), "esta semana"], [`${fmt(state.earned_today)}/${fmt(state.cap)}`, "monedas hoy"]]}
+            left={left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas (1 por cada 10 puntos).` : "Hoy ya ganaste el máximo de monedas, pero puedes seguir jugando por el récord."}
+            how={[<><kbd>←</kbd><kbd>→</kbd> Inclínate en las curvas, hacia donde avisa el farol. En las rectas vas sobre una rueda.</>,
+              <><kbd>Espacio</kbd> Salta. En el aire, <kbd>←</kbd> o <kbd>→</kbd> da un giro.</>,
+              <><kbd>↑</kbd> Ponte de pie: todo vale más, y pillas las linternas.</>,
+              <><kbd>↓</kbd> Agáchate (mantén) para pasar bajo las vigas.</>,
+              <><kbd>Q</kbd> Saluda. Nunca en una curva.</>]}
+            note="Encadena trucos para subir el combo. En cada estación eliges: bajarte con tus puntos o seguir. Si vuelcas, pierdes la mitad de lo ganado desde la última estación." />
         )}
 
         {phase === "station" && (
@@ -252,6 +253,7 @@ export default function Cart({ me: given = null, onExit }) {
             )}
             <div className="cv-row">
               <button type="button" className="ct-buy" onClick={start} disabled={busy}>Otra vez</button>
+              <button type="button" className="cv-off" onClick={() => { setEnd(null); setPhase("lobby"); }}>Menú</button>
               <button type="button" className="cv-off" onClick={onExit}>Volver a la Plaza</button>
             </div>
           </section>
