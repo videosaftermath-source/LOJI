@@ -12,7 +12,7 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString("es", { weekday: "shor
 function Editor({ info, offset, onClose }) {
   const [f, setF] = useState(() => ({
     prize: "", description: "", ends: localIn(1440, offset), winners: 1, channel: "", cost: 0, ping: "",
-    required: [], blocked: [], bonuses: info.defaults.bonuses, conditions: ["", "", ""], min_account_days: 0, min_member_days: 0,
+    required: [], required_any: false, blocked: [], bonuses: info.defaults.bonuses, conditions: ["", "", ""], min_account_days: 0, min_member_days: 0,
     claim_hours: 0, auto_coins: 0, auto_role: "", auto_role_days: 0, auto_vip: "", auto_vip_days: 7,
     manual_prize: "", secret_prizes: "", banner: info.defaults.banner, color: info.defaults.color,
   }));
@@ -62,7 +62,15 @@ function Editor({ info, offset, onClose }) {
 
           <fieldset className="fx-field fx-opts">
             <legend className="sx-label">Requisitos</legend>
-            <Field label="Necesitan (todos)"><RolePicker roles={info.roles} value={f.required} onChange={set("required")} /></Field>
+            <Field label={f.required_any ? "Necesitan (uno de ellos)" : "Necesitan (todos)"}><RolePicker roles={info.roles} value={f.required} onChange={set("required")} /></Field>
+            {f.required.length > 1 && (
+              <div className="fx-seg" role="radiogroup" aria-label="Cómo cuentan los roles que necesitan">
+                <button type="button" role="radio" aria-checked={!f.required_any} className={f.required_any ? "" : "on"}
+                  onClick={() => setF((o) => ({ ...o, required_any: false }))}>Todos los roles</button>
+                <button type="button" role="radio" aria-checked={f.required_any} className={f.required_any ? "on" : ""}
+                  onClick={() => setF((o) => ({ ...o, required_any: true }))}>Basta con uno</button>
+              </div>
+            )}
             <Field label="No pueden"><RolePicker roles={info.roles} value={f.blocked} onChange={set("blocked")} /></Field>
             <span className="sx-label">Requisitos de texto <small>(salen en «Cómo participar»)</small></span>
             {f.conditions.map((c, i) => (
