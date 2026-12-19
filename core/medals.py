@@ -13,6 +13,7 @@ The staff medals (roles chosen in /config → Mando Central) aren't here: they s
 Art: core/medal_art.py.
 """
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 
@@ -73,6 +74,23 @@ def Days(since) -> int:
     return max(0, (Now() - since).days)
 
 
+_lines = None
+
+
+def Lines() -> dict:
+    """The avatar clothes by line (not the starting ones), worked out once."""
+    global _lines
+    if _lines is None:
+        from core.city import avatar as AV
+
+        Out = {}
+        for I, V in AV.ITEMS.items():
+            if V[3] != "inicial":
+                Out.setdefault(V[3], set()).add(I)
+        _lines = Out
+    return _lines
+
+
 def Reached(medal: dict, value: int, special: tuple = ()) -> int:
     """How many tiers `value` reaches. special: the tiers a special rule gave (True/False by tier)."""
     Got = 0
@@ -115,9 +133,24 @@ class Medals:
         G, U = member.guild.id, member.id
         K = self.Key(G, U)
         Db = self.db
-        Out = {}
 
-        Lv = await Db["levels"].find_one({"_id": K}) or {}
+        # every read at once: one round trip to the database instead of fifteen in a row
+        (Lv, Card, Account, Recent, Joined, Won, Av, Plots, Fish, Cart, Ramen, Stats) = await asyncio.gather(
+            Db["levels"].find_one({"_id": K}),
+            Db["profile_cards"].find_one({"_id": K}, {"karma": 1}),
+            Db[USERS].find_one({"guild_id": G, "user_id": U}, {"activity": 1, "casino": 1, "gacha": 1}),
+            # gacha.pulls counts from the day medals arrived; eco_pulls keeps the last 90 days, so the older ones count too
+            Db["eco_pulls"].count_documents({"guild_id": G, "user_id": U}),
+            Db["events"].count_documents({"guild_id": G, "participants": U, "status": {"$ne": "draft"}}),
+            Db["events"].count_documents({"guild_id": G, "winners.0": U}),
+            Db["city_avatars"].find_one({"_id": K}, {"owned": 1}),
+            Db["city_plots"].find({"guild_id": G, "user_id": U}, {"bought_at": 1}).to_list(length=None),
+            Db["plaza_fishing"].find_one({"_id": K}, {"caught": 1}),
+            Db["plaza_cart"].find_one({"_id": K}, {"best": 1}),
+            Db["plaza_ramen"].find_one({"_id": K}, {"bowls": 1}),
+            self.stats.find_one({"_id": K}))
+        Lv, Card, Account, Av = Lv or {}, Card or {}, Account or {}, Av or {}
+        Out = {}
         Out["charlatan"] = int(Lv.get("messages") or 0)
         Out["veterano"] = Days(getattr(member, "joined_at", None))
 
@@ -125,39 +158,28 @@ class Medals:
         Roles = sorted(int(R.get("xp") or 0) for R in (levels or {}).get("roles") or [])
         Bronze = Roles[1] if len(Roles) > 1 else 500
         Silver = Roles[2] if len(Roles) > 2 else 5000
-        Top = bool(Xp) and await Db["levels"].count_documents({"guild_id": G, "xp": {"$gt": Xp}}) < 10
+        # the top 10 is only asked when it could change something: the gold tier, once they have silver
+        Top = bool(Xp) and Xp >= Silver and await Db["levels"].count_documents({"guild_id": G, "xp": {"$gt": Xp}}) < 10
         Esc = (Xp, (Xp >= Bronze, Xp >= Silver, Top))
 
-        Card = await Db["profile_cards"].find_one({"_id": K}, {"karma": 1}) or {}
         Out["querido"] = int(Card.get("karma") or 0)
-        Account = await Db[USERS].find_one({"guild_id": G, "user_id": U}, {"activity": 1, "casino": 1, "gacha": 1}) or {}
         Out["madrugador"] = int((Account.get("activity") or {}).get("streak") or 0)
         Out["tahur"] = int((Account.get("casino") or {}).get("games") or 0)
-        # gacha.pulls counts from the day medals arrived; eco_pulls keeps the last 90 days, so the older ones count too
-        Recent = await Db["eco_pulls"].count_documents({"guild_id": G, "user_id": U})
         Out["coleccionista"] = max(int((Account.get("gacha") or {}).get("pulls") or 0), Recent)
 
-        Joined = await Db["events"].count_documents({"guild_id": G, "participants": U, "status": {"$ne": "draft"}})
-        Won = await Db["events"].count_documents({"guild_id": G, "winners.0": U})
         Fiesta = (Joined, (Joined >= 3, Joined >= 15, Won >= 3))
 
-        Av = await Db["city_avatars"].find_one({"_id": K}, {"owned": 1}) or {}
         Owned = {I for I in Av.get("owned") or [] if I in AV.ITEMS and AV.ITEMS[I][3] != "inicial"}
-        Lines = {}
-        for I, V in AV.ITEMS.items():
-            if V[3] != "inicial":
-                Lines.setdefault(V[3], set()).add(I)
-        Full = any(Items <= Owned for Items in Lines.values())
+        Full = any(Items <= Owned for Items in Lines().values())
         Moda = (len(Owned), (len(Owned) >= 5, len(Owned) >= 15, Full))
 
-        Plots = await Db["city_plots"].find({"guild_id": G, "user_id": U}, {"bought_at": 1}).to_list(length=None)
         Since = min((P["bought_at"] for P in Plots if P.get("bought_at")), default=None)
         Out["vecino"] = Days(Since)
 
-        Out["pescador"] = int((await Db["plaza_fishing"].find_one({"_id": K}, {"caught": 1}) or {}).get("caught") or 0)
-        Out["maquinista"] = int((await Db["plaza_cart"].find_one({"_id": K}, {"best": 1}) or {}).get("best") or 0)
-        Out["chef"] = int((await Db["plaza_ramen"].find_one({"_id": K}, {"bowls": 1}) or {}).get("bowls") or 0)
-        Out["paseante"] = int((await self.stats.find_one({"_id": K}) or {}).get("plaza_days") or 0)
+        Out["pescador"] = int((Fish or {}).get("caught") or 0)
+        Out["maquinista"] = int((Cart or {}).get("best") or 0)
+        Out["chef"] = int((Ramen or {}).get("bowls") or 0)
+        Out["paseante"] = int((Stats or {}).get("plaza_days") or 0)
 
         Result = {Id: (V, Reached(BY_ID[Id], V)) for Id, V in Out.items()}
         T = Reached(BY_ID["escalador"], Esc[0], Esc[1])
@@ -174,8 +196,7 @@ class Medals:
         """Gives the member the tiers they reached and pays them. Returns {"doc", "progress", "new": [(medal, tier)]}."""
         G, U = member.guild.id, member.id
         K = self.Key(G, U)
-        Progress = await self.Progress(member, levels, booster)
-        Doc = await self.col.find_one({"_id": K})
+        Progress, Doc = await asyncio.gather(self.Progress(member, levels, booster), self.col.find_one({"_id": K}))
         First = Doc is None
         if First:  # what they had before medals existed: no coins (see the top of this file)
             Tiers = {Id: P[1] for Id, P in Progress.items() if P[1]}

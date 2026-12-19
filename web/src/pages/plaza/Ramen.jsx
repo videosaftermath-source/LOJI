@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../api.js";
 import { goReal, useImmersive } from "../../immersive.js";
 import { ramenSfx } from "../../sound.js";
-import { BOWL_MIN, BOWLS, BROTHS, INGREDIENTS, MISTAKES, NAMES, SHORT, coins, count, crossTime, recipe, tipOf } from "./ramen.js";
+import { BOWL_MIN, BOWLS, BROTHS, ENDLESS_RATE, INGREDIENTS, MISTAKES, NAMES, SHORT, coins, count, crossTime, recipe, tipOf } from "./ramen.js";
+import WeekRanking from "./WeekRanking.jsx";
 import "../staff/staff.css";
 import "../city/city.css";
 import "./plaza.css";
@@ -27,8 +28,8 @@ const SOURCE = Object.fromEntries([
 ]);
 const fmt = (n) => Math.floor(n).toLocaleString("es-ES");
 
-function newShift(seed, shift) {
-  const G = { seed, shift, log: "", made: 0, miss: 0, streak: 0, t: 0, belt: 0, bowl: null, leaving: [], fly: [], popups: [],
+function newShift(seed, shift, endless = false) {
+  const G = { seed, shift, endless, log: "", made: 0, miss: 0, streak: 0, t: 0, belt: 0, bowl: null, leaving: [], fly: [], popups: [],
     drag: null, over: false, overT: 0, sent: false };
   G.bowl = newBowl(G);
   return G;
@@ -47,7 +48,7 @@ function hitTest(x, y) {
 }
 
 // Opened inside the Plaza (Plaza.jsx), which stays connected behind it: onExit goes back to the square.
-export default function Ramen({ onExit }) {
+export default function Ramen({ me = null, onExit }) {
   useImmersive({ auto: true }); // on a phone, opened straight (or reloaded), it fills the screen too
   const [state, setState] = useState(null);
   const [error, setError] = useState(null);
@@ -136,13 +137,13 @@ export default function Ramen({ onExit }) {
     else if (Math.abs(D.x - G.bowl.x) < 46 && Math.abs(D.y - BY) < 36) add(G, D.name, false); // dropped on the bowl
   };
 
-  async function start() {
+  async function start(mode = "normal") {
     goReal();
     if (busy) return;
     setBusy(true); setEnd(null);
     try {
-      const r = await api("/plaza/ramen/start", { method: "POST", body: {} });
-      game.current = newShift(r.seed, r.shift);
+      const r = await api("/plaza/ramen/start", { method: "POST", body: { mode } });
+      game.current = newShift(r.seed, r.shift, r.mode === "infinito");
       ramenSfx.start();
       setHud(hudOf(game.current));
       setPhase("play");
@@ -159,7 +160,8 @@ export default function Ramen({ onExit }) {
     try {
       const r = await api("/plaza/ramen/finish", { method: "POST", body: { shift: G.shift, log: G.log } });
       setEnd(r);
-      setState((s) => ({ ...s, best: r.best, earned_today: r.earned_today, balance: r.balance }));
+      setState((s) => ({ ...s, best: r.best, endless_best: r.endless_best, earned_today: r.earned_today, balance: r.balance,
+        ...(r.ranking ? { ranking: r.ranking, week_best: r.week_best ? r.bowls : s.week_best } : {}) }));
     } catch (e) { setEnd({ error: e.message }); }
     setPhase("end");
     game.current = null;
@@ -175,6 +177,7 @@ export default function Ramen({ onExit }) {
   }
 
   const left = state ? Math.max(0, state.cap - state.earned_today) : 0;
+  const rate = state?.endless_rate ?? ENDLESS_RATE;
   const tap = (name) => game.current && add(game.current, name, true);
   return (
     <div className="sx ct pz cv rm">
@@ -186,6 +189,7 @@ export default function Ramen({ onExit }) {
         {state && (
           <div className="ct-stats">
             <span className="sx-stat"><b>{fmt(state.best)}</b> tu mejor turno</span>
+            <span className="sx-stat"><b>{fmt(state.endless_best || 0)}</b> cuencos en infinito</span>
             <span className="sx-stat"><b>{fmt(state.earned_today)}</b> / {fmt(state.cap)} monedas hoy</span>
           </div>
         )}
@@ -233,7 +237,11 @@ export default function Ramen({ onExit }) {
               <li>Cuando el cuenco está completo, sale solo. Un ingrediente de más, o un cuenco que llega al final de la cinta, es un fallo.</li>
             </ul>
             <p className="ct-muted">{BOWLS} cuencos por turno, o hasta {MISTAKES} fallos. Cada cuenco paga 5 monedas, y la racha suma propina: +2 desde el 6.º seguido, hasta +10. Con racha, la cinta va más rápido.</p>
-            <button type="button" className="ct-buy" onClick={start} disabled={busy}>Abrir el puesto</button>
+            <p className="ct-muted"><b>Modo infinito:</b> sin límite de cuencos, solo acaba con {MISTAKES} fallos. Paga un {Math.round((1 - rate) * 100)} % menos, y tus cuencos entran en el ranking de la semana.</p>
+            <div className="cv-row">
+              <button type="button" className="ct-buy" onClick={() => start("normal")} disabled={busy}>Abrir el puesto</button>
+              <button type="button" className="ct-buy rm-endless" onClick={() => start("infinito")} disabled={busy}>Modo infinito</button>
+            </div>
             <small className="ct-muted">{left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas en el puesto.` : "Hoy ya ganaste el máximo de monedas en el puesto, pero puedes seguir cocinando por tu récord."}</small>
           </section>
         )}
@@ -244,20 +252,25 @@ export default function Ramen({ onExit }) {
               <><h2>Algo falló</h2><p className="ct-muted">{end.error}</p></>
             ) : (
               <>
-                <span className="cv-sign">{end.bowls >= BOWLS ? "¡Turno completo!" : end.mistakes >= MISTAKES ? "Demasiados fallos" : "Turno terminado"}</span>
+                <span className="cv-sign">{end.mode === "infinito" ? "Modo infinito" : end.bowls >= BOWLS ? "¡Turno completo!" : end.mistakes >= MISTAKES ? "Demasiados fallos" : "Turno terminado"}</span>
                 <h2>{end.bowls} {end.bowls === 1 ? "cuenco servido" : "cuencos servidos"}</h2>
                 <p className="ct-muted">{end.mistakes} {end.mistakes === 1 ? "fallo" : "fallos"} · {fmt(end.earned)} monedas ganadas en el turno</p>
                 <p className="cv-coins">{end.coins > 0 ? `+${fmt(end.coins)} ${end.coins === 1 ? "moneda" : "monedas"}` : end.earned_today >= end.cap ? "Hoy ya llegaste al máximo de monedas del puesto." : "Sin monedas esta vez."}</p>
-                {end.new_best && end.earned > 0 && <p className="cv-best">¡Tu mejor turno!</p>}
+                {end.mode === "infinito"
+                  ? (end.top_of_week ? <p className="cv-best">¡Vas primero esta semana!</p> : end.new_best && end.bowls > 0 && <p className="cv-best">¡Tu récord en infinito!</p>)
+                  : end.new_best && end.earned > 0 && <p className="cv-best">¡Tu mejor turno!</p>}
               </>
             )}
             <div className="cv-row">
-              <button type="button" className="ct-buy" onClick={start} disabled={busy}>Otro turno</button>
+              <button type="button" className="ct-buy" onClick={() => start(end.mode || "normal")} disabled={busy}>Otro turno</button>
+              {end.mode !== "infinito" && <button type="button" className="ct-buy rm-endless" onClick={() => start("infinito")} disabled={busy}>Modo infinito</button>}
               <button type="button" className="cv-off" onClick={onExit}>Volver a la Plaza</button>
             </div>
           </section>
         )}
       </div>
+
+      {phase !== "play" && <WeekRanking state={state} me={me} unit="cuencos" empty="Nadie ha jugado al modo infinito esta semana. ¡Sé el primero!" />}
     </div>
   );
 }
@@ -275,7 +288,7 @@ function Order({ hud, className }) {
         })}
       </ul>
       <div className="rm-stats">
-        <span><b>{hud.made}/{BOWLS}</b>Cuencos</span>
+        <span><b>{hud.endless ? hud.made : `${hud.made}/${BOWLS}`}</b>Cuencos</span>
         <span><b>{hud.miss}/{MISTAKES}</b>Fallos</span>
         <span><b className="rm-coins">{hud.coins}</b>Monedas</span>
       </div>
@@ -284,7 +297,7 @@ function Order({ hud, className }) {
 }
 
 function hudOf(G) {
-  return { made: G.made, miss: G.miss, coins: coins(G.log), streak: G.streak, tip: tipOf(G.streak), order: G.bowl.order,
+  return { made: G.made, miss: G.miss, endless: G.endless, coins: G.endless ? Math.floor(coins(G.log) * ENDLESS_RATE) : coins(G.log), streak: G.streak, tip: tipOf(G.streak), order: G.bowl.order,
     items: [...G.bowl.items] };
 }
 
@@ -309,7 +322,8 @@ function serve(G) {
   const got = 5 + tipOf(G.streak);
   G.log += "O"; G.made += 1; G.streak += 1;
   ramenSfx.serve(got - 5);
-  popup(G, got > 5 ? `+${got} (propina)` : `+${got}`, G.bowl.x, BY - 30, "#ffd34d");
+  const shown = G.endless ? String(Math.round(got * ENDLESS_RATE * 10) / 10).replace(".", ",") : got;
+  popup(G, got > 5 ? `+${shown} (propina)` : `+${shown}`, G.bowl.x, BY - 30, "#ffd34d");
   G.leaving.push({ ...G.bowl, how: "served", t: 0 });
   next(G);
 }
@@ -323,7 +337,7 @@ function miss(G, why, fell = false) {
 }
 
 function next(G) {
-  if (G.made >= BOWLS || G.miss >= MISTAKES) { G.over = true; G.bowl = { ...newBowl(G), x: -999 }; return; }
+  if ((!G.endless && G.made >= BOWLS) || G.miss >= MISTAKES) { G.over = true; G.bowl = { ...newBowl(G), x: -999 }; return; }
   G.bowl = newBowl(G);
 }
 

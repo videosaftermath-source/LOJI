@@ -3,7 +3,8 @@ import { api } from "../../api.js";
 import { goReal, useImmersive } from "../../immersive.js";
 import { sacksSfx } from "../../sound.js";
 import { sheetOf } from "./engine.js";
-import { CARRY, CART_BONUS, CARTS, GOALS, LANDS, LEVELS, LIVES, NAMES, PEACH_CARTS, PER_SACK, RUSH, coins, rng } from "./sacks.js";
+import { CARRY, CART_BONUS, CARTS, ENDLESS_RATE, GOALS, LANDS, LEVELS, LIVES, NAMES, PER_SACK, RUSH, coins, hasPeach, lv, rng } from "./sacks.js";
+import WeekRanking from "./WeekRanking.jsx";
 import "../staff/staff.css";
 import "../city/city.css";
 import "./plaza.css";
@@ -119,13 +120,14 @@ export default function Sacks({ me, onExit }) {
   const onMove = (e) => { if (e.pointerType === "mouse" || e.buttons) aim(e); };
   const onUp = (e) => { if (e.pointerType !== "mouse" && game.current) game.current.target = null; };
 
-  async function start() {
+  async function start(mode = "normal") {
     goReal();
     if (busy) return;
     setBusy(true); setEnd(null);
     try {
-      const r = await api("/plaza/sacks/start", { method: "POST", body: {} });
+      const r = await api("/plaza/sacks/start", { method: "POST", body: { mode } });
       game.current = newGame(r.seed, r.game);
+      game.current.endless = r.mode === "infinito";
       game.current.per = state?.per_sack ?? PER_SACK;
       game.current.bonus = state?.cart_bonus ?? CART_BONUS;
       game.current.goals = state?.goals ?? GOALS;
@@ -143,7 +145,8 @@ export default function Sacks({ me, onExit }) {
     try {
       const r = await api("/plaza/sacks/finish", { method: "POST", body: { game: G.id, log: G.log } });
       setEnd(r);
-      setState((s) => ({ ...s, best: r.best, earned_today: r.earned_today, balance: r.balance }));
+      setState((s) => ({ ...s, best: r.best, endless_best: r.endless_best, earned_today: r.earned_today, balance: r.balance,
+        ...(r.ranking ? { ranking: r.ranking, week_best: r.week_best ? r.sacks : s.week_best } : {}) }));
     } catch (e) { setEnd({ error: e.message }); }
     setPhase("end");
     game.current = null;
@@ -172,6 +175,7 @@ export default function Sacks({ me, onExit }) {
         {state && (
           <div className="ct-stats">
             <span className="sx-stat"><b>{fmt(state.best)}</b> tu mejor partida</span>
+            <span className="sx-stat"><b>{fmt(state.endless_best || 0)}</b> sacos en infinito</span>
             <span className="sx-stat"><b>{fmt(state.earned_today)}</b> / {fmt(state.cap)} monedas hoy</span>
           </div>
         )}
@@ -211,7 +215,11 @@ export default function Sacks({ me, onExit }) {
               <li>Muévete con <kbd>←</kbd> <kbd>→</kbd>, el ratón o el dedo.</li>
             </ul>
             <p className="ct-muted">{CARTS} carretas y {LIVES} vidas. Cada saco paga {fmtPer(per)} {per === 1 ? "moneda" : "monedas"} (redondeado hacia abajo), y cada carreta descargada suma un premio que crece: {bonus.join(", ")}. Una partida completa paga <b>{fmt(full)} monedas</b>.</p>
-            <button type="button" className="ct-buy" onClick={start} disabled={busy}>Empezar</button>
+            <p className="ct-muted"><b>Modo infinito:</b> después de la quinta carreta siguen llegando, cada una como la quinta, con un melocotón cada tres. Solo acaba sin vidas. Paga un {Math.round((1 - (state.endless_rate ?? ENDLESS_RATE)) * 100)} % menos, y tus sacos entran en el ranking de la semana.</p>
+            <div className="cv-row">
+              <button type="button" className="ct-buy" onClick={() => start("normal")} disabled={busy}>Empezar</button>
+              <button type="button" className="ct-buy rm-endless" onClick={() => start("infinito")} disabled={busy}>Modo infinito</button>
+            </div>
             <small className="ct-muted">{left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas aquí.` : "Hoy ya ganaste el máximo de monedas aquí, pero puedes seguir jugando por tu récord."}</small>
           </section>
         )}
@@ -222,20 +230,25 @@ export default function Sacks({ me, onExit }) {
               <><h2>Algo falló</h2><p className="ct-muted">{end.error}</p></>
             ) : (
               <>
-                <span className="cv-sign">{end.won ? "¡Todas las carretas!" : "Fin de la partida"}</span>
+                <span className="cv-sign">{end.mode === "infinito" ? "Modo infinito" : end.won ? "¡Todas las carretas!" : "Fin de la partida"}</span>
                 <h2>{end.sacks} {end.sacks === 1 ? "saco" : "sacos"} en la estantería</h2>
                 <p className="ct-muted">{end.carts} {end.carts === 1 ? "carreta descargada" : "carretas descargadas"} · {fmt(end.earned)} monedas ganadas</p>
                 <p className="cv-coins">{end.coins > 0 ? `+${fmt(end.coins)} ${end.coins === 1 ? "moneda" : "monedas"}` : end.earned_today >= end.cap ? "Hoy ya llegaste al máximo de monedas aquí." : "Sin monedas esta vez."}</p>
-                {end.new_best && end.earned > 0 && <p className="cv-best">¡Tu mejor partida!</p>}
+                {end.mode === "infinito"
+                  ? (end.top_of_week ? <p className="cv-best">¡Vas primero esta semana!</p> : end.new_best && end.sacks > 0 && <p className="cv-best">¡Tu récord en infinito!</p>)
+                  : end.new_best && end.earned > 0 && <p className="cv-best">¡Tu mejor partida!</p>}
               </>
             )}
             <div className="cv-row">
-              <button type="button" className="ct-buy" onClick={start} disabled={busy}>Otra partida</button>
+              <button type="button" className="ct-buy" onClick={() => start(end.mode || "normal")} disabled={busy}>Otra partida</button>
+              {end.mode !== "infinito" && <button type="button" className="ct-buy rm-endless" onClick={() => start("infinito")} disabled={busy}>Modo infinito</button>}
               <button type="button" className="cv-off" onClick={onExit}>Volver a la Casa de té</button>
             </div>
           </section>
         )}
       </div>
+
+      {phase !== "play" && <WeekRanking state={state} me={me} unit="sacos" empty="Nadie ha jugado al modo infinito esta semana. ¡Sé el primero!" />}
     </div>
   );
 }
@@ -245,7 +258,7 @@ function Hud({ hud }) {
   return (
     <div className="sk-hud" aria-live="polite">
       <span className="sk-lives" title="Vidas">{"♥".repeat(Math.max(0, hud.lives))}</span>
-      <span><b>{Math.min(hud.cart + 1, CARTS)}</b>/{CARTS} carreta</span>
+      {hud.endless ? <span>carreta <b>{hud.cart + 1}</b></span> : <span><b>{Math.min(hud.cart + 1, CARTS)}</b>/{CARTS} carreta</span>}
       <span><b>{hud.shelf}</b>/{hud.goal} sacos</span>
       <span className="sk-coins"><b>{hud.coins}</b> monedas</span>
     </div>
@@ -253,7 +266,7 @@ function Hud({ hud }) {
 }
 
 function hudOf(G, pay) {
-  return { lives: G.lives, cart: G.cart, shelf: G.shelf, goal: goalOf(G), stack: G.stack, coins: coins(G.log, pay) };
+  return { lives: G.lives, cart: G.cart, endless: G.endless, shelf: G.shelf, goal: goalOf(G), stack: G.stack, coins: coins(G.log, pay, G.endless) };
 }
 
 // ---------------- the rules ----------------
@@ -276,9 +289,9 @@ const BODY = 8;                                     // your body, from its middl
 const reach = (G) => (G.stack ? 15 : 10);           // your head or your stack: catching is a little generous
 
 function throwOne(G, delay = 0) {
-  const L = LEVELS[G.cart];
+  const L = LEVELS[lv(G.cart)];
   let kind = "sack";
-  if (PEACH_CARTS.includes(G.cart) && !G.peach && G.shelf >= 8) { kind = "melocoton"; G.peach = true; }
+  if (hasPeach(G.cart, G.endless) && !G.peach && G.shelf >= 8) { kind = "melocoton"; G.peach = true; }
   else if (L.dodge.length && G.rand() < L.odds && G.thrown > 1) kind = L.dodge[Math.floor(G.rand() * L.dodge.length)];
   const [a, b] = LANDS[kind];
   const tx = a + G.rand() * (b - a);
@@ -343,13 +356,13 @@ function step(G, dt) {
       G.flying.push({ x: G.x, y: HEAD + 8 - G.stack * SACK_H, t: 0 });
       popup(G, `+${fmtPer(G.per ?? PER_SACK)}`, SHELF.x + 6, SHELF.y - 10, "#ffd34d");
       if (G.shelf >= goalOf(G)) {
-        const bonus = (G.bonus ?? CART_BONUS)[G.cart];
+        const bonus = (G.bonus ?? CART_BONUS)[lv(G.cart)];
         G.log += "C"; G.cart += 1; G.shelf = 0; G.stack = 0; G.items = []; G.peach = false;
         sacksSfx.cart();
         burst(G, SHELF.x + 10, SHELF.y, 26, SPARK, { up: 90, spread: 70, life: 1.1 });
         popup(G, `+${bonus}`, SHELF.x + 20, SHELF.y - 24, "#ffd34d");
-        if (G.cart >= CARTS) { G.over = true; G.banner = { text: "¡Todas las carretas!", t: 0 }; return; }
-        G.banner = { text: `¡Carreta descargada! +${bonus}`, sub: `Carreta ${G.cart + 1}: premio +${(G.bonus ?? CART_BONUS)[G.cart]}`, t: 0 };
+        if (G.cart >= CARTS && !G.endless) { G.over = true; G.banner = { text: "¡Todas las carretas!", t: 0 }; return; }
+        G.banner = { text: `¡Carreta descargada! +${bonus}`, sub: `Carreta ${G.cart + 1}: premio +${(G.bonus ?? CART_BONUS)[lv(G.cart)]}`, t: 0 };
         G.pause = 2.2; G.next = 0.6;
       }
     }
@@ -360,7 +373,7 @@ function step(G, dt) {
   else {
     G.next -= dt;
     if (G.next <= 0) {
-      const L = LEVELS[G.cart];
+      const L = LEVELS[lv(G.cart)];
       throwOne(G);
       if (G.thrown > 3 && G.rand() < L.double) throwOne(G, 0.18 + G.rand() * 0.2); // two at once, one just after the other
       G.next = L.every * (1 - RUSH * (G.shelf / goalOf(G))) * (0.8 + G.rand() * 0.4);

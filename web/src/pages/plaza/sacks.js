@@ -30,11 +30,19 @@ export const PER_SACK = 0.5;
 export const CART_BONUS = [10, 20, 30, 40, 50];
 export const MAX_COINS = Math.floor(GOALS.reduce((a, b) => a + b, 0) * PER_SACK) + CART_BONUS.reduce((a, b) => a + b, 0);
 // the server's numbers when it gave them (state), these otherwise
-export function coins(log, pay) {
+// (the endless mode: carts after the fifth pay like the fifth, and the whole pays ENDLESS_RATE of it)
+export function coins(log, pay, endless = false) {
   const per = pay?.per_sack ?? PER_SACK, bonus = pay?.cart_bonus ?? CART_BONUS;
-  const carts = Math.min(count(log, "C"), CARTS);
-  return Math.floor(count(log, "B") * per) + bonus.slice(0, carts).reduce((a, b) => a + b, 0);
+  const carts = endless ? count(log, "C") : Math.min(count(log, "C"), CARTS);
+  let full = Math.floor(count(log, "B") * per);
+  for (let i = 0; i < carts; i++) full += bonus[lv(i)];
+  return endless ? Math.floor(full * (pay?.endless_rate ?? ENDLESS_RATE)) : full;
 }
+
+// the endless mode (core/city/endless.py): past the fifth, every cart is like the fifth, and a peach every third
+export const ENDLESS_RATE = 0.7;
+export const lv = (cart) => Math.min(cart, CARTS - 1);
+export const hasPeach = (cart, endless) => PEACH_CARTS.includes(cart) || (endless && cart % 3 === 2);
 
 export const count = (s, c) => s.split(c).length - 1;
 
