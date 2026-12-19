@@ -95,3 +95,48 @@ export function SceneLoader({ label, ready, onDone }) {
     document.body,
   );
 }
+
+// The start screen of a minigame (the ramen stall, Atrapabolsas), in the same blue light as SceneLoader, which fades
+// away on top of it: the game's name and picture, how to play, «Jugar» and «Modo infinito», and the week's top three.
+export function GameStart({ eyebrow, title, em, art, how, note, endless, left, stats, ranking, unit, me, busy, onPlay, onEndless, onBack, back }) {
+  const [rules, setRules] = useState(false);
+  const top = (ranking || []).slice(0, 3);
+  return createPortal(
+    <div className="ld ld-scene gs" role="dialog" aria-modal="true" aria-label={`${title} ${em}`}>
+      <div className="ld-rings" aria-hidden="true" />
+      <div className="gs-card">
+        <span className="gs-eyebrow">{eyebrow}</span>
+        <h1 className="gs-title">{title}<em>{em}</em></h1>
+        <div className="gs-art" style={{ backgroundImage: `url(${art})` }} aria-hidden="true" />
+        {stats && <div className="gs-stats">{stats.map(([v, l]) => <span key={l}><b>{v}</b>{l}</span>)}</div>}
+        <div className="gs-buttons">
+          <button type="button" className="gs-play" onClick={onPlay} disabled={busy}>Jugar</button>
+          <button type="button" className="gs-endless" onClick={onEndless} disabled={busy}>Modo infinito</button>
+        </div>
+        <small className="gs-left">{left}</small>
+        <div className="gs-links">
+          <button type="button" className="gs-link" onClick={() => setRules((v) => !v)} aria-expanded={rules}>{rules ? "Ocultar instrucciones" : "Cómo se juega"}</button>
+          <button type="button" className="gs-link" onClick={onBack}>← {back}</button>
+        </div>
+        {rules && (
+          <div className="gs-rules">
+            <ul>{how.map((h, i) => <li key={i}>{h}</li>)}</ul>
+            <p>{note}</p>
+            <p><b>Modo infinito:</b> {endless}</p>
+          </div>
+        )}
+        <div className="gs-top">
+          <b>Top de la semana · infinito</b>
+          {top.length ? (
+            <ol>{top.map((r, i) => (
+              <li key={r.id} className={me && String(r.id) === String(me.id) ? "me" : ""}>
+                <span>{["🥇", "🥈", "🥉"][i]}</span><span className="gs-name">{r.name}</span><b>{r.score.toLocaleString("es-ES")} {unit}</b>
+              </li>))}
+            </ol>
+          ) : <small>Nadie todavía esta semana. ¡Sé el primero!</small>}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
