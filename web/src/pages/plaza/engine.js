@@ -7,6 +7,11 @@ export const SPEED = 70; // map px per second
 
 // A walkable map: the Plaza (core/city/plaza.py) or a room behind one of its doors, like the Casa de té
 // (core/city/tearoom.py, in /plaza/te/). Rooms may have NPCs standing in them, each with its mini sheet.
+// Christmas: the snowy Plaza (web/public/plaza/navidad, painted over the usual one, same streets and doors) until
+// 5 January 2027, then the usual Plaza again by itself. The date is the one on the visitor's own clock.
+export const XMAS_UNTIL = new Date(2027, 0, 5);
+export const plazaDir = (now = new Date()) => (now < XMAS_UNTIL ? "/plaza/navidad" : "/plaza");
+
 export async function loadMap(dir = "/plaza", file = "plaza.json") {
   const data = await (await fetch(`${dir}/${file}`)).json();
   const raw = Uint8Array.from(atob(data.walk), (c) => c.charCodeAt(0));
