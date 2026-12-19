@@ -304,3 +304,15 @@ def test_removing_a_bonus_with_one():
     M.b, M.role, M.x = Builder, N(values=[N(id=2, mention="<@&2>")]), N(value="1")
     run(M.on_submit(N()))
     assert Builder.d["bonuses"] == [{"role": 3, "x": 1.5}] and "Sin bonus" in Notes[-1]
+
+
+def test_one_of_the_required_roles_is_enough():
+    assert G.Eligible({2}, [1, 2], [], any_=True) == (True, "")
+    Ok, Why = G.Eligible({3}, [1, 2], [], any_=True)
+    assert not Ok and "<@&1> o <@&2>" in Why
+    # a blocked role still keeps you out
+    assert not G.Eligible({2, 9}, [1, 2], [9], any_=True)[0]
+    # with no required roles, anyone can join
+    assert G.Eligible(set(), [], [], any_=True)[0]
+    assert G.Required({"required": [1, 2], "required_any": True}) == "uno de <@&1> o <@&2>"
+    assert G.Required({"required": [1, 2]}) == "<@&1>, <@&2>"

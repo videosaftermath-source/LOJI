@@ -196,6 +196,7 @@ class Prizes:
             "prize": Prize, "description": Description, "duration_text": "1d", "ends_at": Ends, "winners": Winners, "cost": Cost,
             "json": await self.Json(body.get("json")), "banner": Banner, "color": Color if Color.startswith("#") else f"#{Color}",
             "ping": self.Ping(G_, body.get("ping")), "required": Ids(body.get("required"), G.MAX_ROLES, "necesitan", G_),
+            "required_any": bool(body.get("required_any")),
             "blocked": Ids(body.get("blocked"), G.MAX_ROLES, "no pueden", G_), "bonuses": Bonuses,
             "channel": self.Channel(G_, body.get("channel"), "el canal del sorteo"), "phrase": str(body.get("phrase") or "") or random.choice(G.PHRASES),
             "conditions": Conditions, "min_account_days": Account, "min_member_days": Joined, "claim_hours": Claim,
@@ -207,7 +208,7 @@ class Prizes:
         """A giveaway as the cog would store it (for the preview)."""
         return {"_id": "PREVIEW0", "guild_id": self.guild().id, "channel_id": d["channel"], "host": member.id, "prize": d["prize"],
                 "description": d["description"], "winners_count": d["winners"], "status": "active", "ends_at": d["ends_at"],
-                "winners": [], **{K: d[K] for K in ("cost", "required", "blocked", "bonuses", "json", "banner", "color", "phrase", "conditions",
+                "winners": [], **{K: d[K] for K in ("cost", "required", "required_any", "blocked", "bonuses", "json", "banner", "color", "phrase", "conditions",
                                                     "min_account_days", "min_member_days", "claim_hours", "auto_coins", "auto_role",
                                                     "auto_role_days", "auto_vip", "auto_vip_days", "manual_prize", "secret_prizes")}}
 

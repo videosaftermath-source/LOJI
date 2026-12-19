@@ -5,7 +5,7 @@ Para el staff con el permiso **Gestionar eventos** (o Gestionar servidor / admin
 ## Crear: `/sorteo crear`
 Abre un constructor privado:
 - **Premio y tiempo:** premio, descripción, duración (`1d 2h`, `90m`, `3 días`…, de 1 minuto a 60 días), ganadores (1–20) y entrada en monedas (0 = gratis).
-- **Roles que necesitan:** hay que tener **todos**.
+- **Roles que necesitan:** por defecto hay que tener **todos**. Si eliges «Basta con uno» (en la web, debajo de los roles; en `/sorteo crear`, dentro de «Requisitos extra»), con tener cualquiera de ellos se puede participar.
 - **Roles que NO pueden participar.**
 - **Más suerte para un rol:** por ejemplo Boosters **x1.2**. Si alguien tiene varios, cuenta **el más alto**; no se suman.
 - **Guardar bonus por defecto:** los próximos sorteos empiezan con esos bonus, ese color y ese banner.
