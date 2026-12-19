@@ -7,7 +7,7 @@ import { BUZZ, buzz } from "../../buzz.js";
 import { goReal, useImmersive } from "../../immersive.js";
 import { install, useInstall } from "../../install.js";
 import { useNight } from "../city/daylight.js";
-import { MINI, findPath, frame, goTo, loadMap, person, picOf, sheetOf, step, wrap } from "./engine.js";
+import { MINI, findPath, frame, goTo, loadMap, person, plazaDir, picOf, sheetOf, step, wrap } from "./engine.js";
 import "../staff/staff.css";
 import "../city/city.css";
 import Fishing from "./Fishing.jsx";
@@ -108,7 +108,7 @@ export default function Plaza() {
   useEffect(() => {
     let dead = false;
     loadPets().catch(() => {}); // the pets are an extra: the Plaza opens without them
-    Promise.all([api("/plaza/me"), loadMap()])
+    Promise.all([api("/plaza/me"), loadMap(plazaDir())])
       .then(([m, data]) => { if (!dead) { setMe(m); setPlaza(data); setChatOn(m.chat || { on: false }); } })
       .catch((e) => !dead && setError(e.message || "No se pudo abrir la Plaza."));
     return () => { dead = true; };
