@@ -5,6 +5,7 @@ import { sacksSfx } from "../../sound.js";
 import { sheetOf } from "./engine.js";
 import { CARRY, CART_BONUS, CARTS, ENDLESS_RATE, GOALS, LANDS, LEVELS, LIVES, NAMES, PER_SACK, RUSH, coins, hasPeach, lv, rng } from "./sacks.js";
 import WeekRanking from "./WeekRanking.jsx";
+import { GameStart } from "./Loading.jsx";
 import "../staff/staff.css";
 import "../city/city.css";
 import "./plaza.css";
@@ -206,22 +207,16 @@ export default function Sacks({ me, onExit }) {
         )}
 
         {phase === "lobby" && state && (
-          <section className="cv-panel sk-panel">
-            <h2>Descarga la carreta de té</h2>
-            <ul className="cv-how">
-              <li>La carreta lanza sacos de té. Ponte debajo para atraparlos: los llevas en la cabeza, <b>hasta {CARRY}</b>. Con uno más, te caes.</li>
-              <li>Llévalos a la estantería de la izquierda. Con la estantería llena, llega la siguiente carreta: <b>{goals.join(", ")} sacos</b>, carreta a carreta.</li>
-              <li>Esquiva lo demás: teteras de hierro, jarrones y bonsáis caen por todo el patio. Cada carreta lanza más rápido, a veces dos cosas a la vez: con 5 sacos encima, esquiva también los sacos. En la tercera carreta sale un melocotón que te devuelve una vida (solo uno por partida).</li>
-              <li>Muévete con <kbd>←</kbd> <kbd>→</kbd>, el ratón o el dedo.</li>
-            </ul>
-            <p className="ct-muted">{CARTS} carretas y {LIVES} vidas. Cada saco paga {fmtPer(per)} {per === 1 ? "moneda" : "monedas"} (redondeado hacia abajo), y cada carreta descargada suma un premio que crece: {bonus.join(", ")}. Una partida completa paga <b>{fmt(full)} monedas</b>.</p>
-            <p className="ct-muted"><b>Modo infinito:</b> después de la quinta carreta siguen llegando, cada una como la quinta, con un melocotón cada tres. Solo acaba sin vidas. Paga un {Math.round((1 - (state.endless_rate ?? ENDLESS_RATE)) * 100)} % menos, y tus sacos entran en el ranking de la semana.</p>
-            <div className="cv-row">
-              <button type="button" className="ct-buy" onClick={() => start("normal")} disabled={busy}>Empezar</button>
-              <button type="button" className="ct-buy rm-endless" onClick={() => start("infinito")} disabled={busy}>Modo infinito</button>
-            </div>
-            <small className="ct-muted">{left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas aquí.` : "Hoy ya ganaste el máximo de monedas aquí, pero puedes seguir jugando por tu récord."}</small>
-          </section>
+          <GameStart title="Atrapa bolsas" poster="/plaza/portadas/sacos.webp" back="Casa de té" onBack={onExit}
+            busy={busy} spots={[["¡A jugar!", [73.44, 71.43, 20.09, 8.2], () => start("normal")], ["Modo infinito", [73.44, 81.61, 20.09, 8.6], () => start("infinito")]]} ranking={state.ranking} unit="sacos" me={me}
+            stats={[[fmt(state.best), "tu mejor partida"], [fmt(state.endless_best || 0), "sacos en infinito"], [`${fmt(state.earned_today)}/${fmt(state.cap)}`, "monedas hoy"]]}
+            left={left > 0 ? `Hoy aún puedes ganar ${fmt(left)} monedas aquí.` : "Hoy ya ganaste el máximo de monedas aquí, pero puedes seguir jugando por tu récord."}
+            how={[`La carreta lanza sacos de té. Ponte debajo para atraparlos: los llevas en la cabeza, hasta ${CARRY}. Con uno más, te caes.`,
+              `Llévalos a la estantería de la izquierda. Con la estantería llena, llega la siguiente carreta: ${goals.join(", ")} sacos, carreta a carreta.`,
+              "Esquiva lo demás: teteras de hierro, jarrones y bonsáis. Cada carreta lanza más rápido. En la tercera sale un melocotón que te devuelve una vida.",
+              "Muévete con ← →, el ratón o el dedo."]}
+            note={`${CARTS} carretas y ${LIVES} vidas. Cada saco paga ${fmtPer(per)} ${per === 1 ? "moneda" : "monedas"} (redondeado hacia abajo), y cada carreta descargada suma un premio que crece: ${bonus.join(", ")}. Una partida completa paga ${fmt(full)} monedas.`}
+            endless={`después de la quinta carreta siguen llegando, cada una como la quinta, con un melocotón cada tres. Solo acaba sin vidas. Paga un ${Math.round((1 - (state.endless_rate ?? ENDLESS_RATE)) * 100)} % menos, y tus sacos entran en el ranking de la semana.`} />
         )}
 
         {phase === "end" && end && (
@@ -242,13 +237,14 @@ export default function Sacks({ me, onExit }) {
             <div className="cv-row">
               <button type="button" className="ct-buy" onClick={() => start(end.mode || "normal")} disabled={busy}>Otra partida</button>
               {end.mode !== "infinito" && <button type="button" className="ct-buy rm-endless" onClick={() => start("infinito")} disabled={busy}>Modo infinito</button>}
+              <button type="button" className="cv-off" onClick={() => { setEnd(null); setPhase("lobby"); }}>Menú</button>
               <button type="button" className="cv-off" onClick={onExit}>Volver a la Casa de té</button>
             </div>
           </section>
         )}
       </div>
 
-      {phase !== "play" && <WeekRanking state={state} me={me} unit="sacos" empty="Nadie ha jugado al modo infinito esta semana. ¡Sé el primero!" />}
+      {phase === "end" && <WeekRanking state={state} me={me} unit="sacos" empty="Nadie ha jugado al modo infinito esta semana. ¡Sé el primero!" />}
     </div>
   );
 }
