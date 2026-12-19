@@ -13,6 +13,7 @@ export const SHORT = { blanco: "Blanco", soja: "Soja", picante: "Picante" };
 export const BOWLS = 40;      // a full shift
 export const MISTAKES = 5;    // the shift ends at this many
 export const PER_BOWL = 5;
+export const ENDLESS_RATE = 0.7; // the endless mode pays 30% less (core/city/endless.py)
 export const BOWL_MIN = 1.6;  // seconds before a new bowl takes ingredients (the server checks 1.5 a bowl)
 
 // the same as Coins in core/city/ramen.py

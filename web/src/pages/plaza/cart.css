@@ -72,3 +72,9 @@
 .cv-pos { color: var(--sx-dim); font-variant-numeric: tabular-nums; text-align: right; }
 .cv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sx-ink); }
 .cv-rank li b { color: #ffd88a; font-variant-numeric: tabular-nums; }
+
+/* the endless mode's button (ramen stall and Atrapabolsas), next to the normal one */
+.cv-panel .ct-buy.rm-endless { color: #fff4ec; background: linear-gradient(180deg, #e0483a, #a3221b); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 12px 26px -14px #d4352b; }
+@media (hover: hover) {
+  .cv-panel .ct-buy.rm-endless:hover { background: linear-gradient(180deg, #ea5a4b, #b42a22); color: #fff; }
+}

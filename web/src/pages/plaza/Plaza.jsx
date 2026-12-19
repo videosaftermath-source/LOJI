@@ -450,7 +450,7 @@ export default function Plaza() {
         onDone={() => setPassing((p) => (p?.key === passing.key ? null : p))} />
     )}
     {scene === "vias" && <Cart me={me} onExit={leaveScene} />}
-    {scene === "ramen" && <Ramen onExit={leaveScene} />}
+    {scene === "ramen" && <Ramen me={me} onExit={leaveScene} />}
     {scene === "sacos" && <Sacks me={me} onExit={leaveScene} />}
     <div className={`sx ct pz${full ? " pz-full" : ""}`} style={scene === "plaza" || ROOMS[scene] ? undefined : { display: "none" }}>
       {!full && <header className="ct-head">
