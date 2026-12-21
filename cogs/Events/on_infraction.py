@@ -11,6 +11,7 @@ from core.bot.CustomEmbed import DisplayEmbed
 from core.bot.Variables import Variables
 from core.bot.emojis import Emojis
 from core.bot.permissions import premium
+from core.staff.termination import Ids, IsTermination, StaffRoleIds, ToRemove
 from datamodels.Infractions import InfractionItem
 
 logger = logging.getLogger(__name__)
@@ -331,9 +332,13 @@ class on_infractions(commands.Cog):
         config: dict,
         Infraction: dict,
     ):
-        if not data:
-            return {}
         Actions = {}
+        if IsTermination((Infraction or {}).get("action")):
+            Removed = await self.Terminate(staff, manager, config)
+            if Removed:
+                Actions["RemovedRoles"] = Removed
+        if not data:
+            return Actions
         try:
             channel = False
             if data.get("givenroles"):
@@ -363,6 +368,7 @@ class on_infractions(commands.Cog):
                 )
 
             if data.get("removedroles"):
+                Already = set(Actions.get("RemovedRoles") or [])
                 roles = [
                     discord.utils.get(staff.guild.roles, id=role)
                     for role in data.get("removedroles")
@@ -376,7 +382,7 @@ class on_infractions(commands.Cog):
                         )
                     except (discord.Forbidden, discord.HTTPException, discord.NotFound):
                         pass
-                    Actions["RemovedRoles"] = [role.id for role in roles]
+                    Actions["RemovedRoles"] = sorted(Already | {role.id for role in roles})
 
             if data.get("staffdatabaseremoval", False) is True:
                 OriginalData = await self.client.db["staff database"].find_one(
@@ -400,6 +406,29 @@ class on_infractions(commands.Cog):
 
         except Exception:
             return Actions
+
+
+    async def Terminate(self, staff: discord.Member, manager: discord.Member, config: dict) -> list[int]:
+        """Termination: every staff role goes, except the medals. Returns what was removed."""
+        from core.mail.config import Mail
+
+        try:
+            MailConfig = await Mail().Get(staff.guild.id)
+        except Exception:
+            MailConfig = {}
+        Panels = await self.client.db["Panels"].find({"guild": staff.guild.id}, {"permissions": 1}).to_list(length=None)
+        Medals = Ids(MailConfig.get("medal_roles"))
+        Top = getattr(staff.guild.me, "top_role", None)
+        Roles = [R for R in ToRemove(staff.roles, StaffRoleIds(config, MailConfig, Panels), Medals)
+                 if not R.managed and (Top is None or R < Top)]
+        if not Roles:
+            return []
+        try:
+            await staff.remove_roles(*Roles, reason=f"Termination por {manager.name}: fuera del staff (las medallas se quedan)")
+        except (discord.Forbidden, discord.HTTPException, discord.NotFound) as e:
+            logger.warning(f"[Termination] Couldn't remove the staff roles of {staff.id}: {e}")
+            return []
+        return [R.id for R in Roles]
 
 
 async def DemotionSystem(

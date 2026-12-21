@@ -36,27 +36,14 @@ def DefaultEmbed(data, staff, manager):
 
 async def PromotionSystem(self, PromotionData, guild, member, manager):
     newId = PromotionData.get("new") or 0
-    prevId = PromotionData.get("previous") or 0
     new = guild.get_role(int(newId)) if newId else None
-    prev = guild.get_role(int(prevId)) if prevId else None
     if new:
         try:
             await member.add_roles(new, reason=f"Promotion initiated by {manager.name}")
         except (discord.Forbidden, discord.HTTPException):
             logging.warning(f"Unable to add new promotion role to {member.name}")
             pass
-    if prev:
-        try:
-            await member.remove_roles(
-                prev, reason=f"Promotion initiated by {manager.name}"
-            )
-
-        except (discord.Forbidden, discord.HTTPException):
-            logging.warning(
-                f"Unable to remove previous promotion role to {member.name}"
-            )
-            pass
-
+    # The previous rank stays: a promotion only adds the new one (the server's choice).
     return await self.db["promotions"].find_one({"_id": PromotionData.get("_id")})
 
 
