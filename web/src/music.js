@@ -1,20 +1,22 @@
 // Background music: one song per section of the website, looping, quiet. On by default; «Música» in the sound panel
 // of the top bar turns it off (and on), apart from the sound effects. The songs live in Workers KV (see worker/index.js).
 // Browsers don't let a page start sound by itself: the music begins with the first tap, click or key.
+import { isXmas } from "./season.js";
 import { musicOn, onSoundChange } from "./sound.js";
 
 const VOLUME = 0.22;
 const FADE = 900; // ms
 
 // Which songs go where: the first section that matches the address. Several songs = one of them at random.
+// A third item is the section's Christmas song instead (see season.js).
 const SECTIONS = [
   [/^\/ciudad\/casa\//, ["jardin-de-los-melocotones"]],
   [/^\/ciudad\/avatar/, ["flores-de-loto"]],
-  [/^\/plaza\/ramen/, ["ramen-rush-hour"]],
-  [/^\/plaza\/vias/, ["high-heat-noodle-rush"]],
+  [/^\/plaza\/ramen/, ["pizzatron-3000"]],
+  [/^\/plaza\/vias/, ["cart-surfer"]],
   [/^\/plaza\/sacos/, ["melodia-del-te"]], // Atrapabolsas, in the Casa de té
-  [/^\/plaza\/te/, ["tienda-de-te"]], // the Casa de té itself (a loop)
-  [/^\/plaza/, ["linternas", "festival-de-la-luna"]],
+  [/^\/plaza\/te/, ["tienda-de-te"], ["holiday-medley"]], // the Casa de té itself (a loop)
+  [/^\/plaza/, ["linternas", "festival-de-la-luna"], ["santas-mix"]],
   [/^\/ciudad/, ["zen", "festival-de-la-luna", "linternas"]],
   [/^\/casino/, ["tres-reyes", "dinastia"]],
   [/^\/gacha/, ["buda-sonriente"]],
@@ -110,7 +112,7 @@ export function musicFor(pathname, guest) {
     const i = SECTIONS.findIndex(([re]) => re.test(pathname));
     if (i < 0) return;
     section = String(i);
-    songs = SECTIONS[i][1];
+    songs = (isXmas() && SECTIONS[i][2]) || SECTIONS[i][1];
   }
   if (wanted?.section === section) return;
   wanted = { section, song: songs[Math.floor(Math.random() * songs.length)] };
