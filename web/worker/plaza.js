@@ -23,7 +23,9 @@
 // Discord channel) and the Worker hands them here with POST /event. See core/city/chat.py.
 
 const EMOTES = new Set(["wave", "❤️", "😂", "😮", "👍", "🎉", "😢", "🔥", "✨"]);
-const SIZE = [1024, 640];
+const SIZE = [1024, 576]; // the Plaza's map (web/public/plaza/plaza.json)
+// where people appear: the same as "spawn" in plaza.json (core/city/plaza_art.py)
+const SPAWN = [[522, 340], [480, 340], [566, 340], [410, 300], [622, 300], [522, 226]];
 const MAX_PEOPLE = 60;
 const BURST = 12; // messages allowed per 4 seconds per person
 const FISH_STATES = new Set(["idle", "wait", "bite", "reel", "off"]);
@@ -81,7 +83,7 @@ export class Plaza {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    const spawn = [[512, 270], [470, 276], [556, 276], [430, 266], [600, 266], [512, 284]][Math.floor(Math.random() * 6)];
+    const spawn = SPAWN[Math.floor(Math.random() * SPAWN.length)];
     const me = { id: who.id, name: String(who.name || "Alguien").slice(0, 40), v: String(who.v || ""), avatar: Url(who.avatar), pet: PetId(who.pet), tea: Tea(who.tea), x: spawn[0], y: spawn[1],
       tx: spawn[0], ty: spawn[1], room: "plaza", ready: true, n: 0, since: Date.now() };
     server.serializeAttachment(me);

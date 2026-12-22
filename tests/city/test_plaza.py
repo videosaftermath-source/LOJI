@@ -1,13 +1,16 @@
 """The Plaza: the map's walk grid, the mini avatars, and what the bot tells the live room about you."""
 
 import io
+import re
 import json
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 from core.city import mini as MN
 from core.city import plaza as P
+from core.city import plaza_art as PA
 from tests.city.test_city import Web
 
 MAP = Path(__file__).resolve().parents[2] / "web" / "public" / "plaza" / "plaza.json"
@@ -18,30 +21,60 @@ def Data():
 
 
 def test_the_map_files_are_up_to_date():
-    # python -m core.city.plaza writes web/public/plaza: what's in git must match the generator
-    P.Build()
-    _, Fresh = P.Package()
-    D = Data()
-    assert D["size"] == [P.W, P.H] and D["cell"] == P.CELL
-    assert Fresh["walk"] == D["walk"] and Fresh["doors"] == D["doors"] and Fresh["spawn"] == D["spawn"]
+    # python -m core.city.plaza_art writes web/public/plaza and web/public/plaza/navidad: what's in git must match
+    for Name, Out in PA.VARIANTS.items():
+        Sheets, Fresh = PA.Package(Name)
+        D = json.loads((Path(Out) / "plaza.json").read_text())
+        assert D == Fresh, Name
+        for File, Im in Sheets.items():
+            On = Image.open(Path(Out) / f"{File}.png")
+            assert On.size == Im.size and np.array_equal(np.array(On.convert("RGBA")), np.array(Im.convert("RGBA"))), (Name, File)
+
+
+def test_the_props_are_cut_from_the_picture():
+    # every pixel of a prop is the pixel of the picture under it, so nothing shows a seam
+    for Name in PA.VARIANTS:
+        Sheets, D = PA.Package(Name)
+        for When in ("day", "night"):
+            G = np.array(Sheets[f"ground_{When}"].convert("RGBA"))
+            S = np.array(Sheets[f"props_{When}"])
+            for Pr in D["props"]:
+                Cut = S[Pr["sy"]:Pr["sy"] + Pr["h"], Pr["sx"]:Pr["sx"] + Pr["w"]]
+                Under = G[Pr["y"]:Pr["y"] + Pr["h"], Pr["x"]:Pr["x"] + Pr["w"]]
+                On = Cut[..., 3] > 0
+                assert On.any() and np.array_equal(Cut[On][:, :3], Under[On][:, :3]), (Name, When, Pr)
 
 
 def test_you_can_walk_where_you_should():
-    D = Data()
-    for X, Y in D["spawn"]:
-        assert P.Walkable(D, X, Y), ("spawn", X, Y)
-    for Door in D["doors"]:
-        assert P.Walkable(D, Door["x"] + Door["w"] // 2, Door["y"] + Door["h"] - 2), Door["label"]
-    for X, Y in D["fishing"]:
-        assert P.Walkable(D, X, Y), ("pier end", X, Y)
-    # the water and the shop fronts are not
-    assert not P.Walkable(D, 512, 630)
-    assert not P.Walkable(D, 512, 100)
+    for Name, Out in PA.VARIANTS.items():
+        D = json.loads((Path(Out) / "plaza.json").read_text())
+        assert D["size"] == [1024, 576]
+        for X, Y in D["spawn"]:
+            assert P.Walkable(D, X, Y), (Name, "spawn", X, Y)
+        for Door in D["doors"]:
+            assert P.Walkable(D, Door["x"] + Door["w"] // 2, Door["y"] + Door["h"] - 2), (Name, Door["label"])
+        for X, Y in D["fishing"]:
+            assert P.Walkable(D, X, Y), (Name, "pier end", X, Y)
+        # the water, the shop fronts and the middle of the fountain (or the tree) are not
+        assert not P.Walkable(D, 512, 560) and not P.Walkable(D, 200, 520)
+        assert not P.Walkable(D, 512, 120) and not P.Walkable(D, 900, 200)
+        assert not P.Walkable(D, 512, 290)
+        # the square and the boardwalk join by their stairs
+        assert P.Walkable(D, 193, 360) and P.Walkable(D, 522, 360) and P.Walkable(D, 865, 360)
+
+
+def test_the_live_room_knows_the_map():
+    # the Worker clamps positions to the map and puts people where the map says
+    Js = (Path(__file__).resolve().parents[2] / "web" / "worker" / "plaza.js").read_text()
+    assert "const SIZE = [1024, 576];" in Js
+    Spawn = re.search(r"const SPAWN = (\[.*?\]\]);", Js).group(1)
+    assert json.loads(Spawn) == PA.SPAWN
 
 
 def test_doors_go_to_real_pages():
-    Pages = {D["to"] for D in Data()["doors"]}
-    assert Pages == {"/ciudad/avatar", "/casino", "/gacha", "/plaza/vias", "/plaza/ramen", "/plaza/te"}
+    for Out in PA.VARIANTS.values():
+        Pages = {D["to"] for D in json.loads((Path(Out) / "plaza.json").read_text())["doors"]}
+        assert Pages == {"/ciudad/avatar", "/casino", "/gacha", "/plaza/vias", "/plaza/ramen", "/plaza/te"}
 
 
 def test_the_tea_house_is_a_room_you_can_walk_in():
