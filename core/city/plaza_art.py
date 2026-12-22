@@ -132,9 +132,11 @@ DOORS = [
 ]
 SPAWN = [[522, 340], [480, 340], [566, 340], [410, 300], [622, 300], [522, 226]]
 FISHING = [[320, 538], [713, 538]]  # the ends of the two piers
-# how much of the map the screen shows: all of it (the picture is drawn at the avatars' scale), so on a computer
-# the camera hardly moves; a phone shows a part, at least as tall as the map
+# how much of the map the screen shows: about all of it (the picture is drawn at the avatars' scale)…
 VIEW = [W, H]
+# …seen 1.75 times closer (the owner chose it among four), so on a computer you see what goes on and the camera
+# follows you; a phone shows a part, at least as tall as the map
+ZOOM = 1.75
 VARIANTS = {"plaza": WEB, "navidad": os.path.join(WEB, "navidad")}
 
 
@@ -234,7 +236,7 @@ def Package(name: str):
         "walk": base64.b64encode(bits.tobytes()).decode(),
         "props": [{"sx": spots[i][0], "sy": spots[i][1], "w": b[2] - b[0], "h": b[3] - b[1], "x": b[0], "y": b[1],
                    "base": base, "overlay": False} for i, (_, b, base) in enumerate(props)],
-        "doors": DOORS, "spawn": SPAWN, "fishing": FISHING, "sea": True, "view": VIEW,
+        "doors": DOORS, "spawn": SPAWN, "fishing": FISHING, "sea": True, "view": VIEW, "zoom": ZOOM,
     }
     return sheets, data
 
