@@ -375,6 +375,9 @@ export default function Plaza() {
       const [vw, vh] = map.view || [480, 320];
       const cover = Math.max(cv.height / map.size[1], cv.width / map.size[0]);
       W.scale = Math.max(map.view ? 1 : 2, Math.round(Math.min(cv.width / vw, cv.height / vh)), Math.ceil(cover - 0.06));
+      // map.zoom: that much closer than the whole width of the map (the Plaza, 1.75), not a whole number: on today's
+      // screens (2 px or more per CSS pixel) the uneven pixels don't show, and the camera follows you
+      if (map.zoom) W.scale = Math.max(W.scale, (cv.width / map.size[0]) * map.zoom);
       W.dpr = dpr;
     };
     resize();

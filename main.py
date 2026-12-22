@@ -176,6 +176,7 @@ class Client(commands.AutoShardedBot):
             "cogs.Modules.tickets",
             "cogs.Modules.ticketprivacy",
             "cogs.Modules.ticketafk",
+            "cogs.Modules.applications",
             "cogs.Modules.staffmanagement",
             "cogs.Modules.embeds",
             "cogs.Modules.announce",
