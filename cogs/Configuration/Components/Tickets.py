@@ -438,7 +438,7 @@ class SingelPanelCustomisation(discord.ui.View):
                 [
                     role
                     for role in interaction.guild.roles
-                    if role.id in custom.get("permissions", [])
+                    if role.id in (custom.get("permissions") or [])
                 ],
             )
         )
@@ -473,7 +473,7 @@ class SingelPanelCustomisation(discord.ui.View):
                 [
                     role
                     for role in interaction.guild.roles
-                    if role.id in custom.get("MentionsOnOpen", [])
+                    if role.id in (custom.get("MentionsOnOpen") or [])
                 ],
             )
         )
@@ -504,7 +504,7 @@ class SingelPanelCustomisation(discord.ui.View):
                 [
                     role
                     for role in interaction.guild.roles
-                    if role.id in custom.get("AccessControl", [])
+                    if role.id in (custom.get("AccessControl") or [])
                 ],
             )
         )
@@ -1359,7 +1359,7 @@ class MentionsOnOpen(discord.ui.RoleSelect):
                 embed=NotYourPanel(), ephemeral=True
             )
 
-        Roles = [role.id for role in self.values] if self.values else None
+        Roles = [role.id for role in self.values] if self.values else []  # [] and not None: it's read as a list
         await interaction.client.db["Panels"].update_one(
             {"guild": interaction.guild.id, "type": "single", "name": self.name},
             {"$set": {"MentionsOnOpen": Roles}},
