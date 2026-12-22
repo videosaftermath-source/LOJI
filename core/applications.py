@@ -99,6 +99,26 @@ def Defaults(guild_id: int) -> dict:
     return {**SETTINGS, **SEEDS.get(guild_id, {})}
 
 
+def TicketKey(text: str):
+    """Ticket ids are 10-letter strings (old Birb ones can be Mongo ObjectIds)."""
+    if len(text) == 24 and all(C in "0123456789abcdef" for C in text):
+        from bson import ObjectId
+
+        return ObjectId(text)
+    return text
+
+
+def RankHolders(members, rank_ids: set[int], role_id: int) -> list:
+    """Who counts for a rank's slots: those whose HIGHEST rank of the staff list is that one (like the staff list
+    shows them). Ranks aren't taken away on promotion, so a moderator still wearing helper isn't a helper."""
+    Out = []
+    for M in members:
+        Mine = [R for R in getattr(M, "roles", []) if R.id in rank_ids or R.id == role_id]
+        if Mine and max(Mine, key=lambda R: R.position).id == role_id:
+            Out.append(M)
+    return Out
+
+
 def FreeSlots(holders: int, slots: int) -> int:
     return max(0, int(slots) - int(holders))
 

@@ -6,7 +6,6 @@ import logging
 from datetime import datetime, timezone
 
 import discord
-from bson import ObjectId
 from discord import app_commands, ui
 from discord.ext import commands, tasks
 
@@ -43,6 +42,21 @@ async def Settings(guild_id: int) -> dict:
 
 def RoleIds(member) -> set[int]:
     return {R.id for R in getattr(member, "roles", [])}
+
+
+async def SlotHolders(guild: discord.Guild, s: dict) -> tuple[discord.Role | None, list]:
+    """The slot rank and who fills it, counted like the staff list (by each member's highest rank in that list)."""
+    Role = guild.get_role(s.get("slot_role") or 0)
+    if not Role:
+        return None, []
+    from core.staff.stafflist import Clean
+
+    Docs = await Db()["Staff List"].find({"guild_id": guild.id}).to_list(length=None)
+    Lists = {Clean(D.get("list")) for D in Docs if D.get("rank") == Role.id}
+    Ranks = {int(D["rank"]) for D in Docs if D.get("rank") and Clean(D.get("list")) in Lists}
+    if not Ranks:  # the rank isn't on any staff list: everyone wearing it counts
+        return Role, list(Role.members)
+    return Role, A.RankHolders(guild.members, Ranks, Role.id)
 
 
 async def Close(client, ticket: dict, reason: str, by):
@@ -113,7 +127,7 @@ async def CardEmbed(guild: discord.Guild, member: discord.Member, ticket: dict, 
 # ---------------- buttons ----------------
 
 
-class AppButton(ui.DynamicItem[ui.Button], template=r"app:(?P<act>send|wait|close|ok|no):(?P<id>[0-9a-f]{24})"):
+class AppButton(ui.DynamicItem[ui.Button], template=r"app:(?P<act>send|wait|close|ok|no):(?P<id>[A-Za-z0-9]{6,24})"):
     LABELS = {
         "send": ("Enviar postulación", "📨", discord.ButtonStyle.green),
         "wait": ("Avísame cuando haya cupo", "🔔", discord.ButtonStyle.blurple),
@@ -134,7 +148,7 @@ class AppButton(ui.DynamicItem[ui.Button], template=r"app:(?P<act>send|wait|clos
     async def callback(self, interaction: discord.Interaction):
         Cog = interaction.client.get_cog("Applications")
         if Cog:
-            await Cog.Press(interaction, self.act, ObjectId(self.ticket_id))
+            await Cog.Press(interaction, self.act, A.TicketKey(self.ticket_id))
 
 
 def Buttons(ticket_id, *acts) -> ui.View:
@@ -263,11 +277,11 @@ class Applications(commands.Cog):
                 return await interaction.response.send_message("Tu postulación ya fue enviada.", ephemeral=True)
         await interaction.response.edit_message(view=None)
         await interaction.followup.send(f"✅ {interaction.user.mention}, **tu solicitud ha sido recibida.**")
-        Role = interaction.guild.get_role(s.get("slot_role") or 0)
-        if Role and A.FreeSlots(len(Role.members), s["slots"]) <= 0:
+        Role, Holders = await SlotHolders(interaction.guild, s)
+        if Role and A.FreeSlots(len(Holders), s["slots"]) <= 0:
             await Db()[TICKETS].update_one({"_id": ticket["_id"]}, {"$set": {"application.state": "full"}})
             return await interaction.followup.send(
-                f"Ahora mismo los cupos de {Role.mention} están **llenos** ({len(Role.members)}/{s['slots']}).\n"
+                f"Ahora mismo los cupos de {Role.mention} están **llenos** ({len(Holders)}/{s['slots']}).\n"
                 "¿Quieres que te avise por MD cuando se libere uno, o prefieres cerrar el ticket?",
                 view=Buttons(ticket["_id"], "wait", "close"), allowed_mentions=discord.AllowedMentions.none())
         await self.SendCard(interaction.guild, interaction.user, ticket, s, Answer, interaction.channel)
@@ -371,10 +385,10 @@ class Applications(commands.Cog):
 
     async def CheckWaitlist(self, guild: discord.Guild) -> int:
         S = await Settings(guild.id)
-        Role = guild.get_role(S.get("slot_role") or 0)
+        Role, Holders = await SlotHolders(guild, S)
         if not S["enabled"] or not Role:
             return 0
-        Free = A.FreeSlots(len(Role.members), S["slots"])
+        Free = A.FreeSlots(len(Holders), S["slots"])
         if not Free:
             return 0
         Waiting = await Db()[A.WAITLIST].find({"guild_id": guild.id, "notified": None}).sort("since", 1).to_list(length=Free)
@@ -457,14 +471,14 @@ class Applications(commands.Cog):
 
 async def ConfigEmbed(guild: discord.Guild) -> discord.Embed:
     S = await Settings(guild.id)
-    Role = guild.get_role(S.get("slot_role") or 0)
     Review = guild.get_channel(S.get("review_channel") or 0)
     embed = discord.Embed(title="📋 Postulaciones al staff", color=LOJI_RED)
     embed.description = (("🟢 **Activas**" if S["enabled"] else "⏸️ **Pausadas**")
                          + "\nUn panel de tickets se convierte en el de postulaciones: preguntas, confirmación, cupos, ficha para revisar y bienvenida.")
     embed.add_field(name="Panel de tickets", value=f"`{S['panel']}`" if S.get("panel") else "*sin elegir*", inline=True)
     embed.add_field(name="Canal de revisión", value=Review.mention if Review else "*sin elegir*", inline=True)
-    Count = f" (ahora {len(Role.members)}/{S['slots']})" if Role else ""
+    Role, Holders = await SlotHolders(guild, S)
+    Count = f" (ahora {len(Holders)}/{S['slots']}, contando solo a quien tiene ese rango como el más alto de la staff list)" if Role else ""
     embed.add_field(name="Cupos", value=f"{Role.mention if Role else '*sin rol*'}: **{S['slots']}**{Count}", inline=True)
     embed.add_field(name="Roles al aprobar", value=" ".join(f"<@&{R}>" for R in S.get("roles") or []) or "*ninguno*", inline=True)
     embed.add_field(name="Deciden", value=" ".join(f"<@&{R}>" for R in S.get("reviewers") or []) or "*nadie*", inline=True)

@@ -16,6 +16,17 @@ def test_rules():
     assert A.CleanAnswer(["  hola ", "", "adiós"]) == "hola\nadiós"
     assert "<@&1397259500125425675>" in A.WELCOME and len(A.WELCOME) <= 2000
     assert A.Defaults(1277841018825478164)["slots"] == 8 and A.Defaults(1)["reviewers"] == []
+    assert A.TicketKey("AbCdEf1234") == "AbCdEf1234" and type(A.TicketKey("6763f0c2a1b2c3d4e5f60718")).__name__ == "ObjectId"
+    # Slots count like the staff list: a moderator who still wears helper isn't a helper
+    Helper, Mod, Other = N(id=1, position=5), N(id=2, position=9), N(id=3, position=20)
+    People = [N(roles=[Helper]), N(roles=[Helper, Mod]), N(roles=[Helper, Other]), N(roles=[Mod])]
+    assert A.RankHolders(People, {1, 2}, 1) == [People[0], People[2]]  # Other isn't a staff rank: still a helper
+
+
+def test_the_button_works_with_ticket_ids():
+    from cogs.Modules.applications import AppButton
+
+    assert AppButton("send", "AbCdEf1234").item.custom_id == "app:send:AbCdEf1234"  # it used to fail: ids aren't ObjectIds
 
 
 class Role:
@@ -126,7 +137,7 @@ def test_the_whole_application(X):
     Ana = Member(1, G)
     Boss = Member(2, G, [90])
     G.members = {1: Ana, 2: Boss}
-    Tid = run(D["Tickets"].insert_one({"GuildID": 5, "UserID": 1, "panel": "Postulación", "ChannelID": 300, "closed": None,
+    Tid = run(D["Tickets"].insert_one({"_id": "AbCdEf1234", "GuildID": 5, "UserID": 1, "panel": "Postulación", "ChannelID": 300, "closed": None,
                                         "application": {"state": "open", "intro": 1}})).inserted_id
     run(D["infractions"].insert_one({"guild_id": 5, "staff": 1, "action": "Warning", "reason": "inactividad", "timestamp": datetime.now(timezone.utc)}))
     run(D[A.NOTES].insert_one({"guild_id": 5, "user_id": 1, "author": 2, "text": "Se retiró por estudios, buena actitud", "at": datetime.now(timezone.utc)}))

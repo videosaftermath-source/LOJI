@@ -5,7 +5,7 @@ Un panel de tickets se convierte en el de postulaciones. Se configura con **`/po
 ## Configurar
 - **Panel de tickets:** cuál es el de postulaciones.
 - **Canal privado de revisión:** donde llegan las fichas (que solo lo vean CS y Shogun).
-- **Rango cuyos cupos se cuentan** y **cupos** (por defecto helpers, **8**). Se cuenta quién tiene ese rol.
+- **Rango cuyos cupos se cuentan** y **cupos** (por defecto helpers, **8**). Se cuenta como la staff list: solo a quien tiene ese rango como **el más alto** de la lista (al ascender no se quitan los rangos, así que un moderador que sigue con helper no ocupa cupo).
 - **Roles al aprobar** (por defecto los dos de helper) y **quién decide** (por defecto Consejo Supremo y Shogun).
 - **Preguntas (JSON):** el mensaje que sale al abrir el ticket. Saca el JSON de tu embed con `/embed exportar` y pégalo o súbelo (embeds o Components V2). LOJI le añade el botón **📨 Enviar postulación**. Variables: `{usuario}` `{servidor}`. Vacío = unas preguntas de ejemplo.
 - **Bienvenida:** el MD que recibe al ser aprobado. Variables `{usuario}` `{servidor}`; las menciones de rol se cambian por el nombre (en MD no funcionan).
