@@ -258,7 +258,8 @@ pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings doble
   reescritos en chino de verdad (拉面, 赌坊, 茶馆, 小月茶, 隧道, 福运…) y sin las personas pintadas. `core/city/plaza_art.py`
   los corta: el fondo, los adornos por los que puedes pasar por detrás (árboles, farolas, bancos, la fuente o el
   árbol de Navidad…; qué píxel es de cada uno está en `<nombre>_adornos.png`), una franja de mar limpia para cuando
-  pescas, y `plaza.json` (por dónde se camina, las seis puertas, dónde aparece la gente, los dos muelles de pesca).
+  pescas, y `plaza.json` (por dónde se camina, las seis puertas, dónde aparece la gente, los dos muelles de pesca y
+  el zoom: 1,75 veces más cerca que el mapa entero, con la cámara siguiéndote).
   La normal va a `web/public/plaza` y la de Navidad a `web/public/plaza/navidad`; la web usa la de Navidad hasta el
   5 de enero de 2027 (`web/src/season.js`). Si cambias algo, `python -m core.city.plaza_art`; un test comprueba que
   lo subido coincide y que cada adorno es, píxel a píxel, el dibujo de debajo. Los puntos de salida y el tamaño están
