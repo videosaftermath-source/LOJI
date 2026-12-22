@@ -369,10 +369,12 @@ export default function Plaza() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const r = box.getBoundingClientRect();
       cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
-      // a whole number of screen pixels per map pixel keeps the pixel art sharp
-      // …and never smaller than the screen, so a tall phone has no empty bands above and below the map
-      W.scale = Math.max(2, Math.round(Math.min(cv.width / 480, cv.height / 320)),
-        Math.ceil(cv.height / map.size[1]), Math.ceil(cv.width / map.size[0]));
+      // a whole number of screen pixels per map pixel keeps the pixel art sharp; about map.view of the map fits
+      // (by default 480x320, at least 2 px each). Never much smaller than the screen, so a tall phone has no empty
+      // bands above and below the map (a thin one, under 6 %, is fine: the map sits in the middle)
+      const [vw, vh] = map.view || [480, 320];
+      const cover = Math.max(cv.height / map.size[1], cv.width / map.size[0]);
+      W.scale = Math.max(map.view ? 1 : 2, Math.round(Math.min(cv.width / vw, cv.height / vh)), Math.ceil(cover - 0.06));
       W.dpr = dpr;
     };
     resize();
@@ -611,8 +613,9 @@ function draw(ctx, cv, W, map) {
   ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(S, 0, 0, S, Math.round(ox * S), Math.round(oy * S));
   ctx.drawImage(look.ground, 0, 0);
-  if (W.fishing) { // more sea below the map: the last rows of open water, repeated (no seam)
-    for (let y = mh; y < mh + 160; y += SEA_H) ctx.drawImage(look.ground, 0, mh - SEA_H, mw, SEA_H, 0, y, mw, SEA_H);
+  if (W.fishing) { // more sea below the map: a strip of open water (or the map's last rows), repeated (no seam)
+    if (look.sea) for (let y = mh; y < mh + 160; y += look.sea.height) ctx.drawImage(look.sea, 0, y);
+    else for (let y = mh; y < mh + 160; y += SEA_H) ctx.drawImage(look.ground, 0, mh - SEA_H, mw, SEA_H, 0, y, mw, SEA_H);
   }
 
   // where I tapped

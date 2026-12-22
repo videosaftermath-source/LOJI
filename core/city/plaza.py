@@ -1,8 +1,9 @@
 """
-The Plaza: the harbour quarter where avatars walk around together. Drawn in code like the rest of the city, at 16 px
-per tile, by day and by night.
+The first Plaza, drawn in code (the harbour quarter). The website no longer uses it: the Plaza now comes from the
+pictures in core/city/assets/plaza (see core/city/plaza_art.py). What stays here is the kit the other rooms are drawn
+with (the palette, layers, planks, tiles, text…; see core/city/tearoom.py) and Walkable(), which reads any map's grid.
 
-Run `python -m core.city.plaza` after changing anything: it writes web/public/plaza/
+`python -m core.city.plaza <folder>` still draws it into that folder, to look at; it used to write web/public/plaza/
 - ground_day.png / ground_night.png: everything that is always behind people;
 - props_day.png / props_night.png: things people walk in front of or behind (sorted by their base), and overlays that
   are always on top (strings of lanterns);
@@ -1084,5 +1085,7 @@ def Write(out_dir: str = OUT_DIR):
 
 
 if __name__ == "__main__":
-    D = Write(sys.argv[1] if len(sys.argv) > 1 else OUT_DIR)
+    if len(sys.argv) < 2:
+        sys.exit("The Plaza of the website is made by core/city/plaza_art.py now: give a folder to draw this one into")
+    D = Write(sys.argv[1])
     print(f"{len(D['props'])} props, {len(D['doors'])} doors")

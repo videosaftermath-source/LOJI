@@ -20,8 +20,11 @@ export async function loadMap(dir = "/plaza", file = "plaza.json") {
   for (let i = 0; i < walk.length; i++) walk[i] = (raw[i >> 3] >> (7 - (i & 7))) & 1;
   const img = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
   const [gd, gn, pd, pn] = await Promise.all(["ground_day", "ground_night", "props_day", "props_night"].map((n) => img(`${dir}/${n}.png`)));
+  // open water to draw below the map while fishing, when the map has it (else its own last rows are repeated)
+  const [sd, sn] = data.sea ? await Promise.all(["sea_day", "sea_night"].map((n) => img(`${dir}/${n}.png`))) : [null, null];
   const npcs = await Promise.all((data.npcs || []).map(async (n) => ({ ...n, img: await img(n.sheet) })));
-  return { ...data, fishing: data.fishing || [], npcs, walkable: walk, images: { day: { ground: gd, props: pd }, night: { ground: gn, props: pn } } };
+  return { ...data, fishing: data.fishing || [], npcs, walkable: walk,
+    images: { day: { ground: gd, props: pd, sea: sd }, night: { ground: gn, props: pn, sea: sn } } };
 }
 
 export const cellOf = (map, x, y) => [Math.floor(x / map.cell), Math.floor(y / map.cell)];

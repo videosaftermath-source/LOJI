@@ -190,8 +190,8 @@ los túneles, visto desde detrás, con tu avatar dentro.
 - **Ranking semanal** (top 10, semana ISO del día de la economía) y tu récord personal. Quien pasa a ser primero de
   la semana se anuncia en el chat de la Plaza.
 - Código: `core/city/cart.py` (servidor, colecciones `plaza_cart` y `plaza_cart_week`), `web/src/pages/plaza/Cart.jsx`
-  y `track.js` (el túnel sale de una semilla que da el servidor). La boca de mina se dibuja en `core/city/plaza.py`
-  (`mine()`); tras cambiarla, `python -m core.city.plaza`.
+  y `track.js` (el túnel sale de una semilla que da el servidor). La boca de mina («隧道») es parte del dibujo de la
+  Plaza (ver más abajo).
 
 ### El puesto de ramen
 
@@ -253,9 +253,17 @@ pizarra está el pedido (caldo, fideos y toppings; más adelante, toppings doble
   `/api/city/visit/{casa}/{here,leave,kick,privacy,friend,playlist}`. Los nombres de las canciones salen de oEmbed de
   YouTube (sin clave).
 
-- La Plaza: `core/city/plaza.py` dibuja el mapa (diseño propio, píxel a píxel) de día y de noche, con la rejilla
-  por donde se puede caminar, las puertas y los puntos de salida. Si lo cambias, vuelve a generarlo con
-  `python -m core.city.plaza` (`web/public/plaza`); un test comprueba que lo subido coincide. `core/city/mini.py`
+- La Plaza (1024×576, a la escala de los mini avatares): sale de los cuatro dibujos que eligió el dueño
+  (`core/city/assets/plaza/`: normal y Navidad, de día y de noche), pasados a pixel art, con los letreros
+  reescritos en chino de verdad (拉面, 赌坊, 茶馆, 小月茶, 隧道, 福运…) y sin las personas pintadas. `core/city/plaza_art.py`
+  los corta: el fondo, los adornos por los que puedes pasar por detrás (árboles, farolas, bancos, la fuente o el
+  árbol de Navidad…; qué píxel es de cada uno está en `<nombre>_adornos.png`), una franja de mar limpia para cuando
+  pescas, y `plaza.json` (por dónde se camina, las seis puertas, dónde aparece la gente, los dos muelles de pesca).
+  La normal va a `web/public/plaza` y la de Navidad a `web/public/plaza/navidad`; la web usa la de Navidad hasta el
+  5 de enero de 2027 (`web/src/season.js`). Si cambias algo, `python -m core.city.plaza_art`; un test comprueba que
+  lo subido coincide y que cada adorno es, píxel a píxel, el dibujo de debajo. Los puntos de salida y el tamaño están
+  también en `web/worker/plaza.js` (un test comprueba que coinciden). `core/city/plaza.py` es la primera Plaza
+  (dibujada en código): ya no se usa, pero de ahí salen las piezas con las que se dibuja la Casa de té. `core/city/mini.py`
   dibuja los mini avatares (16×28, 4 direcciones × quieto, paso, paso, saludo) a partir del look: rutas
   `/api/plaza/me` y `/api/plaza/mini/{id}.png`. Lo «en vivo» es un Durable Object de Cloudflare (`web/worker/plaza.js`,
   ruta `/api/plaza/live`, WebSocket): el Worker pregunta al bot quién eres y el objeto reenvía a los demás hacia dónde
