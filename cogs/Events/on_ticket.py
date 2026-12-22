@@ -770,6 +770,7 @@ class TicketsPublic(commands.Cog):
         await self.client.db["Tickets"].update_one(
             {"_id": objectID}, {"$set": {"ChannelID": channel.id, "MessageID": msg.id}}
         )
+        self.client.dispatch("pticket_opened", objectID, channel)  # e.g. staff applications post their questions
 
     @commands.Cog.listener()
     async def on_pticket_close(

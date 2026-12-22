@@ -423,3 +423,6 @@ SECTIONS["weekly"] = _WEEKLY_SETTINGS
 from core.city.rules import SETTINGS as _CITY_SETTINGS  # noqa: E402
 
 SECTIONS["city"] = _CITY_SETTINGS
+from core.applications import SETTINGS as _APPLICATION_SETTINGS  # noqa: E402
+
+SECTIONS["applications"] = _APPLICATION_SETTINGS

@@ -56,6 +56,9 @@ Todo se **configura en `/config`** y todo se **explica en `/ayuda`**.
 - Modmail → reemplazado por `/mail`.
 - `/staff add · remove · edit · view · introduction · panel` (Birb) → `/staff perfil`. Y el antiguo `/perfil` del staff ahora es `/staff perfil`: `/perfil` es la tarjeta de perfil de todos. `/staff list` (lista automática por roles) sigue activo.
 
+### Postulaciones al staff
+- `/postulaciones configurar · espera` y `/note staff · ver · borrar` (Consejo Supremo y Shogun). Un panel de tickets pasa a ser de postulaciones: preguntas, cupos con lista de espera, ficha con historial y sanciones, aprobar o rechazar. Ver `docs/postulaciones.md`.
+
 ### Tickets: pregunta previa y anti-AFK
 - **Pregunta previa:** `/config` → Tickets → elige el panel → **📝 Pregunta previa**. Por ejemplo, «Describe tu caso brevemente». El usuario la responde antes de que se abra el ticket, y la respuesta sale arriba en el ticket. Si la dejas vacía, el panel no pregunta nada.
 - **Anti-AFK:** se activa y desactiva en `/config` → Mando Central → **⏰ Anti-AFK tickets**. Viene activado.
