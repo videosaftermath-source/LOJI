@@ -16,6 +16,7 @@ Staff notes (/note staff) are kept here too: only the reviewer roles write and r
 Pure logic here (no Discord), so it can be tested.
 """
 
+import json
 import re
 
 NOTES = "staff_notes"  # {"guild_id", "user_id", "author", "text", "at"}
@@ -65,6 +66,23 @@ SETTINGS = {
     "welcome": WELCOME,
 }
 
+# El Sótano Social's application form (their own embed).
+SOTANO_INTRO = {
+    "embeds": [
+        {
+            "title": "𝐹𝑂𝑅𝑀𝑈𝐿𝐴𝑅𝐼𝑂 𝐷𝐸 𝑃𝑂𝑆𝑇𝑈𝐿𝐴𝐶𝐼𝑂́𝑁",
+            "description": "## ❖ I. INFORMACIÓN GENERAL 「基本情報」\n\n* **Nombre o nickname:**\n\n* **Edad / País / Zona horaria:**\n\n* **Tiempo aproximado en el servidor:**\n\n* **Horarios de conexión habituales:**\n\n* **Idiomas que manejas:**\n\n\n\n## ❖ II. PERFIL DEL POSTULANTE 「人物評価」\n\n1. Haz una breve presentación sobre ti:\n\n2. ¿Por qué deseas formar parte del Departamento de Moderación?\n\n3. ¿Qué cualidades crees que aportarías al equipo?\n\n4. ¿Cuál consideras que es tu mayor defecto como moderador?\n\n5. ¿Qué esperas aprender si eres aceptado?\n\n\n\n## ❖ III. MADUREZ Y COMPROMISO 「適性評価」\n\n*(Responde con un \"Sí\" o \"No\" y explica brevemente tu postura)*\n\n* ¿Te consideras una persona emocionalmente estable?\n\n* ¿Eres capaz de mantener la calma frente a insultos o provocaciones?\n\n* ¿Te comprometes a actuar con imparcialidad si el involucrado es tu amigo?\n\n* ¿Estás dispuesto a aceptar correcciones de tus superiores y respetar el conducto regular?\n\n* ¿Puedes trabajar en equipo sin generar conflictos innecesarios?\n\n* ¿Tienes la autenticación en dos pasos (A2F) activada?\n\n\n\n## ❖ IV. CONOCIMIENTOS TÉCNICOS & EXPERIENCIA\n\n* ¿Sabes utilizar comandos de moderación y bots en general?\n\n* ¿Sabes atender tickets y redactar registros de sanciones correctamente?\n\n* ¿Has sido staff en otros servidores? *(Indica: Servidor, Cargo, Tiempo y Motivo de salida)*\n\n*Para postularte, copia este formato, rellena tus respuestas y envíalo en este mismo ticket. Cuando termines, pulsa* **📨 Enviar postulación**.",
+            "color": 1449535,
+            "image": {
+                "url": "https://cdn.discordapp.com/attachments/1316982499456450652/1524601685039911165/generic_elections.png?ex=6b2b3077&is=6b29def7&hm=3350d7afe4db46cad56ccd7317f7f3ffe47a93f6176ff7aeef6cebbe842e0eb8&"
+            },
+            "thumbnail": {
+                "url": "https://cdn.imgchest.com/files/dc74fb109eba.png"
+            }
+        }
+    ]
+}
+
 # El Sótano Social: what the server asked for, so it works as soon as the panel and the review channel are chosen.
 SEEDS = {
     1277841018825478164: {
@@ -72,6 +90,7 @@ SEEDS = {
         "slots": 8,
         "roles": [1457218842383351920, 1483975477096878101],
         "reviewers": [1396954670592950384, 1396954583686844477],
+        "intro": json.dumps(SOTANO_INTRO, ensure_ascii=False),
     }
 }
 

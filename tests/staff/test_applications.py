@@ -194,3 +194,12 @@ def test_staff_notes_only_for_reviewers(X):
     assert "1 en total" in Said2[-1]
     run(X.ac.Applications.note_borrar.callback(X.Cog, I2, Ana, 1))
     assert run(X.D[A.NOTES].count_documents({})) == 0
+
+
+def test_the_sotano_form_is_the_default():
+    import json
+
+    Intro = json.loads(A.Defaults(1277841018825478164)["intro"])
+    E = discord.Embed.from_dict(Intro["embeds"][0])
+    assert "FORMULARIO" in E.title or "𝐹𝑂𝑅𝑀𝑈𝐿𝐴𝑅𝐼𝑂" in E.title
+    assert not E.description.startswith("**") and "Enviar postulación" in E.description and len(E.description) <= 4096
