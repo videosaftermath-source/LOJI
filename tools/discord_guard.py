@@ -7,6 +7,7 @@ The only way Claude touches the Discord API with LOJI's token (see CLAUDE.md, "D
     python tools/discord_guard.py do   PATCH /channels/{id} --body '{...}' --why "..." --ok "<the user's yes, quoted>"
     python tools/discord_guard.py undo <backup id> --ok "<the user's yes, quoted>"
     python tools/discord_guard.py list
+    python tools/discord_guard.py prune [--keep N]          keep only the newest N backups (200 by default; done after every change)
 
 Every change ("do", and "undo" too) first saves a backup of how things were and the steps to put them back, in two
 places: this machine and the bot's server on HeavenCloud (/backups/discord/). If either copy can't be written, nothing
@@ -31,6 +32,7 @@ API = "https://discord.com/api/v10"
 PANEL = "https://control.heavencloud.in/api/client/servers/" + os.environ.get("LOJI_PANEL_SERVER", "1b5279a3")
 LOCAL = Path(os.environ.get("DISCORD_GUARD_DIR", Path.home() / ".discord-guard"))
 CA = "/root/.ccr/ca-bundle.crt"
+KEEP = int(os.environ.get("DISCORD_GUARD_KEEP", 200))  # backups kept (here and on the server); older ones are deleted
 CTX = ssl.create_default_context(cafile=CA) if os.path.exists(CA) else ssl.create_default_context()
 
 
@@ -167,6 +169,24 @@ def Store(record: dict):
         raise Refused(f"No pude guardar la copia en HeavenCloud ({Code}: {str(Data)[:200]}): no cambio nada.")
 
 
+def Prune(keep: int = KEEP) -> int:
+    """Only the newest `keep` backups stay, here and on the server (ids start with the date, so they sort by age)."""
+    Removed = 0
+    if LOCAL.exists():
+        for F in sorted(LOCAL.glob("*.json"))[:-keep] if keep else []:
+            F.unlink(missing_ok=True)
+            Removed += 1
+    H = {"Authorization": "Bearer dummy"}
+    Code, Data = Http("GET", PANEL + "/files/list?directory=%2Fbackups%2Fdiscord", headers=H)
+    if Code == 200 and isinstance(Data, dict):
+        Names = sorted(F["attributes"]["name"] for F in Data.get("data", []) if F["attributes"]["name"].endswith(".json"))
+        Old = Names[:-keep] if keep else []
+        for I in range(0, len(Old), 50):
+            Http("POST", PANEL + "/files/delete", {"root": "/backups/discord", "files": Old[I:I + 50]}, H)
+        Removed += len(Old)
+    return Removed
+
+
 def Load(backup_id: str) -> dict:
     F = LOCAL / f"{backup_id}.json"
     if F.exists():
@@ -204,6 +224,10 @@ def Do(method, path, body, why, ok, irreversible=False, kind="do", undo_of=None)
     if Created:
         Record["undo"] = [(M, P.replace("{created_id}", str(Created)), B) for M, P, B in Record["undo"]]
     Store(Record)
+    try:
+        Prune()
+    except Exception as e:  # a failed clean-up never undoes a change that worked
+        print(f"(no pude limpiar copias viejas: {e!r})", file=sys.stderr)
     print(json.dumps({"backup": Record["id"], "status": Code, "undo": Record["undo"]}, ensure_ascii=False, default=str, indent=2))
     if Code >= 300:
         print(f"Discord respondió {Code}: {str(Data)[:500]}", file=sys.stderr)
@@ -226,6 +250,8 @@ def main():
     U.add_argument("backup")
     U.add_argument("--ok", default="")
     Sub.add_parser("list")
+    Pr = Sub.add_parser("prune")
+    Pr.add_argument("--keep", type=int, default=KEEP)
     A = Ap.parse_args()
     try:
         if A.cmd == "get":
@@ -243,6 +269,8 @@ def main():
                 raise Refused("Esa copia no tiene pasos para deshacer.")
             for M, P, B in R["undo"]:
                 Do(M, P, B, f"deshacer {R['id']}: {R['why']}"[:300], A.ok, irreversible=True, kind="undo", undo_of=R["id"])
+        elif A.cmd == "prune":
+            print(f"Borradas {Prune(max(20, A.keep))} copias viejas.")
         elif A.cmd == "list":
             for F in sorted(LOCAL.glob("*.json")) if LOCAL.exists() else []:
                 R = json.loads(F.read_text())
