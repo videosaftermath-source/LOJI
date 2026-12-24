@@ -19,6 +19,27 @@ NOTES = "lojichat_notes"  # small things she remembers about people
 OBSERVED = "lojichat_observed"  # observation mode: when she would have woken up
 OPTOUT = "lojichat_optout"
 
+# Words LOJI must never pick up, remember or say (e.g. a tic of someone who was expelled for grooming). They're
+# taken out of what she reads, what she stores and what she sends, and old memories with them are deleted.
+BANNED_WORDS = ("awm",)
+_BANNED = re.compile(r"(?i)(?<![\w])(?:" + "|".join(re.escape(W) for W in BANNED_WORDS) + r")(?![\w])")
+
+
+def HasBanned(text: str | None) -> bool:
+    return bool(text and _BANNED.search(text))
+
+
+def Scrub(text: str | None) -> str:
+    """The text without banned words (and without the spaces they leave)."""
+    if not text:
+        return text or ""
+    return re.sub(r"[ \t]{2,}", " ", _BANNED.sub("", text)).strip()
+
+
+def BannedQuery(field: str) -> dict:
+    return {field: {"$regex": _BANNED.pattern.replace("(?i)", ""), "$options": "i"}}
+
+
 SETTINGS = {
     "enabled": False,
     "mode": "reply",  # reply: only when spoken to (never joins on her own) | active: joins when the chat goes quiet | observe

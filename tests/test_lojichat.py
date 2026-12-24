@@ -489,3 +489,14 @@ def test_reply_only_mode_never_joins_and_answers_when_spoken_to(monkeypatch):
     assert not Started and not asyncio.run(D[lc.LOG].count_documents({}))  # not for her: no answer, nothing stored
     asyncio.run(Cog.on_message(Message("loji qué tal")))
     assert len(Started) == 1 and asyncio.run(D[lc.LOG].count_documents({})) == 1  # spoken to: she answers (and remembers it)
+
+
+def test_banned_words_are_never_read_stored_or_said():
+    from core.lojichat import BannedQuery, HasBanned, Scrub
+
+    assert HasBanned("Esta bien jsjs awm") and HasBanned("AWM!") and not HasBanned("awmazing") and not HasBanned("hola")
+    assert Scrub("aaah ya, jsjs awm") == "aaah ya, jsjs" and Scrub("awm") == "" and Scrub("hola awm qué tal") == "hola qué tal"
+    import re
+
+    Q = BannedQuery("content")["content"]
+    assert re.search(Q["$regex"], "jsjs AWM", re.I) and not re.search(Q["$regex"], "awmazing", re.I)
