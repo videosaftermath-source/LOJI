@@ -227,16 +227,14 @@ class Reviews(commands.Cog):
 
     # ----- /avatar -----
 
-    @app_commands.command(name="avatar", description="El avatar de alguien (boosters y VIP)")
+    @app_commands.command(name="avatar", description="El avatar de alguien (boosters, VIP, tag o vanity y staff)")
     @app_commands.describe(usuario="De quién", usuario2="Otro más (opcional)", usuario3="Otro más (opcional)")
     @app_commands.guild_only()
     async def avatar(self, interaction: discord.Interaction, usuario: discord.Member, usuario2: discord.Member | None = None, usuario3: discord.Member | None = None):
-        from cogs.Modules.Community.icons import IsBooster
-        from core import vip
-
         Me = interaction.user
-        if not (IsBooster(Me) or vip.MemberTier(Me) or Me.guild_permissions.administrator):
-            return await interaction.response.send_message("💎 `/avatar` es para quienes **boostean** el servidor y los **VIP** (Ícono, Estrella y Leyenda).", ephemeral=True)
+        if not await CanAvatar(Me):
+            return await interaction.response.send_message("💎 `/avatar` es para quienes **boostean**, los **VIP** (Ícono, Estrella y Leyenda), "
+                                                           "quienes llevan nuestro **tag o vanity** y el **staff**.", ephemeral=True)
         Embeds = []
         People = {X.id: X for X in (usuario, usuario2, usuario3) if X}  # the same person twice shows once
         for M in People.values():
@@ -252,6 +250,24 @@ class Reviews(commands.Cog):
             E.description = Links
             Embeds.append(E)
         await interaction.response.send_message(embeds=Embeds, allowed_mentions=discord.AllowedMentions.none())
+
+
+async def CanAvatar(member) -> bool:
+    """Boosters, VIP tiers, supporters (tag or vanity), staff and admins."""
+    from cogs.Modules.Community.icons import IsBooster
+    from core import vip
+    from core.supporters import IsSupporter
+
+    if IsBooster(member) or vip.MemberTier(member) or IsSupporter(member.guild.id, member.id):
+        return True
+    if getattr(member.guild_permissions, "administrator", False):
+        return True
+    try:
+        from core.mail.config import IsStaff, Mail
+
+        return IsStaff(member, await Mail().Get(member.guild.id))
+    except Exception:
+        return False
 
 
 class WeekPanel(ui.View):

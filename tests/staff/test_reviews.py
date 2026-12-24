@@ -135,8 +135,21 @@ def test_avatar_only_for_boosters_and_vip(X, monkeypatch):
     I, Said = Inter(X.G, Who)
     Target = N(id=5, avatar=None, default_avatar=N(with_size=lambda s: N(url="https://a/1.png")), guild_avatar=None, display_name="Ana",
                color=N(value=0))
+    import core.mail.config as C
+    import core.supporters as Sup
+
+    class Mail:
+        async def Get(self, guild_id):
+            return {"staff_role": 70, "offices": {}}
+    monkeypatch.setattr(C, "Mail", lambda: Mail())
     run(X.rc.Reviews.avatar.callback(X.Cog, I, Target))
     assert "boostean" in Said[-1]
+    Who.roles = [N(id=70)]  # staff
+    assert run(X.rc.CanAvatar(Who))
+    Who.roles = []
+    monkeypatch.setattr(Sup, "IsSupporter", lambda g, u: True)  # tag or vanity
+    assert run(X.rc.CanAvatar(Who))
+    monkeypatch.setattr(Sup, "IsSupporter", lambda g, u: False)
     monkeypatch.setattr(vip, "MemberTier", lambda m: "icono")
     Sent = []
 

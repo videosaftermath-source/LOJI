@@ -20,4 +20,4 @@ Cada supervisor tiene unos helpers a cargo y cada semana escribe un comentario s
 - Empieza una semana nueva.
 
 # `/avatar`
-`/avatar <usuario> [usuario2] [usuario3]`: el avatar en grande (y el del servidor si tiene uno propio). Solo para quienes **boostean** y los **VIP** (Ícono, Estrella, Leyenda); la administración también.
+`/avatar <usuario> [usuario2] [usuario3]`: el avatar en grande (y el del servidor si tiene uno propio). Para quienes **boostean**, los **VIP** (Ícono, Estrella, Leyenda), quienes llevan el **tag o la vanity** y el **staff** (y la administración).
