@@ -316,3 +316,14 @@ def test_one_of_the_required_roles_is_enough():
     assert G.Eligible(set(), [], [], any_=True)[0]
     assert G.Required({"required": [1, 2], "required_any": True}) == "uno de <@&1> o <@&2>"
     assert G.Required({"required": [1, 2]}) == "<@&1>, <@&2>"
+
+
+def test_the_host_cant_join_or_win_their_own(X):
+    Host = X.Members[7] = Member(7, [1])
+    I = Interaction(X.Guild, Host)
+    run(X.Cog.Join(I, "ABCD1234"))
+    assert "organiza" in I.said[-1] and run(X.gc.Participants("ABCD1234")) == 0
+    # an entry from before the fix still can't win
+    run(X.D[G.ENTRIES].insert_one({"_id": "ABCD1234:7", "giveaway": "ABCD1234", "guild_id": 1, "user_id": 7, "at": G.Now(), "paid": 0}))
+    Gw = run(X.D[G.GIVEAWAYS].find_one({"_id": "ABCD1234"}))
+    assert run(X.Cog.Pool(X.Guild, Gw, set())) == []

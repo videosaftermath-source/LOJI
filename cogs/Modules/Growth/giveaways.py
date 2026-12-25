@@ -537,6 +537,8 @@ class Giveaways(commands.Cog):
         if not Gw or Gw["status"] != "active" or G.Aware(Gw["ends_at"]) <= G.Now():
             return await interaction.response.send_message("Este sorteo ya terminó.", ephemeral=True)
         Member = interaction.user
+        if Member.id == Gw.get("host"):
+            return await interaction.response.send_message("Eres quien organiza este sorteo: no puedes participar en él.", ephemeral=True)
         Key = f"{gw_id}:{Member.id}"
         if await Db()[G.ENTRIES].find_one({"_id": Key}):
             return await interaction.response.send_message("Ya estás dentro. ¿Te arrepientes?", view=LeaveView(self, gw_id), ephemeral=True)
@@ -663,7 +665,7 @@ class Giveaways(commands.Cog):
         Out = []
         for E in await Db()[G.ENTRIES].find({"giveaway": gw["_id"]}).to_list(length=None):
             Member = guild.get_member(E["user_id"])
-            if not Member or E["user_id"] in exclude:
+            if not Member or E["user_id"] in exclude or E["user_id"] == gw.get("host"):  # the host never wins their own
                 continue
             Roles = {R.id for R in Member.roles}
             if not G.Eligible(Roles, gw.get("required") or [], gw.get("blocked") or [], bool(gw.get("required_any")))[0]:
