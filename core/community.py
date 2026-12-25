@@ -429,3 +429,6 @@ SECTIONS["applications"] = _APPLICATION_SETTINGS
 from core.staff.reviews import SETTINGS as _REVIEW_SETTINGS  # noqa: E402
 
 SECTIONS["staffreviews"] = _REVIEW_SETTINGS
+from core.credentials import SETTINGS as _CREDENTIAL_SETTINGS  # noqa: E402
+
+SECTIONS["credentials"] = _CREDENTIAL_SETTINGS

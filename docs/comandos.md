@@ -56,6 +56,9 @@ Todo se **configura en `/config`** y todo se **explica en `/ayuda`**.
 - Modmail → reemplazado por `/mail`.
 - `/staff add · remove · edit · view · introduction · panel` (Birb) → `/staff perfil`. Y el antiguo `/perfil` del staff ahora es `/staff perfil`: `/perfil` es la tarjeta de perfil de todos. `/staff list` (lista automática por roles) sigue activo.
 
+### Tarjetas de acceso del staff
+- `/credencial ver [usuario]`: la tarjeta de acceso (solo staff), con botón "📋 Permisos del nivel". `/credencial niveles`: qué permite cada nivel. `/credencial configurar` (Consejo Supremo, Shōgun o admin): roles de cada nivel (1 Helper · 2 Moderador · 3 Mod. Senior/Supervisor · 4 Fuku/Kanbu-Bugyō · 5 Shōgun/Consejo), quién tiene la tarjeta Omni y el texto de permisos. Cuenta el nivel más alto; el título es el rol más alto de la persona.
+
 ### Gestión del staff y /avatar
 - `/gestion asignar · desasignar · canal` (Consejo Supremo y Shogun), `/gestion semana` (supervisores) y `/gestion asignados`: helpers a cargo de cada supervisor, comentarios semanales y su publicación al cerrar la semana. `/avatar` (boosters, VIP, tag o vanity y staff). Ver `docs/gestion-semanal.md`.
 
