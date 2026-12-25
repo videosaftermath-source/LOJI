@@ -498,6 +498,45 @@ class StaffManagement(commands.Cog):
             view=ProfileView(ctx.author, staff),
         )
 
+    # ----- weekly reviews (cogs/Modules/staffreviews.py) -----
+
+    def Reviews(self):
+        return self.client.get_cog("Reviews")
+
+    async def SlashOnly(self, ctx: commands.Context) -> bool:
+        if ctx.interaction is None or self.Reviews() is None:
+            await ctx.send("Usa la versión con `/` de este comando.")
+            return False
+        return True
+
+    @gestion.command(name="semana", description="Escribe los comentarios de esta semana sobre tus helpers")
+    async def semana(self, ctx: commands.Context):
+        if await self.SlashOnly(ctx):
+            await self.Reviews().Open(ctx.interaction)
+
+    @gestion.command(name="asignar", description="Pon helpers a cargo de alguien (Consejo Supremo y Shogun)")
+    @app_commands.describe(supervisor="Quién los supervisa", helper="Helper", helper2="Otro (opcional)", helper3="Otro (opcional)",
+                           helper4="Otro (opcional)", helper5="Otro (opcional)")
+    async def asignar(self, ctx: commands.Context, supervisor: discord.Member, helper: discord.Member, helper2: discord.Member = None,
+                      helper3: discord.Member = None, helper4: discord.Member = None, helper5: discord.Member = None):
+        if await self.SlashOnly(ctx):
+            await self.Reviews().Assign(ctx.interaction, supervisor, [H for H in (helper, helper2, helper3, helper4, helper5) if H])
+
+    @gestion.command(name="desasignar", description="Quita a un helper de su supervisor (Consejo Supremo y Shogun)")
+    async def desasignar(self, ctx: commands.Context, helper: discord.User):
+        if await self.SlashOnly(ctx):
+            await self.Reviews().Unassign(ctx.interaction, helper)
+
+    @gestion.command(name="asignados", description="Quién supervisa a quién y qué comentarios faltan esta semana")
+    async def asignados(self, ctx: commands.Context):
+        if await self.SlashOnly(ctx):
+            await self.Reviews().List(ctx.interaction)
+
+    @gestion.command(name="canal", description="Canal donde se publican los comentarios al cerrar la semana (Consejo Supremo y Shogun)")
+    async def canal(self, ctx: commands.Context, canal: discord.TextChannel):
+        if await self.SlashOnly(ctx):
+            await self.Reviews().SetChannel(ctx.interaction, canal)
+
     @gestion.command(name="borrar-comentario", description="Borrar un comentario de un perfil")
     @app_commands.describe(staff="El miembro del staff", id="El ID del comentario")
     @ModuleIsEnabled(MODULE)

@@ -132,3 +132,47 @@ def test_enforce_fixes_permissions_and_reports():
     Role.permissions = discord.Permissions.none()
     Fixed, Failed = run(Cog.Enforce(Guild, {"slots": [{"channel": 70, "role": 7}]}))
     assert Fixed == [] and len(Failed) == 1  # nothing left to fix (only the channel it can't touch)
+
+
+def test_a_kick_during_quarantine_is_not_a_ban(monkeypatch):
+    import asyncio
+    from datetime import datetime, timezone
+    from types import SimpleNamespace as N
+
+    import cogs.Modules.roleban as rb
+
+    Ended, Banned, Logged = [], [], []
+
+    class Store:
+        async def Active(self, g, u):
+            return {"_id": 1}
+
+        async def End(self, g, u, how, by, reason=""):
+            Ended.append((how, by, reason))
+
+        async def Config(self, g):
+            return {}
+    monkeypatch.setattr(rb, "Store", lambda: Store())
+
+    async def nosleep(s):
+        pass
+    monkeypatch.setattr(rb.asyncio, "sleep", nosleep)
+
+    def Logs(kicked):
+        async def gen(**kw):
+            if kicked:
+                yield N(target=N(id=5), created_at=datetime.now(timezone.utc), user=N(id=9, mention="<@9>"), reason="pfp inapropiada")
+        return gen
+
+    async def ban(*a, **k):
+        Banned.append(a)
+    Cog = rb.Roleban.__new__(rb.Roleban)
+
+    async def Log(guild, config, embed):
+        Logged.append(embed.title)
+    Cog.Log = Log
+    for Kicked in (True, False):
+        Guild = N(id=1, ban=ban, audit_logs=Logs(Kicked))
+        asyncio.run(Cog.on_member_remove(N(id=5, guild=Guild)))
+    assert Ended[0] == ("kicked", 9, "pfp inapropiada") and len(Banned) == 1  # the kick isn't a ban; leaving still is
+    assert "Expulsado" in Logged[0]

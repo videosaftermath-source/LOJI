@@ -192,6 +192,15 @@ async def AddMedals(embed: discord.Embed, member: discord.Member, config: dict, 
     embed.add_field(name="\u200b", value="\n".join(Lines[Half:])[:1024], inline=True)
 
 
+async def LevelTextSafe(member) -> str | None:
+    try:
+        from cogs.Modules.credentials import LevelText
+
+        return await LevelText(member)
+    except Exception:
+        return None
+
+
 async def ProfileEmbed(member: discord.Member, profile: dict, config: dict, compact: bool = False) -> discord.Embed:
     """The profile card. `compact` is the short version shown in tickets."""
     Rating, Count = await Store().Rating(member.guild.id, member.id)
@@ -213,7 +222,14 @@ async def ProfileEmbed(member: discord.Member, profile: dict, config: dict, comp
             if Dep not in Seen:
                 Seen.add(Dep)
                 Lines.append(f"{Dep}" + (f" *({Group})*" if Group not in (Dep, ADMIN_GROUP) else ""))
-        embed.add_field(name="🏢 Departamento", value=" · ".join(Lines)[:1024], inline=False)
+        Clearance = await LevelTextSafe(member)
+        embed.add_field(name="🏢 Departamento", value=" · ".join(Lines)[:1024], inline=bool(Clearance))
+        if Clearance:
+            embed.add_field(name="🔐 Nivel de acceso", value=Clearance, inline=True)
+    else:
+        Clearance = await LevelTextSafe(member)
+        if Clearance:
+            embed.add_field(name="🔐 Nivel de acceso", value=Clearance, inline=False)
     embed.add_field(name="🎯 Especialización", value=profile.get("specialty") or "*Sin especificar*", inline=False)
     if not compact or profile.get("description"):
         embed.add_field(name="📝 Descripción", value=(profile.get("description") or "*Todavía no escribió nada. Usa `/staff perfil editar`.*")[:1024], inline=False)

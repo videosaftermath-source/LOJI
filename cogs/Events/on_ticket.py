@@ -682,7 +682,7 @@ class TicketsPublic(commands.Cog):
             return logging.critical(
                 f"[on_pticket_open] Bot does not have permission to manage channels in the category {CategoryID}."
             )
-        Roles = [guild.get_role(role_id) for role_id in P.get("permissions", [])]
+        Roles = [guild.get_role(role_id) for role_id in P.get("permissions") or []]
         Roles = [role for role in Roles if role]
         Overwrites = {
             guild.default_role: discord.PermissionOverwrite(read_messages=False),
@@ -729,7 +729,15 @@ class TicketsPublic(commands.Cog):
                 f"[on_pticket_open] Failed to create text channel: {e}"
             )
 
-        Mentions = P.get("MentionsOnOpen", [])
+        Mentions = P.get("MentionsOnOpen") or []  # cleared in /config it used to be None, and the ticket opened empty
+        try:  # staff applications ping only the applicant
+            from cogs.Modules.applications import Settings as ApplicationSettings
+
+            Apps = await ApplicationSettings(guild.id)
+            if Apps.get("enabled") and Apps.get("panel") == P.get("name"):
+                Mentions = []
+        except Exception as e:
+            logging.warning(f"[on_pticket_open] Couldn't read the applications settings: {e!r}")
         Mentions = [
             guild.get_role(role_id).mention
             for role_id in Mentions

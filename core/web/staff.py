@@ -769,3 +769,130 @@ class WebStaff:
         await self.Audit(viewer, P_["guild"], "promote", P_["member"].id,
                          {"promotion": Doc["random_string"], "new": Doc["new"], "previous": Doc["previous"]})
         return {**self.PromoSummary(P_), "id": Doc["random_string"]}
+
+
+# ---------- expedientes (tasks drawn as classified documents; see core/dossier.py) ----------
+
+
+async def _dossier_level(member) -> int:
+    from cogs.Modules.credentials import Settings as CardSettings
+    from core import credentials as CR
+
+    L = CR.Level({R.id for R in getattr(member, "roles", [])}, member.id, await CardSettings(member.guild.id))
+    return 99 if L == "omni" else (L or 0)
+
+
+def _dossier_fields(body: dict) -> dict:
+    from core.dossier import FORMATS
+
+    Fmt = str(body.get("format") or "clasificado")
+    if Fmt not in FORMATS:
+        raise StaffError(400, "Formato desconocido.")
+    Title, Text = str(body.get("title") or "").strip()[:100], str(body.get("text") or "").strip()[:1500]
+    if not Title or not Text:
+        raise StaffError(400, "Faltan el título o la descripción.")
+    try:
+        Level = int(body.get("level") or 2)
+    except (TypeError, ValueError):
+        Level = 2
+    Priority = body.get("priority") if body.get("priority") in ("high", "medium", "low") else "medium"
+    return {"format": Fmt, "title": Title, "text": Text, "level": max(1, min(5, Level)), "priority": Priority,
+            "procedure": str(body.get("procedure") or "").strip()[:600], "note": str(body.get("note") or "").strip()[:300],
+            "department": body.get("department") or None, "assignees": [int(A) for A in (body.get("assignees") or []) if str(A).isdigit()][:10],
+            "deadline": str(body.get("deadline") or "").strip()}
+
+
+async def DossierList(self, viewer) -> dict:
+    """Every expediente, newest first, and whether the viewer's card is enough to read each one whole."""
+    from core.dossier import FORMATS, Plain
+
+    Guild, Config, _ = await self.Context(viewer)
+    Mine = await _dossier_level(viewer)
+    Docs = await self.db["mail_tasks"].find({"guild_id": Guild.id, "dossier": {"$ne": None}}).sort("number", -1).to_list(length=LIMIT)
+    Departments = []
+    if Mine >= 3:  # where a new one can be posted (none: Cosas por debatir)
+        from core.mail.config import Mail
+
+        Departments = [{"id": D["id"], "name": D["name"]} for D in (await Mail().Get(Guild.id))["departments"]]
+    return {"level": Mine, "can_create": Mine >= 3, "formats": {K: {"emoji": E, "name": N} for K, (E, N) in FORMATS.items()},
+            "departments": Departments,
+            "items": [{"number": D["number"], "id": f"SOT-{D['number']:04d}", "title": Plain(D["title"]), "format": D["dossier"].get("format"),
+                       "level": D["dossier"].get("level", 1), "status": D.get("status"), "priority": D.get("priority"),
+                       "readable": Mine >= int(D["dossier"].get("level", 1)), "created_at": Iso(D.get("created_at"))} for D in Docs]}
+
+
+async def DossierImage(self, viewer, number: int):
+    """The expediente as PNG: whole if the viewer's card reaches its level, censored otherwise."""
+    from fastapi.responses import Response
+
+    from cogs.Modules.Mail.tasks import DossierFile
+    from core.mail.config import Mail
+
+    Guild, _, _ = await self.Context(viewer)
+    Task = await self.db["mail_tasks"].find_one({"guild_id": Guild.id, "number": int(number), "dossier": {"$ne": None}})
+    if not Task:
+        raise StaffError(404, "Ese expediente no existe.")
+    Whole = await _dossier_level(viewer) >= int(Task["dossier"].get("level", 1))
+    File = await DossierFile(Guild, Task, await Mail().Get(Guild.id), censored=not Whole)
+    return Response(File.fp.read(), media_type="image/png", headers={"Cache-Control": "private, max-age=30"})
+
+
+async def DossierPreview(self, viewer, body: dict):
+    """What the expediente would look like (whole, or censored with ?censored), before creating it."""
+    import asyncio
+
+    from fastapi.responses import Response
+
+    from core.dossier import CLASSES, Draw
+
+    Guild, _, _ = await self.Context(viewer)
+    if await _dossier_level(viewer) < 3:
+        raise StaffError(403, "Los expedientes los crea el staff de nivel 3 o más.")
+    F = _dossier_fields(body)
+    Who = ", ".join((Guild.get_member(A).display_name if Guild.get_member(A) else str(A)) for A in F["assignees"])
+    T = {"id": "SOT-????", "number": 0, "title": F["title"], "text": F["text"], "class": CLASSES[F["priority"]], "level": F["level"],
+         "dept": body.get("department_name") or "Mando Central", "who": Who, "deadline": F["deadline"], "by": viewer.display_name,
+         "procedure": F["procedure"], "note": F["note"], "log": [], "format": F["format"], "status": "open"}
+    Icon = None
+    if Guild.icon:
+        try:
+            Icon = await Guild.icon.with_size(256).with_static_format("png").read()
+        except Exception:
+            pass
+    Data = await asyncio.to_thread(Draw, T, bool(body.get("censored")), Icon, 0.6)
+    return Response(Data, media_type="image/png")
+
+
+async def DossierCreate(self, viewer, body: dict) -> dict:
+    """Creates the expediente like /tareas expediente: posted in the department's channel (or Cosas por debatir)."""
+    from cogs.Modules.Mail.tasks import CreateTask
+    from core.mail.config import Department, Mail
+    from core.mail.tasks import ParseDeadline
+
+    Guild, _, _ = await self.Context(viewer)
+    if await _dossier_level(viewer) < 3:
+        raise StaffError(403, "Los expedientes los crea el staff de nivel 3 o más.")
+    F = _dossier_fields(body)
+    Config = await Mail().Get(Guild.id)
+    Dep = F["department"] if F["department"] and Department(Config, F["department"]) else None
+    Deadline = None
+    if F["deadline"]:
+        try:
+            from core.economy.config import EcoConfig
+
+            Offset = (await EcoConfig().Get(Guild.id))["activity"].get("utc_offset", 0)
+        except Exception:
+            Offset = 0
+        try:
+            Deadline = ParseDeadline(F["deadline"], datetime.now(timezone.utc), Offset)
+        except ValueError:
+            raise StaffError(400, "No entiendo la fecha límite. Usa 3d, 12h o 05/12 18:00.")
+    Task = await CreateTask(Guild, None, {
+        "by": viewer.id, "title": F["title"], "text": F["text"], "priority": F["priority"], "owner": "dept", "department": Dep,
+        "assignees": [A for A in F["assignees"] if Guild.get_member(A)], "deadline": Deadline,
+        "dossier": {"format": F["format"], "level": F["level"], "procedure": F["procedure"], "note": F["note"], "log": []},
+    }, Config)
+    return {"number": Task["number"], "id": f"SOT-{Task['number']:04d}", "posted": bool(Task.get("posted_in")), "problem": Task.get("post_problem")}
+
+
+WebStaff.Dossiers, WebStaff.DossierImage, WebStaff.DossierPreview, WebStaff.DossierCreate = DossierList, DossierImage, DossierPreview, DossierCreate

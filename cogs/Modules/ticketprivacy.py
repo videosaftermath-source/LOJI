@@ -133,7 +133,7 @@ class TicketPrivacy(commands.Cog):
 
     async def StaffRoles(self, ticket: dict) -> set[int]:
         Panel = await self.client.db[PANELS].find_one({"name": ticket.get("panel"), "type": "single", "guild": ticket.get("GuildID")}) or {}
-        return {int(R) for R in Panel.get("permissions", []) if str(R).isdigit()}
+        return {int(R) for R in Panel.get("permissions") or [] if str(R).isdigit()}
 
     def Lock(self, channel_id: int) -> asyncio.Lock:
         """Claim/unclaim changes on one channel run one at a time, so they can't mix."""

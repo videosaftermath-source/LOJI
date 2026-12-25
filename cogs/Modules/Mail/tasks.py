@@ -12,6 +12,7 @@ from core.mail.config import (
     DECIDE_SUGGESTIONS, MANAGE_ANY_TASK, OFFICES, CheckCredential, Department, HasAny, InDepartment, IsStaff, Mail, MailError,
     OfficesOf,
 )
+from core.dossier import FORMATS as DOSSIER_FORMATS
 from core.mail.suggestions import PRIORITIES
 from core.mail.tasks import ACTIVE, DONE_COLOR, LIST_LIMIT, PRIORITY_COLORS, TASK_STATUSES, ParseDeadline, Tasks
 
@@ -80,7 +81,14 @@ def TaskEmbed(task: dict, config: dict) -> discord.embeds.Embed:
         )
         if Late:
             embed.color = discord.Color.dark_red()
-    if task.get("banner"):
+    if task.get("dossier"):
+        from core.dossier import FORMATS, Plain
+
+        Fmt = FORMATS.get(task["dossier"].get("format"), FORMATS["clasificado"])
+        embed.title = f"{Fmt[0]} Expediente SOT-{task['number']:04d} · {Plain(task['title'])}"[:256]
+        embed.description = f"**{Fmt[1]}** · nivel de acceso **{task['dossier'].get('level', 1)}**\n-# Si no llegas al nivel, lo ves censurado: pulsa 🪪 para verlo con tu tarjeta."
+        embed.set_image(url="attachment://expediente.png")
+    elif task.get("banner"):
         embed.set_image(url=f"attachment://{task['banner']}")
     embed.set_footer(text=f"De la sugerencia #{task['suggestion']} · Mando Central de LOJI" if task.get("suggestion") else "Tarea directa · Mando Central de LOJI")
     return embed
@@ -93,7 +101,86 @@ def TaskView(task: dict) -> discord.ui.View:
         Actions = ("done", "join", "release")
     for Action in Actions:
         View.add_item(TaskButton(Action, task["number"]))
+    if task.get("dossier"):
+        View.add_item(DossierButton(task["number"]))
     return View
+
+
+async def DossierData(guild: discord.Guild, task: dict, config: dict) -> dict:
+    """What core.dossier.Draw needs, with names instead of ids."""
+    from core.dossier import CLASSES
+
+    def Name(U):
+        M = guild.get_member(int(U or 0))
+        return M.display_name if M else str(U)
+    D = task.get("dossier") or {}
+    Deadline = task.get("deadline")
+    Offset = 0
+    try:
+        from core.economy.config import EcoConfig
+
+        Offset = (await EcoConfig().Get(guild.id))["activity"].get("utc_offset", 0)
+    except Exception:
+        pass
+    from datetime import timedelta
+
+    def Local(dt):
+        dt = dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        return dt + timedelta(hours=float(Offset))
+    Who = ", ".join(Name(P) for P in task.get("assignees") or []) or (Name(task["claimed_by"]) if task.get("claimed_by") else "")
+    return {
+        "id": f"SOT-{task['number']:04d}", "number": task["number"], "title": task["title"], "text": task.get("text", ""),
+        "class": CLASSES.get(task.get("priority"), "Moderada"), "level": D.get("level", 1),
+        "dept": DepartmentName(config, task.get("department")) if task.get("department") else "Mando Central",
+        "who": Who, "deadline": f"{Local(Deadline):%d/%m %H:%M}" if Deadline else "", "by": Name(task.get("created_by")),
+        "procedure": D.get("procedure", ""), "note": D.get("note", ""), "log": D.get("log") or [], "format": D.get("format", "clasificado"),
+        "status": task.get("status"), "claimer": Name(task["claimed_by"]) if task.get("claimed_by") else "",
+        "done_at": f"{Local(task['done_at']):%d/%m}" if task.get("done_at") else "",
+    }
+
+
+async def DossierFile(guild: discord.Guild, task: dict, config: dict, censored: bool) -> discord.File:
+    import asyncio
+
+    from core.dossier import Draw
+
+    Icon = None
+    if guild.icon:
+        try:
+            Icon = await guild.icon.with_size(256).with_static_format("png").read()
+        except discord.HTTPException:
+            pass
+    Data = await asyncio.to_thread(Draw, await DossierData(guild, task, config), censored, Icon)
+    return discord.File(io.BytesIO(Data), filename="expediente.png")
+
+
+async def ReaderLevel(member: discord.Member):
+    from cogs.Modules.credentials import Settings as CardSettings
+    from core import credentials as CR
+
+    L = CR.Level({R.id for R in member.roles}, member.id, await CardSettings(member.guild.id))
+    return 99 if L == "omni" else (L or 0)
+
+
+class DossierButton(discord.ui.DynamicItem[discord.ui.Button], template=r"dossier:view:(?P<number>\d+)"):
+    def __init__(self, number: int):
+        super().__init__(discord.ui.Button(label="Ver con mi tarjeta", emoji="🪪", style=discord.ButtonStyle.grey, custom_id=f"dossier:view:{number}"))
+        self.number = number
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(int(match["number"]))
+
+    async def callback(self, interaction: discord.Interaction):
+        Task = await Store().Get(interaction.guild.id, self.number)
+        if not Task or not Task.get("dossier"):
+            return await interaction.response.send_message("Ese expediente ya no existe.", ephemeral=True)
+        Need = int(Task["dossier"].get("level", 1))
+        Mine = await ReaderLevel(interaction.user)
+        if Mine < Need:
+            return await interaction.response.send_message(f"⛔ Tu tarjeta no llega: este expediente es de **nivel {Need}**" + (f" y la tuya es de nivel {Mine}." if Mine else " y no tienes tarjeta de acceso."), ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        await interaction.followup.send(file=await DossierFile(interaction.guild, Task, await Mail().Get(interaction.guild.id), False), ephemeral=True)
 
 
 async def CreateTask(guild: discord.Guild, suggestion: dict, decision: dict, config: dict) -> dict:
@@ -104,6 +191,9 @@ async def CreateTask(guild: discord.Guild, suggestion: dict, decision: dict, con
         title=decision.get("title", ""), text=decision.get("text", ""), owner=decision.get("owner", "dept"),
         assignees=decision.get("assignees"), deadline=decision.get("deadline"), banner=Banner[0] if Banner else None,
     )
+    if decision.get("dossier"):
+        await Store().SetDossier(guild.id, Task["number"], decision["dossier"])
+        Task["dossier"] = decision["dossier"]
     Dep = Department(config, Task["department"]) if Task["department"] else None
     # Department tasks go to the department's channel; the Mando Central's own ones to "Cosas por debatir".
     ChannelId = (Dep or {}).get("channel") if Dep else config.get("debate_channel")
@@ -118,6 +208,8 @@ async def CreateTask(guild: discord.Guild, suggestion: dict, decision: dict, con
     if Task.get("assignees"):  # given to people: they're the ones called
         Ping = " ".join(f"<@{P}>" for P in Task["assignees"]) + " · tenéis una tarea nueva"
     Extra = {"file": discord.File(io.BytesIO(Banner[1]), filename=Banner[0])} if Banner else {}
+    if Task.get("dossier"):
+        Extra = {"file": await DossierFile(guild, Task, config, censored=int(Task["dossier"].get("level", 1)) > 1)}
     try:
         Message = await Channel.send(content=Ping, embed=TaskEmbed(Task, config), view=TaskView(Task),
                                      allowed_mentions=discord.AllowedMentions(roles=True, users=True), **Extra)
@@ -237,7 +329,10 @@ async def RefreshTask(guild: discord.Guild, task: dict, config: dict):
     if not Channel:
         return
     try:
-        await Channel.get_partial_message(Ref["id"]).edit(embed=TaskEmbed(task, config), view=TaskView(task))
+        Extra = {}
+        if task.get("dossier"):
+            Extra = {"attachments": [await DossierFile(guild, task, config, censored=int(task["dossier"].get("level", 1)) > 1)]}
+        await Channel.get_partial_message(Ref["id"]).edit(embed=TaskEmbed(task, config), view=TaskView(task), **Extra)
     except discord.HTTPException as e:
         logger.warning(f"[Mail] Couldn't update task message: {e}")
 
@@ -438,7 +533,7 @@ class TasksCog(commands.Cog):
         self.Deadlines.start()
 
     async def cog_load(self):
-        self.client.add_dynamic_items(TaskButton)
+        self.client.add_dynamic_items(TaskButton, DossierButton)
         await Store().Setup()
 
     def cog_unload(self):
@@ -531,6 +626,73 @@ class TasksCog(commands.Cog):
         Who = f" · 👥 {' '.join(f'<@{P}>' for P in People)}" if People else ""
         When = f" · ⏰ {discord.utils.format_dt(Deadline, 'R')}" if Deadline else ""
         await interaction.followup.send(f"📋 Creada la **tarea #{Task['number']}** · {OwnerText(Task, Config)}{Who}{When}.{PostedText(Task)}", ephemeral=True)
+
+    @tareas.command(name="expediente", description="Crea una tarea como documento clasificado (nivel 3 o más)")
+    @app_commands.describe(
+        formato="Cómo se ve el documento", titulo="Título", descripcion="Qué hay que hacer (||texto|| censura, ==texto== subraya)",
+        nivel="Nivel de acceso mínimo para leerlo entero (1-5)", encargados="Menciones o IDs de los encargados (opcional)",
+        departamento="Departamento (opcional)", prioridad="Clase: Crítica, Moderada o Leve", limite="Fecha límite: 3d, 12h, 05/12 18:00…",
+        procedimientos="Cómo se trabaja (opcional)", nota="Nota escrita a mano con tu firma (opcional)",
+    )
+    @app_commands.choices(
+        formato=[app_commands.Choice(name=f"{E} {L}", value=K) for K, (E, L) in DOSSIER_FORMATS.items()],
+        prioridad=[app_commands.Choice(name="🔴 Crítica", value="high"), app_commands.Choice(name="🟡 Moderada", value="medium"), app_commands.Choice(name="🟢 Leve", value="low")],
+    )
+    @app_commands.autocomplete(departamento=DepartmentChoices)
+    async def expediente(
+        self, interaction: discord.Interaction, formato: str, titulo: app_commands.Range[str, 1, 100], descripcion: app_commands.Range[str, 1, 1500],
+        nivel: app_commands.Range[int, 1, 5] = 2, encargados: str | None = None, departamento: str | None = None, prioridad: str = "medium",
+        limite: str | None = None, procedimientos: app_commands.Range[str, 0, 600] | None = None, nota: app_commands.Range[str, 0, 300] | None = None,
+    ):
+        import re
+
+        Config = await Mail().Get(interaction.guild.id)
+        if await ReaderLevel(interaction.user) < 3 and not HasAny(interaction.user, DECIDE_SUGGESTIONS, Config):
+            return await interaction.response.send_message("❌ Los expedientes los crea el staff de **nivel 3 o más** (mira tu `/credencial ver`).", ephemeral=True)
+        People = list(dict.fromkeys(int(I) for I in re.findall(r"\d{15,21}", encargados or "")))[:MAX_ASSIGNEES]
+        Dep = departamento if departamento and departamento != "central" and Department(Config, departamento) else None
+        Deadline = None
+        if limite:
+            try:
+                from core.economy.config import EcoConfig
+
+                Offset = (await EcoConfig().Get(interaction.guild.id))["activity"].get("utc_offset", 0)
+            except Exception:
+                Offset = 0
+            try:
+                Deadline = ParseDeadline(limite, datetime.now(timezone.utc), Offset)
+            except ValueError:
+                return await interaction.response.send_message("❌ No entiendo la fecha límite. Usa `3d`, `12h`, `2d6h` o `05/12 18:00`.", ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        Decision = {
+            "by": interaction.user.id, "title": titulo.strip(), "text": descripcion.strip(), "priority": prioridad, "owner": "dept",
+            "department": Dep, "assignees": People, "deadline": Deadline,
+            "dossier": {"format": formato, "level": int(nivel), "procedure": (procedimientos or "").strip(), "note": (nota or "").strip(), "log": []},
+        }
+        Task = await CreateTask(interaction.guild, None, Decision, Config)
+        await interaction.followup.send(f"🗂️ Creado el **expediente SOT-{Task['number']:04d}** (tarea #{Task['number']}, nivel {nivel}).{PostedText(Task)}", ephemeral=True)
+
+    @tareas.command(name="registro", description="Añade una entrada con la hora al registro de un expediente")
+    @app_commands.describe(numero="Número de la tarea", texto="Qué pasó (||texto|| censura, ==texto== subraya)")
+    async def registro(self, interaction: discord.Interaction, numero: int, texto: app_commands.Range[str, 1, 300]):
+        Task = await Store().Get(interaction.guild.id, numero)
+        if not Task or not Task.get("dossier"):
+            return await interaction.response.send_message("❌ Esa tarea no es un expediente.", ephemeral=True)
+        People = set(Task.get("assignees") or []) | {Task.get("claimed_by"), Task.get("created_by")}
+        if interaction.user.id not in People and await ReaderLevel(interaction.user) < int(Task["dossier"].get("level", 1)):
+            return await interaction.response.send_message("❌ Solo los encargados o quien tenga el nivel del expediente.", ephemeral=True)
+        try:
+            from core.economy.config import EcoConfig
+            from datetime import timedelta
+
+            Offset = (await EcoConfig().Get(interaction.guild.id))["activity"].get("utc_offset", 0)
+        except Exception:
+            Offset = 0
+        At = datetime.now(timezone.utc) + timedelta(hours=float(Offset))
+        Task = await Store().AddLog(interaction.guild.id, numero, {"at": f"{At:%d/%m %H:%M}", "text": f"{texto.strip()} ({interaction.user.display_name})", "by": interaction.user.id})
+        Config = await Mail().Get(interaction.guild.id)
+        await RefreshTask(interaction.guild, Task, Config)
+        await interaction.response.send_message(f"🖊️ Apuntado en el registro de SOT-{numero:04d}.", ephemeral=True)
 
     @tasks.loop(minutes=10)
     async def Deadlines(self):

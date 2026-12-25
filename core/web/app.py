@@ -29,6 +29,11 @@ Routes:
   GET  /api/staff           -> staff panel (read-only): what you may see, stats and the roster
   GET  /api/staff/quota | infractions?scope=&staff= | loa | promotions?staff= | suspensions
   GET  /api/staff/members/{id} -> a staff member's profile, with what your permissions allow
+  GET  /api/staff/expedientes -> expedientes (tasks as classified documents), your card level, readable or not,
+                                  and the departments a new one can go to (level 3+)
+  GET  /api/staff/expedientes/{n}/imagen -> the document (PNG): whole if your card reaches its level, censored if not
+  POST /api/staff/expedientes/preview {format, title, text, level, priority, procedure?, note?, assignees?, deadline?, censored?} -> PNG
+  POST /api/staff/expedientes {same} -> creates it like /tareas expediente (level 3+)
   POST /api/staff/loa/preview {start?: "YYYY-MM-DD", days, reason} -> what the request would be, and its warnings
   POST /api/staff/loa {..., confirm: true} -> request your LOA (same as /loa request)
   POST /api/staff/loa/cancel -> cancel your pending request
@@ -784,6 +789,24 @@ def CreateApp(settings: WebSettings, db, backend: Backend, oauth, sessions: Sess
     @app.get("/api/staff/suspensions")
     async def StaffSuspensions(request: Request):
         return await Staff(request, lambda S, M: S.Suspensions(M))
+
+    @app.get("/api/staff/expedientes")
+    async def StaffDossiers(request: Request):
+        return await Staff(request, lambda S, M: S.Dossiers(M))
+
+    @app.get("/api/staff/expedientes/{number}/imagen")
+    async def StaffDossierImage(request: Request, number: int):
+        return await Staff(request, lambda S, M: S.DossierImage(M, number))
+
+    @app.post("/api/staff/expedientes/preview")
+    async def StaffDossierPreview(request: Request):
+        Data = await Body(request)
+        return await Staff(request, lambda S, M: S.DossierPreview(M, Data))
+
+    @app.post("/api/staff/expedientes")
+    async def StaffDossierCreate(request: Request):
+        Data = await Body(request)
+        return await Staff(request, lambda S, M: S.DossierCreate(M, Data))
 
     @app.get("/api/staff/members/{user_id}")
     async def StaffMember(request: Request, user_id: str):

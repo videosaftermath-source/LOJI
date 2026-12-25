@@ -22,3 +22,6 @@ web/worker/assets.generated.js
 .agents/
 .claude/skills/
 skills-lock.json
+
+# Discord API backups made by tools/discord_guard.py (kept on the bot's server)
+/backups/

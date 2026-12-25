@@ -13,6 +13,7 @@ from discord.ext import commands, tasks
 
 from cogs.Modules.Community.panel import Field, Owned, Show
 from core.community import Store as Community
+from core.lojichat import BannedQuery, HasBanned, Scrub
 from core.lojichat import LOG, NOTES, OBSERVED, OLD_REST, OPTOUT, SLOW_WAIT, Activity, AddressesLoji, Aware, BatchAdd, BatchReady, BuildPrompt, Decide, Ignored, NewBatch, Now, ParseReply, PickFresh, PickTargets, RestPhrase, SpamCheck, Strike
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,7 @@ class LojiChat(commands.Cog):
         ToLoji = AddressesLoji(message.content, self.client.user in message.mentions,
                                bool(Ref and getattr(Ref, "author", None) and Ref.author.id == self.client.user.id))
         RefAuthor = getattr(Ref, "author", None)
-        Line = {"author": message.author.display_name, "author_id": message.author.id, "content": message.clean_content or "(imagen o archivo)",
+        Line = {"author": message.author.display_name, "author_id": message.author.id, "content": Scrub(message.clean_content) or "(imagen o archivo)",
                 "id": message.id, "to_loji": ToLoji,
                 "reply_to": ("LOJI" if RefAuthor.id == self.client.user.id else RefAuthor.display_name) if RefAuthor else None}
         self.live.setdefault(message.guild.id, deque(maxlen=LIVE)).append(Line)
@@ -158,7 +159,7 @@ class LojiChat(commands.Cog):
                     if not M.author.bot or M.author.id == self.client.user.id:
                         RefAuthor = getattr(M.reference.resolved if M.reference else None, "author", None)
                         Live.appendleft({"author": "LOJI" if M.author.id == self.client.user.id else M.author.display_name,
-                                         "author_id": M.author.id, "content": M.clean_content or "(imagen o archivo)", "id": M.id,
+                                         "author_id": M.author.id, "content": Scrub(M.clean_content) or "(imagen o archivo)", "id": M.id,
                                          "reply_to": ("LOJI" if RefAuthor.id == self.client.user.id else RefAuthor.display_name) if RefAuthor else None})
             except discord.HTTPException:
                 pass
@@ -204,9 +205,9 @@ class LojiChat(commands.Cog):
         self.handled[guild.id] = (Handled & Ids) | Ids  # everything up to now is dealt with (answered or left for "the rest")
         Addressed = bool(Targets) and bool(Targets[0].get("to_loji"))
         WokeAt = (self.state.get(guild.id) or {}).get("woke_at") or Now()
-        Past = await Db()[LOG].find({"guild_id": guild.id, "at": {"$lt": WokeAt}}).sort("at", -1).to_list(length=40)
+        Past = [L for L in await Db()[LOG].find({"guild_id": guild.id, "at": {"$lt": WokeAt}}).sort("at", -1).to_list(length=40) if not HasBanned(L.get("content"))]
         Present = {L["author_id"] for L in Live if L.get("author_id")}
-        Notes = await Db()[NOTES].find({"guild_id": guild.id, "user_id": {"$in": list(Present)}}).sort("at", -1).to_list(length=30)
+        Notes = [N for N in await Db()[NOTES].find({"guild_id": guild.id, "user_id": {"$in": list(Present)}}).sort("at", -1).to_list(length=30) if not HasBanned(N.get("text"))]
         System, User = BuildPrompt(Personality, [{"name": N["name"], "text": N["text"]} for N in Notes], list(reversed(Past)), Live,
                                    int(s["context_tokens"]), guild.name, opening, Targets)
         try:
@@ -306,6 +307,9 @@ class LojiChat(commands.Cog):
 
     async def Send(self, channel, text: str, target: dict | None) -> bool:
         """As a Discord reply to that person's message (they get the ping); a plain message if there's no target."""
+        text = Scrub(text)
+        if not text:
+            return False
         try:
             if target and target.get("id"):
                 try:
@@ -324,13 +328,17 @@ class LojiChat(commands.Cog):
         """What's said while she's awake is kept a few days (except for people who opted out)."""
         if line["author"] != "LOJI" and await Db()[OPTOUT].find_one({"_id": f"{guild_id}:{line['author_id']}"}):
             return
+        if HasBanned(line.get("content")):
+            line = {**line, "content": Scrub(line["content"])}
+            if not line["content"]:
+                return
         await Db()[LOG].insert_one({"guild_id": guild_id, "at": Now(), **line})
 
     async def Note(self, guild_id: int, notes: list[dict], live: list[dict]):
         Names = {L["author"].lower(): L["author_id"] for L in live if L.get("author_id") and L["author"] != "LOJI"}
         for N in notes:
             User = Names.get(N["name"].lower())
-            if not User or await Db()[OPTOUT].find_one({"_id": f"{guild_id}:{User}"}):
+            if not User or HasBanned(N.get("text")) or await Db()[OPTOUT].find_one({"_id": f"{guild_id}:{User}"}):
                 continue
             await Db()[NOTES].insert_one({"guild_id": guild_id, "user_id": User, "name": N["name"], "text": N["text"], "at": Now()})
 
@@ -354,6 +362,9 @@ class LojiChat(commands.Cog):
                 await Db()[LOG].delete_many({"guild_id": Guild.id, "at": {"$lt": Now() - timedelta(days=int(S["log_days"]))}})
                 await Db()[NOTES].delete_many({"guild_id": Guild.id, "at": {"$lt": Now() - timedelta(days=int(S["notes_days"]))}})
                 await Db()[OBSERVED].delete_many({"guild_id": Guild.id, "at": {"$lt": Now() - timedelta(days=30)}})
+                # Banned words: memories that hold them are forgotten for good.
+                await Db()[LOG].delete_many({"guild_id": Guild.id, **BannedQuery("content")})
+                await Db()[NOTES].delete_many({"guild_id": Guild.id, **BannedQuery("text")})
         except Exception as e:
             logger.warning(f"[LojiChat] Prune failed: {e!r}")
 

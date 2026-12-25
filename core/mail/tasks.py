@@ -74,6 +74,14 @@ class Tasks:
     async def Get(self, guild_id: int, number: int) -> dict | None:
         return await self.col.find_one({"guild_id": guild_id, "number": number})
 
+    async def SetDossier(self, guild_id: int, number: int, dossier: dict):
+        """Makes the task an expediente (format, level, procedure, note, log)."""
+        await self.col.update_one({"guild_id": guild_id, "number": number}, {"$set": {"dossier": dossier}})
+
+    async def AddLog(self, guild_id: int, number: int, entry: dict) -> dict | None:
+        return await self.col.find_one_and_update({"guild_id": guild_id, "number": number, "dossier": {"$ne": None}},
+                                                  {"$push": {"dossier.log": {"$each": [entry], "$slice": -40}}}, return_document=ReturnDocument.AFTER)
+
     async def SetMessage(self, guild_id: int, number: int, channel_id: int, message_id: int):
         await self.col.update_one({"guild_id": guild_id, "number": number}, {"$set": {"message": {"channel": channel_id, "id": message_id}}})
 
