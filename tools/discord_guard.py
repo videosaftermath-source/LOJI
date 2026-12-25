@@ -225,6 +225,16 @@ def Describe(method, path, body, snap) -> str:
     return "\n".join(Lines)
 
 
+def NeedsBackup(path: str, body=None) -> bool:
+    """The owner's rule: only changes to channels or roles are backed up (not messages, bans, timeouts, nicknames…)."""
+    P = path.split("?")[0].rstrip("/")
+    if "/roles" in P or (isinstance(body, dict) and "roles" in body):  # creating/editing roles, or giving/removing them
+        return True
+    if re.fullmatch(r"/guilds/\d+/channels", P) or re.fullmatch(r"/channels/\d+(/permissions/\d+)?", P):
+        return True
+    return False
+
+
 def Do(method, path, body, why, ok, irreversible=False, kind="do", undo_of=None, files=None):
     if not why or not ok:
         raise Refused("Falta --why (qué y por qué) o --ok (el sí del usuario, citado). Sin las dos cosas no actúo.")
@@ -233,18 +243,21 @@ def Do(method, path, body, why, ok, irreversible=False, kind="do", undo_of=None,
         raise Refused("Esto no se puede deshacer del todo: hace falta --irreversible, y que el usuario lo haya aprobado sabiéndolo.\n" + Describe(method, path, body, Snap))
     Record = {"id": time.strftime("%Y%m%d-%H%M%S") + f"-{os.getpid() % 1000:03d}", "kind": kind, "undo_of": undo_of, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "method": method.upper(), "path": path, "body": body, "files": [os.path.basename(F) for F in files or []], "why": why, "ok": ok, **Snap, "result": None}
-    Store(Record)  # before anything changes
+    Backup = NeedsBackup(path, body) or kind == "undo"
+    if Backup:
+        Store(Record)  # before anything changes
     Code, Data = Discord(method.upper(), path, body, why, files=files)
     Record["result"] = {"status": Code, "data": Data}
     Created = Data.get("id") if isinstance(Data, dict) else None
     if Created:
         Record["undo"] = [(M, P.replace("{created_id}", str(Created)), B) for M, P, B in Record["undo"]]
-    Store(Record)
-    try:
-        Prune()
-    except Exception as e:  # a failed clean-up never undoes a change that worked
-        print(f"(no pude limpiar copias viejas: {e!r})", file=sys.stderr)
-    print(json.dumps({"backup": Record["id"], "status": Code, "undo": Record["undo"]}, ensure_ascii=False, default=str, indent=2))
+    if Backup:
+        Store(Record)
+        try:
+            Prune()
+        except Exception as e:  # a failed clean-up never undoes a change that worked
+            print(f"(no pude limpiar copias viejas: {e!r})", file=sys.stderr)
+    print(json.dumps({"backup": Record["id"] if Backup else None, "status": Code, "undo": Record["undo"]}, ensure_ascii=False, default=str, indent=2))
     if Code >= 300:
         print(f"Discord respondió {Code}: {str(Data)[:500]}", file=sys.stderr)
 

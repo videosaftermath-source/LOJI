@@ -11,8 +11,10 @@ two conditions, and without BOTH nothing in Discord is changed:
    - `do <METHOD> <path> --body '{…}' --why "…" --ok "<the user's yes, quoted>"` once they approved;
    - `undo <backup id> --ok "…"` to put it back; `list` for the backups. Only the newest 200 backups are kept (here and
      on the server); older ones are deleted after each change (`prune` does it by hand).
-   It saves how things were and the undo steps on this machine and on the bot's server (HeavenCloud, `/backups/discord/`)
-   BEFORE changing anything, and refuses if it can't. Things that can't be fully undone (deleting channels, roles,
+   For changes to **channels or roles** (creating/editing/moving/deleting channels or permissions, creating/editing roles,
+   giving/removing roles) it saves how things were and the undo steps on this machine and on the bot's server (HeavenCloud,
+   `/backups/discord/`) BEFORE changing anything, and refuses if it can't. Everything else (messages, bans, kicks, timeouts,
+   nicknames…) is not backed up — the owner's decision of 25/12/2026; explaining first still applies. Things that can't be fully undone (deleting channels, roles,
    messages, kicks) also need `--irreversible`, and the user must have been told so.
 
 Never print, log or commit the token or anything from the server's `.env`.
