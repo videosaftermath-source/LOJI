@@ -56,6 +56,10 @@ Todo se **configura en `/config`** y todo se **explica en `/ayuda`**.
 - Modmail → reemplazado por `/mail`.
 - `/staff add · remove · edit · view · introduction · panel` (Birb) → `/staff perfil`. Y el antiguo `/perfil` del staff ahora es `/staff perfil`: `/perfil` es la tarjeta de perfil de todos. `/staff list` (lista automática por roles) sigue activo.
 
+### Expedientes (tareas como documento clasificado)
+- `/tareas expediente` (nivel de acceso 3 o más): crea una tarea que se publica como documento. Formatos: 🔐 Documento clasificado, ⚠️ Informe de incidente, 🏛️ Proyecto, 📄 Memorándum y 📝 Nota a mano. Clase = prioridad (Crítica, Moderada, Leve). `||texto||` censura y `==texto==` subraya. Se publica **censurado** si su nivel es mayor que 1; el botón 🪪 *Ver con mi tarjeta* lo enseña entero (en privado) a quien llega al nivel. Al reclamarla sale el sello EN CURSO y al terminarla COMPLETADO. `/tareas registro <n> <texto>` añade una entrada con hora (sale en el Informe de incidente).
+- En la web: `GET /api/staff/expedientes`, `GET /api/staff/expedientes/{n}/imagen`, `POST /api/staff/expedientes/preview` y `POST /api/staff/expedientes`.
+
 ### Tarjetas de acceso del staff
 - `/credencial ver [usuario]`: la tarjeta de acceso (solo staff), con botón "📋 Permisos del nivel". `/credencial niveles`: qué permite cada nivel. `/credencial configurar` (Consejo Supremo, Shōgun o admin): roles de cada nivel (1 Helper · 2 Moderador · 3 Mod. Senior/Supervisor · 4 Fuku/Kanbu-Bugyō · 5 Shōgun/Consejo), quién tiene la tarjeta Omni y el texto de permisos. Cuenta el nivel más alto; el título es el rol más alto de la persona.
 

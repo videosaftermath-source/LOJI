@@ -1,0 +1,3 @@
+Special Elite (Astigmatic) and Permanent Marker (Font Diner) are licensed under the Apache License 2.0.
+Courier Prime (Alan Dague-Greene) and Caveat (Impallari Type) are licensed under the SIL Open Font License 1.1.
+Source: https://github.com/google/fonts
