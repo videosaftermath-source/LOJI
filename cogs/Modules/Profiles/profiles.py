@@ -223,6 +223,24 @@ async def ProfileEmbed(member: discord.Member, profile: dict, config: dict, comp
     return embed
 
 
+async def WithCard(member: discord.Member, embed: discord.Embed) -> list[discord.File]:
+    """The staff access card (/credencial) as the profile's big image, when the member has one."""
+    try:
+        from cogs.Modules.credentials import CardFile, Settings as CardSettings
+
+        S = await CardSettings(member.guild.id)
+        if not S.get("enabled"):
+            return []
+        File, _ = await CardFile(member, S)
+    except Exception as e:
+        logger.warning(f"[Profiles] Couldn't draw the access card of {member.id}: {e!r}")
+        return []
+    if not File:
+        return []
+    embed.set_image(url="attachment://credencial.png")
+    return [File]
+
+
 class EditModal(discord.ui.Modal, title="Tu perfil de staff"):
     def __init__(self, profile: dict):
         super().__init__()
@@ -314,7 +332,9 @@ class StaffPanel(discord.ui.View):
         Profile = await Store().Get(self.guild.id, Member.id) if Member else None
         if not Member or not Profile:
             return await interaction.response.send_message("Ese perfil ya no existe.", ephemeral=True)
-        await interaction.response.send_message(embed=await ProfileEmbed(Member, Profile, self.config), ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        Embed = await ProfileEmbed(Member, Profile, self.config)
+        await interaction.followup.send(embed=Embed, files=await WithCard(Member, Embed), ephemeral=True)
 
 
 # ---------------- cog ----------------
@@ -417,7 +437,9 @@ class StaffProfiles(commands.Cog):
         Profile = await self.Ensure(Member, Config)
         if not Profile:
             return await interaction.response.send_message(f"**{Member.display_name}** no es parte del staff.", ephemeral=True)
-        await interaction.response.send_message(embed=await ProfileEmbed(Member, Profile, Config), allowed_mentions=discord.AllowedMentions.none())
+        await interaction.response.defer()
+        Embed = await ProfileEmbed(Member, Profile, Config)
+        await interaction.followup.send(embed=Embed, files=await WithCard(Member, Embed), allowed_mentions=discord.AllowedMentions.none())
 
     @perfil.command(name="editar", description="Escribe tu descripción y tu especialización")
     async def editar(self, interaction: discord.Interaction):
