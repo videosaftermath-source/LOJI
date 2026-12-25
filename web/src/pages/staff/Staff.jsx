@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, formatNumber } from "../../api.js";
 import SilkWaves from "../../components/SilkWaves.jsx";
+import { Dossiers } from "./Dossiers.jsx";
 import MemberSheet from "./MemberSheet.jsx";
 import { Infractions, LOAs, Promotions, Quota, Suspensions, Team } from "./sections.jsx";
 import "./staff.css";
@@ -44,6 +45,7 @@ export default function Staff() {
       ["ausencias", "Ausencias", c.loa_active || c.loa_pending || c.loa_history || c.loa_request],
       ["ascensos", "Ascensos", c.promotions],
       ["suspensiones", "Suspensiones", c.suspensions],
+      ["expedientes", "Expedientes", true],
     ].filter((t) => t[2]);
   }, [data]);
   const tab = tabs.some((t) => t[0] === params.get("t")) ? params.get("t") : "equipo";
@@ -112,6 +114,7 @@ export default function Staff() {
         {tab === "ausencias" && <LOAs onOpen={openMember} />}
         {tab === "ascensos" && <Promotions onOpen={openMember} canPromote={data.can.promote} />}
         {tab === "suspensiones" && <Suspensions onOpen={openMember} />}
+        {tab === "expedientes" && <Dossiers team={data.team} />}
       </div>
 
       {open && <MemberSheet key={open} id={open} onClose={closeMember} onOpen={openMember} />}
