@@ -428,11 +428,35 @@ class Roleban(commands.Cog):
 
     # ---------------- leaving = ban ----------------
 
+    async def WasKicked(self, member: discord.Member):
+        """Who kicked them just now (a kick ends the quarantine: it's not "leaving"), or None."""
+        from datetime import datetime, timedelta
+
+        await asyncio.sleep(1.5)  # the audit entry lands a moment after the event
+        try:
+            async for E in member.guild.audit_logs(limit=5, action=discord.AuditLogAction.kick):
+                if getattr(E.target, "id", None) == member.id and E.created_at > datetime.now(timezone.utc) - timedelta(seconds=30):
+                    return E
+        except Exception:  # no audit access (or a test double): treat it as leaving
+            pass
+        return None
+
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
         Doc = await Store().Active(member.guild.id, member.id)
         if not Doc:
             return
+        Kick = await self.WasKicked(member)
+        if Kick:  # the staff expelled them: no ban, the quarantine just ends
+            await Store().End(member.guild.id, member.id, "kicked", getattr(Kick.user, "id", None), Kick.reason or "Expulsado")
+            Log = discord.Embed(
+                title="👢 Expulsado estando en cuarentena",
+                description=f"<@{member.id}> (`{member.id}`) fue **expulsado** por {Kick.user.mention if Kick.user else 'el staff'} durante el roleban (no se banea)."
+                + (f"\n> {Kick.reason}" if Kick.reason else ""),
+                color=discord.Color.orange(),
+                timestamp=discord.utils.utcnow(),
+            )
+            return await self.Log(member.guild, await Store().Config(member.guild.id), Log)
         try:
             await member.guild.ban(discord.Object(member.id), reason="Salió del servidor estando en cuarentena (roleban)", delete_message_seconds=0)
             Banned = True
