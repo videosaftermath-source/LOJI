@@ -809,7 +809,13 @@ async def DossierList(self, viewer) -> dict:
     Guild, Config, _ = await self.Context(viewer)
     Mine = await _dossier_level(viewer)
     Docs = await self.db["mail_tasks"].find({"guild_id": Guild.id, "dossier": {"$ne": None}}).sort("number", -1).to_list(length=LIMIT)
+    Departments = []
+    if Mine >= 3:  # where a new one can be posted (none: Cosas por debatir)
+        from core.mail.config import Mail
+
+        Departments = [{"id": D["id"], "name": D["name"]} for D in (await Mail().Get(Guild.id))["departments"]]
     return {"level": Mine, "can_create": Mine >= 3, "formats": {K: {"emoji": E, "name": N} for K, (E, N) in FORMATS.items()},
+            "departments": Departments,
             "items": [{"number": D["number"], "id": f"SOT-{D['number']:04d}", "title": Plain(D["title"]), "format": D["dossier"].get("format"),
                        "level": D["dossier"].get("level", 1), "status": D.get("status"), "priority": D.get("priority"),
                        "readable": Mine >= int(D["dossier"].get("level", 1)), "created_at": Iso(D.get("created_at"))} for D in Docs]}

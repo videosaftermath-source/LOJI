@@ -29,7 +29,8 @@ Routes:
   GET  /api/staff           -> staff panel (read-only): what you may see, stats and the roster
   GET  /api/staff/quota | infractions?scope=&staff= | loa | promotions?staff= | suspensions
   GET  /api/staff/members/{id} -> a staff member's profile, with what your permissions allow
-  GET  /api/staff/expedientes -> expedientes (tasks as classified documents), your card level, readable or not
+  GET  /api/staff/expedientes -> expedientes (tasks as classified documents), your card level, readable or not,
+                                  and the departments a new one can go to (level 3+)
   GET  /api/staff/expedientes/{n}/imagen -> the document (PNG): whole if your card reaches its level, censored if not
   POST /api/staff/expedientes/preview {format, title, text, level, priority, procedure?, note?, assignees?, deadline?, censored?} -> PNG
   POST /api/staff/expedientes {same} -> creates it like /tareas expediente (level 3+)
