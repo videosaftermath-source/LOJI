@@ -15,6 +15,25 @@ from core.community import Store
 logger = logging.getLogger(__name__)
 LOJI_RED = discord.Color.from_rgb(150, 12, 18)
 _icons: dict[int, tuple[str, bytes]] = {}  # guild -> (icon key, bytes)
+EMOJIS: dict[str, str] = {}  # "1".."5", "omni" -> the bot's blank-card emoji (cred_<level>), filled once ready
+
+
+def EmojiFor(level) -> str:
+    return EMOJIS.get(str(level), "🪪")
+
+
+async def LevelText(member: discord.Member) -> str | None:
+    """'<card emoji> Nivel 3' (or 'Omni') for the member, or None if they have no card."""
+    try:
+        S = await Settings(member.guild.id)
+    except Exception:
+        return None
+    if not S.get("enabled"):
+        return None
+    Level = CR.Level({R.id for R in member.roles}, member.id, S)
+    if Level is None:
+        return None
+    return f"{EmojiFor(Level)} " + ("**Omni**" if Level == "omni" else f"**Nivel {Level}**")
 
 
 async def Settings(guild_id: int) -> dict:
@@ -82,6 +101,15 @@ class Credentials(commands.Cog):
 
     async def cog_load(self):
         self.client.add_dynamic_items(RubricButton)
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        try:
+            for E in await self.client.fetch_application_emojis():
+                if E.name.startswith("cred_"):
+                    EMOJIS[E.name[5:]] = str(E)
+        except Exception as e:
+            logger.warning(f"[Credentials] Couldn't load the card emojis: {e!r}")
 
     credencial = app_commands.Group(name="credencial", description="Tarjetas de acceso del staff", guild_only=True)
 

@@ -146,6 +146,13 @@ def Snapshot(method: str, path: str, body) -> dict:
     elif m := re.fullmatch(r"/channels/(\d+)/messages", P) and M == "POST":
         Before = None
         Undo = [("DELETE", f"{P}/{{created_id}}", None)]
+    elif (m := re.fullmatch(r"/applications/(\d+)/emojis", P)) and M == "POST":
+        Before = None
+        Undo = [("DELETE", f"{P}/{{created_id}}", None)]
+    elif m := re.fullmatch(r"/applications/(\d+)/emojis/(\d+)", P):
+        Before = Get(P)
+        if M == "DELETE":
+            Irreversible = True  # the image would have to be uploaded again
     elif m := re.fullmatch(r"/guilds/(\d+)/bans/(\d+)", P):
         Before = {"banned": Discord("GET", P)[0] == 200}
         Undo = [("DELETE" if M == "PUT" else "PUT", P, None)] if M in ("PUT", "DELETE") else []

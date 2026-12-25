@@ -189,3 +189,36 @@ def Draw(level, title: str, name: str, user_id: int, icon_bytes: bytes | None = 
     Out = io.BytesIO()
     Bg.convert("RGB").save(Out, "PNG", optimize=True)
     return Out.getvalue()
+
+
+def EmojiImage(level) -> bytes:
+    """A small blank card for an emoji (128×128, transparent): the level's colour, an empty white panel and a
+    dark strip; the Omni one is plain purple with the chrysanthemum."""
+    S = 512  # drawn big, then shrunk
+    Im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    Cw, Ch = int(S * 0.96), int(S * 0.96 / 1.586)
+    X0, Y0 = (S - Cw) // 2, (S - Ch) // 2
+    Omni = level == "omni"
+    Color = OMNI if Omni else COLORS[int(level)][0]
+    Card = Image.new("RGBA", (Cw, Ch), Color + (255,))
+    G = Image.linear_gradient("L").rotate(35, expand=True).resize((Cw, Ch)).point(lambda V: int(V * 0.16))
+    Card = Image.composite(Image.new("RGBA", (Cw, Ch), (255, 255, 255, 255)), Card, G)
+    D = ImageDraw.Draw(Card)
+    if Omni:
+        Crest = _chrysanthemum(int(Ch * 0.62), (255, 255, 255, 70))
+        Card.alpha_composite(Crest, ((Cw - Crest.width) // 2, (Ch - Crest.height) // 2))
+    else:
+        D.rounded_rectangle([int(Cw * 0.06), int(Ch * 0.36), int(Cw * 0.94), int(Ch * 0.72)], int(Ch * 0.05), fill=(250, 250, 247))
+        D.rounded_rectangle([int(Cw * 0.70), int(Ch * 0.08), int(Cw * 0.86), int(Ch * 0.28)], int(Ch * 0.02), fill=(30, 30, 36))
+        D.ellipse([int(Cw * 0.06), int(Ch * 0.08), int(Cw * 0.06) + int(Ch * 0.20), int(Ch * 0.28)], fill=(255, 255, 255, 190))
+    D.rounded_rectangle([int(Cw * 0.08), int(Ch * 0.78), int(Cw * 0.20), int(Ch * 0.92)], int(Ch * 0.02), fill=(222, 196, 136))
+    M = Image.new("L", (Cw, Ch), 0)
+    ImageDraw.Draw(M).rounded_rectangle([0, 0, Cw - 1, Ch - 1], int(Ch * 0.10), fill=255)
+    Card.putalpha(M)
+    Shadow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    ImageDraw.Draw(Shadow).rounded_rectangle([X0 + 6, Y0 + 12, X0 + Cw + 6, Y0 + Ch + 12], int(Ch * 0.10), fill=(0, 0, 0, 110))
+    Im.alpha_composite(Shadow.filter(ImageFilter.GaussianBlur(10)))
+    Im.alpha_composite(Card, (X0, Y0))
+    Out = io.BytesIO()
+    Im.resize((128, 128), Image.LANCZOS).save(Out, "PNG")
+    return Out.getvalue()
