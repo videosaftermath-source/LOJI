@@ -59,10 +59,19 @@ def Http(method: str, url: str, body=None, headers=None, raw: bytes | None = Non
             return e.code, Text
 
 
-def Discord(method: str, path: str, body=None, reason: str | None = None):
+def Discord(method: str, path: str, body=None, reason: str | None = None, files: list[str] | None = None):
     H = {"Authorization": "Bot dummy"}  # replaced by the proxy with the real token
     if reason:
         H["X-Audit-Log-Reason"] = urllib.parse.quote(("Claude: " + reason)[:400])
+    if files:  # multipart: payload_json + files[n]
+        Boundary = "----loji" + os.urandom(8).hex()
+        Parts = [f"--{Boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n".encode()
+                 + json.dumps({**(body or {}), "attachments": [{"id": I, "filename": os.path.basename(F)} for I, F in enumerate(files)]}).encode() + b"\r\n"]
+        for I, F in enumerate(files):
+            Parts.append(f"--{Boundary}\r\nContent-Disposition: form-data; name=\"files[{I}]\"; filename=\"{os.path.basename(F)}\"\r\n"
+                         f"Content-Type: application/octet-stream\r\n\r\n".encode() + Path(F).read_bytes() + b"\r\n")
+        Raw = b"".join(Parts) + f"--{Boundary}--\r\n".encode()
+        return Http(method, API + path, headers={**H, "Content-Type": f"multipart/form-data; boundary={Boundary}"}, raw=Raw)
     return Http(method, API + path, body, H)
 
 
@@ -216,16 +225,16 @@ def Describe(method, path, body, snap) -> str:
     return "\n".join(Lines)
 
 
-def Do(method, path, body, why, ok, irreversible=False, kind="do", undo_of=None):
+def Do(method, path, body, why, ok, irreversible=False, kind="do", undo_of=None, files=None):
     if not why or not ok:
         raise Refused("Falta --why (qué y por qué) o --ok (el sí del usuario, citado). Sin las dos cosas no actúo.")
     Snap = Snapshot(method, path, body)
     if Snap["irreversible"] and not irreversible:
         raise Refused("Esto no se puede deshacer del todo: hace falta --irreversible, y que el usuario lo haya aprobado sabiéndolo.\n" + Describe(method, path, body, Snap))
     Record = {"id": time.strftime("%Y%m%d-%H%M%S") + f"-{os.getpid() % 1000:03d}", "kind": kind, "undo_of": undo_of, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-              "method": method.upper(), "path": path, "body": body, "why": why, "ok": ok, **Snap, "result": None}
+              "method": method.upper(), "path": path, "body": body, "files": [os.path.basename(F) for F in files or []], "why": why, "ok": ok, **Snap, "result": None}
     Store(Record)  # before anything changes
-    Code, Data = Discord(method.upper(), path, body, why)
+    Code, Data = Discord(method.upper(), path, body, why, files=files)
     Record["result"] = {"status": Code, "data": Data}
     Created = Data.get("id") if isinstance(Data, dict) else None
     if Created:
@@ -253,6 +262,7 @@ def main():
         S.add_argument("--why", default="")
         S.add_argument("--ok", default="")
         S.add_argument("--irreversible", action="store_true")
+        S.add_argument("--file", action="append", help="attach a file (repeatable)")
     U = Sub.add_parser("undo")
     U.add_argument("backup")
     U.add_argument("--ok", default="")
@@ -269,7 +279,7 @@ def main():
         elif A.cmd == "do":
             if A.method.upper() == "GET":
                 raise Refused("Para leer usa get.")
-            Do(A.method, A.path, json.loads(A.body) if A.body else None, A.why, A.ok, A.irreversible)
+            Do(A.method, A.path, json.loads(A.body) if A.body else None, A.why, A.ok, A.irreversible, files=A.file)
         elif A.cmd == "undo":
             R = Load(A.backup)
             if not R.get("undo"):
