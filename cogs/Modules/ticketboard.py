@@ -19,7 +19,7 @@ TICKETS = "Tickets"
 BOARDS = "TicketBoard"
 EVERY_MINUTES = 15
 BOARD_LINES = 15
-COLOR = 0xC0392B
+COLOR = 0x111111
 # Where the board goes until someone moves it with /ticket tablero (El Sótano: ║・🎫・tickets-activos).
 SEEDS = {1277841018825478164: 1586251210460233789}
 NONE = discord.AllowedMentions.none()

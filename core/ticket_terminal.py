@@ -20,11 +20,12 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 W = 1600
 PAD = 56
-BG = (6, 12, 8)
-GREEN = (80, 255, 140)
-DIM = (40, 130, 75)
-FAINT = (22, 70, 42)
-COLORS = {"unclaimed": (255, 85, 85), "staff": (255, 170, 60), "user": (240, 220, 90), "paused": (140, 150, 145)}
+BG = (8, 8, 8)
+GREEN = (235, 235, 235)  # the "ink": white on black
+DIM = (135, 135, 135)
+FAINT = (45, 45, 45)
+# Black and white: urgency goes from bright white to dark grey.
+COLORS = {"unclaimed": (255, 255, 255), "staff": (215, 215, 215), "user": (165, 165, 165), "paused": (105, 105, 105)}
 TAGS = {"unclaimed": "SIN RECLAMAR", "staff": "ESPERA STAFF", "user": "ESPERA USUARIO", "paused": "PAUSADO"}
 ORDER = ("unclaimed", "staff", "user", "paused")
 
@@ -80,7 +81,7 @@ def Draw(rows: list[dict], summary: dict, now: datetime, server: str = "EL SOTAN
     D.text((PAD, Y), f"{Clean(server, 40).upper()} // TERMINAL DE MODERACION", font=Small, fill=DIM)
     D.text((W - PAD, Y), now.strftime("%d/%m/%Y %H:%M UTC"), font=Small, fill=DIM, anchor="ra")
     Y += 34
-    D.text((PAD, Y), "> TICKETS_ACTIVOS.EXE", font=Big, fill=GREEN)
+    D.text((PAD, Y), "> TICKETS ACTIVOS", font=Big, fill=GREEN)
     D.text((W - PAD, Y + 10), "[ ACCESO: STAFF ]", font=Bold, fill=GREEN, anchor="ra")
     Y += 62
     D.line([PAD, Y, W - PAD, Y], fill=DIM, width=2)
@@ -119,7 +120,13 @@ def Draw(rows: list[dict], summary: dict, now: datetime, server: str = "EL SOTAN
         Y += RowH
     for R in rows:
         C = COLORS.get(R["status"], GREEN)
-        D.text((Cols[0][0], Y), f"[{TAGS[R['status']]}]", font=F(18, True), fill=C)
+        Tag = f" {TAGS[R['status']]} "
+        if R["status"] == "unclaimed":
+            Box = D.textbbox((Cols[0][0], Y), Tag, font=F(18, True))
+            D.rectangle([Box[0] - 2, Box[1] - 4, Box[2] + 2, Box[3] + 4], fill=COLORS["unclaimed"])
+            D.text((Cols[0][0], Y), Tag, font=F(18, True), fill=BG)
+        else:
+            D.text((Cols[0][0], Y), f"[{TAGS[R['status']]}]", font=F(18, True), fill=C)
         D.text((Cols[1][0], Y), "#" + Clean(R.get("channel"), 20), font=Mid, fill=GREEN)
         D.text((Cols[2][0], Y), Clean(R.get("panel"), 15), font=Mid, fill=GREEN)
         D.text((Cols[3][0], Y), Clean(R.get("user"), 15), font=Mid, fill=GREEN)
