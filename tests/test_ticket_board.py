@@ -66,10 +66,11 @@ def test_board_posts_once_then_edits_and_resends_if_deleted():
         def __init__(self, id):
             self.id = id
 
-        async def edit(self, embed=None, attachments=None, allowed_mentions=None):
+        async def edit(self, content=None, embed=None, attachments=None, allowed_mentions=None):
             if self.id not in Alive:
                 raise discord.NotFound(N(status=404, reason="x"), "gone")
-            Edited.append((self.id, embed.description))
+            assert embed is None and content is None and attachments[0].filename == "tickets.png"
+            Edited.append((self.id, attachments[0].filename))
 
     class Channel(discord.TextChannel):
         def __init__(self):
@@ -79,8 +80,8 @@ def test_board_posts_once_then_edits_and_resends_if_deleted():
             return Partial(i)
 
         async def send(self, embed=None, file=None, allowed_mentions=None):
-            assert file.filename == "tickets.png"
-            Sent.append(embed.description)
+            assert embed is None and file.filename == "tickets.png"
+            Sent.append(file.fp.getvalue())
             Alive.add(900 + len(Sent))
             return N(id=900 + len(Sent))
 
@@ -96,7 +97,7 @@ def test_board_posts_once_then_edits_and_resends_if_deleted():
     Cog.client = N(db=D)
     Doc = {"_id": 1, "channel": 50, "message": None}
     asyncio.run(D[tb.BOARDS].insert_one(Doc))
-    assert asyncio.run(Cog.Post(Guild, Doc)) and len(Sent) == 1 and "<#10>" in Sent[0] and "<#11>" in Sent[0] and "<#12>" not in Sent[0]
+    assert asyncio.run(Cog.Post(Guild, Doc)) and len(Sent) == 1 and Sent[0][:4] == b"\x89PNG"
     Doc = asyncio.run(D[tb.BOARDS].find_one({"_id": 1}))
     assert Doc["message"] == 901
     asyncio.run(Cog.Post(Guild, Doc))

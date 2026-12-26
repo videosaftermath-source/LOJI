@@ -98,34 +98,29 @@ class TicketBoard(commands.Cog):
                         "since": B.Since(t), "desc": B.Describe(t)})
         return Out
 
-    async def BoardEmbed(self, guild: discord.Guild) -> tuple[discord.Embed, discord.File]:
+    async def BoardImage(self, guild: discord.Guild) -> discord.File:
+        """The board: just the terminal image, no embed and no text."""
         Open = await self.Open(guild)
         S = B.Summary(Open, await self.Recent(guild), Now())
         S["load_names"] = [(self.Name(guild, U), N) for U, N in S["load"]]
         Sorted = B.Sort(Open)
-        Shown = Sorted[:BOARD_LINES]
-        Png = await asyncio.to_thread(Terminal.Draw, self.Rows(guild, Shown), S, Now(), guild.name, max(0, len(Sorted) - BOARD_LINES))
-        Links = "\n".join(f"{B.EMOJI[B.Status(t)]} <#{t['ChannelID']}> · <@{t['UserID']}>" + (f" → <@{B.Claimer(t)}>" if B.Claimer(t) else "") for t in Shown)
-        E = discord.Embed(title="🎫 Tickets activos", description=Clip(Links or "✅ No hay tickets abiertos."), color=COLOR)
-        E.set_image(url="attachment://tickets.png")
-        E.set_footer(text=f"Se actualiza cada {EVERY_MINUTES} minutos · sin los paneles de Crecimiento · lista completa: /ticket activos")
-        E.timestamp = Now()
-        return E, discord.File(io.BytesIO(Png), filename="tickets.png")
+        Png = await asyncio.to_thread(Terminal.Draw, self.Rows(guild, Sorted[:BOARD_LINES]), S, Now(), guild.name, max(0, len(Sorted) - BOARD_LINES))
+        return discord.File(io.BytesIO(Png), filename="tickets.png")
 
     async def Post(self, guild: discord.Guild, doc: dict) -> bool:
         """Edit the board's message, or send it again if it's gone."""
         Channel = guild.get_channel(doc["channel"])
         if not isinstance(Channel, discord.TextChannel):
             return False
-        Embed, File = await self.BoardEmbed(guild)
+        File = await self.BoardImage(guild)
         if doc.get("message"):
             try:
                 Msg = Channel.get_partial_message(doc["message"])
-                await Msg.edit(embed=Embed, attachments=[File], allowed_mentions=NONE)
+                await Msg.edit(content=None, embed=None, attachments=[File], allowed_mentions=NONE)
                 return True
             except discord.NotFound:
-                Embed, File = await self.BoardEmbed(guild)  # the file was used up
-        Msg = await Channel.send(embed=Embed, file=File, allowed_mentions=NONE)
+                File = await self.BoardImage(guild)  # the file was used up
+        Msg = await Channel.send(file=File, allowed_mentions=NONE)
         await self.client.db[BOARDS].update_one({"_id": guild.id}, {"$set": {"message": Msg.id}})
         return True
 
