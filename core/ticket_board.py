@@ -17,6 +17,8 @@ ORDER = ("unclaimed", "staff", "user", "paused")
 EMOJI = {"unclaimed": "🔴", "staff": "🟠", "user": "🟡", "paused": "⏸️"}
 LABEL = {"unclaimed": "Sin reclamar", "staff": "Esperando al staff", "user": "Esperando al usuario", "paused": "Pausados"}
 PAGE = 8
+# Growth's panels (partners, alliances, Crecimiento applications) are theirs, not moderation's: left out.
+EXCLUDED = ("partner", "alianza", "crecimiento")
 DESC_MAX = 90
 
 
@@ -60,6 +62,11 @@ def Describe(t: dict) -> str:
         if V:
             return V if len(V) <= DESC_MAX else V[: DESC_MAX - 1].rstrip() + "…"
     return ""
+
+
+def Moderation(tickets: list[dict]) -> list[dict]:
+    """Only moderation's tickets: without Growth's panels."""
+    return [t for t in tickets if not any(X in str(t.get("panel") or "").lower() for X in EXCLUDED)]
 
 
 def Sort(tickets: list[dict]) -> list[dict]:

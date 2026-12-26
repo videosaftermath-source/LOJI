@@ -121,3 +121,8 @@ def test_default_channel_is_seeded_once_and_removal_sticks():
     asyncio.run(D[tb.BOARDS].update_one({"_id": 1277841018825478164}, {"$set": {"channel": None}}))  # removed with /ticket tablero
     asyncio.run(Cog.Seed())
     assert asyncio.run(D[tb.BOARDS].find_one({"_id": 1277841018825478164}))["channel"] is None
+
+
+def test_growth_panels_are_left_out():
+    Ts = [T(1, 5, panel="Partner/Alianzas"), T(2, 5, panel="Postulación Crecimiento.Inc"), T(3, 5, panel="so"), T(4, 5, panel="Postulación Moderación")]
+    assert [t["ChannelID"] for t in B.Moderation(Ts)] == [3, 4]

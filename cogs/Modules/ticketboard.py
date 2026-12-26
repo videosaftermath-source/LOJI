@@ -76,11 +76,11 @@ class TicketBoard(commands.Cog):
     async def Open(self, guild: discord.Guild) -> list[dict]:
         """Open tickets whose channel still exists."""
         Docs = await self.client.db[TICKETS].find({"GuildID": guild.id, "closed": None, "ChannelID": {"$ne": None}}).to_list(length=None)
-        return [t for t in Docs if guild.get_channel(t["ChannelID"])]
+        return B.Moderation([t for t in Docs if guild.get_channel(t["ChannelID"])])
 
     async def Recent(self, guild: discord.Guild) -> list[dict]:
         Since = (Now() - timedelta(days=7)).timestamp()
-        return await self.client.db[TICKETS].find({"GuildID": guild.id, "closed": {"$ne": None}, "opened": {"$gte": Since}}).to_list(length=None)
+        return B.Moderation(await self.client.db[TICKETS].find({"GuildID": guild.id, "closed": {"$ne": None}, "opened": {"$gte": Since}}).to_list(length=None))
 
     async def BoardEmbed(self, guild: discord.Guild) -> discord.Embed:
         Open = await self.Open(guild)
@@ -90,7 +90,7 @@ class TicketBoard(commands.Cog):
         if len(Sorted) > BOARD_LINES:
             Body += f"\n\n*…y {len(Sorted) - BOARD_LINES} más. La lista completa, con `/ticket activos`.*"
         E = discord.Embed(title="🎫 Tickets activos", description=Clip(B.SummaryText(S) + ("\n\n" + Body if Body else "")), color=COLOR)
-        E.set_footer(text=f"Se actualiza cada {EVERY_MINUTES} minutos · 🔴 sin reclamar · 🟠 esperando al staff · 🟡 esperando al usuario · ⏸️ pausado")
+        E.set_footer(text=f"Se actualiza cada {EVERY_MINUTES} minutos · sin los paneles de Crecimiento · 🔴 sin reclamar · 🟠 esperando al staff · 🟡 esperando al usuario · ⏸️ pausado")
         E.timestamp = Now()
         return E
 
