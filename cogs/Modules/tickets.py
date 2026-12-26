@@ -1007,6 +1007,30 @@ class TicketsPub(commands.Cog):
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
+    @tickets.command(name="activos", description="Lista los tickets abiertos: sin reclamar, esperando al staff o al usuario")
+    @app_commands.describe(filtro="Qué tickets ver", panel="Solo los de un panel (por ejemplo: Reporte)")
+    @app_commands.choices(filtro=[
+        app_commands.Choice(name="Todos", value="todos"),
+        app_commands.Choice(name="Sin reclamar", value="sin_reclamar"),
+        app_commands.Choice(name="Esperando al staff (sin reclamar o sin respuesta)", value="esperando"),
+        app_commands.Choice(name="Los míos", value="mios"),
+    ])
+    @ModuleIsEnabled("Tickets")
+    async def activos(self, interaction: discord.Interaction, filtro: str = "todos", panel: typing.Optional[str] = None):
+        Cog = interaction.client.get_cog("TicketBoard")
+        if not Cog:
+            return await interaction.response.send_message(f"{Emojis.no} El tablero de tickets no está cargado.", ephemeral=True)
+        await Cog.Activos(interaction, filtro, panel)
+
+    @tickets.command(name="tablero", description="Coloca (o quita) el tablero de tickets activos que LOJI actualiza cada 15 minutos")
+    @app_commands.describe(canal="Canal del tablero; déjalo vacío para quitarlo")
+    @ModuleIsEnabled("Tickets")
+    async def tablero(self, interaction: discord.Interaction, canal: typing.Optional[discord.TextChannel] = None):
+        Cog = interaction.client.get_cog("TicketBoard")
+        if not Cog:
+            return await interaction.response.send_message(f"{Emojis.no} El tablero de tickets no está cargado.", ephemeral=True)
+        await Cog.Tablero(interaction, canal)
+
     @tickets.command(description="View a users ticket stats.", name="stats")
     @ModuleIsEnabled("Tickets")
     async def stats(
