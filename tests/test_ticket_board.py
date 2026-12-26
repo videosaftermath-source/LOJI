@@ -103,3 +103,21 @@ def test_board_posts_once_then_edits_and_resends_if_deleted():
     Alive.clear()  # someone deleted the board
     asyncio.run(Cog.Post(Guild, Doc))
     assert len(Sent) == 2 and asyncio.run(D[tb.BOARDS].find_one({"_id": 1}))["message"] == 902
+
+
+def test_default_channel_is_seeded_once_and_removal_sticks():
+    import asyncio
+    from types import SimpleNamespace as N
+
+    import cogs.Modules.ticketboard as tb
+    from tests.economy.fakes import DB
+
+    D = DB()
+    Cog = tb.TicketBoard.__new__(tb.TicketBoard)
+    Cog.client = N(db=D)
+    asyncio.run(Cog.Seed())
+    Doc = asyncio.run(D[tb.BOARDS].find_one({"_id": 1277841018825478164}))
+    assert Doc["channel"] == 1586251210460233789 and Doc["message"] is None
+    asyncio.run(D[tb.BOARDS].update_one({"_id": 1277841018825478164}, {"$set": {"channel": None}}))  # removed with /ticket tablero
+    asyncio.run(Cog.Seed())
+    assert asyncio.run(D[tb.BOARDS].find_one({"_id": 1277841018825478164}))["channel"] is None

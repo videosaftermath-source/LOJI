@@ -17,6 +17,8 @@ BOARDS = "TicketBoard"
 EVERY_MINUTES = 15
 BOARD_LINES = 15
 COLOR = 0xC0392B
+# Where the board goes until someone moves it with /ticket tablero (El Sótano: ║・🎫・tickets-activos).
+SEEDS = {1277841018825478164: 1586251210460233789}
 NONE = discord.AllowedMentions.none()
 
 
@@ -109,9 +111,16 @@ class TicketBoard(commands.Cog):
         await self.client.db[BOARDS].update_one({"_id": guild.id}, {"$set": {"message": Msg.id}})
         return True
 
+    async def Seed(self):
+        """Guilds with a default channel get their board unless /ticket tablero already set (or removed) one."""
+        for GuildID, ChannelID in SEEDS.items():
+            if not await self.client.db[BOARDS].find_one({"_id": GuildID}):
+                await self.client.db[BOARDS].insert_one({"_id": GuildID, "channel": ChannelID, "message": None, "by": None, "at": time.time()})
+
     @tasks.loop(minutes=EVERY_MINUTES)
     async def Refresh(self):
-        for Doc in await self.client.db[BOARDS].find({}).to_list(length=None):
+        await self.Seed()
+        for Doc in await self.client.db[BOARDS].find({"channel": {"$ne": None}}).to_list(length=None):
             Guild = self.client.get_guild(Doc["_id"])
             if not Guild:
                 continue
@@ -147,7 +156,9 @@ class TicketBoard(commands.Cog):
         await interaction.response.defer(ephemeral=True, thinking=True)
         Col = self.client.db[BOARDS]
         if canal is None:
-            Doc = await Col.find_one_and_delete({"_id": interaction.guild.id})
+            Doc = await Col.find_one({"_id": interaction.guild.id, "channel": {"$ne": None}})
+            # Kept as "off" so the default channel doesn't bring it back.
+            await Col.replace_one({"_id": interaction.guild.id}, {"_id": interaction.guild.id, "channel": None, "message": None, "by": interaction.user.id, "at": time.time()}, upsert=True)
             if Doc and Doc.get("message"):
                 Old = interaction.guild.get_channel(Doc["channel"])
                 if Old:
