@@ -69,7 +69,7 @@ def _bar(d: ImageDraw.ImageDraw, x: int, y: int, w: int, frac: float, color):
 
 def Draw(rows: list[dict], summary: dict, now: datetime, server: str = "EL SOTANO SOCIAL", more: int = 0) -> bytes:
     RowH = 58
-    H = 470 + max(1, len(rows)) * RowH + (40 if more else 0) + 90
+    H = 500 + max(1, len(rows)) * RowH + (40 if more else 0) + 90
     Img = Image.new("RGB", (W, H), BG)
     D = ImageDraw.Draw(Img)
     Big, Mid, Small, Bold = F(40, True), F(24), F(19), F(24, True)
@@ -78,7 +78,7 @@ def Draw(rows: list[dict], summary: dict, now: datetime, server: str = "EL SOTAN
     D.rectangle([18, 18, W - 18, H - 18], outline=DIM, width=2)
     D.rectangle([26, 26, W - 26, H - 26], outline=FAINT, width=1)
     Y = PAD
-    D.text((PAD, Y), f"{Clean(server, 40).upper()} // TERMINAL DE MODERACION", font=Small, fill=DIM)
+    D.text((PAD, Y), f"{Clean(re.split(r'[|·]', server or '')[0], 30).upper()} // TERMINAL DE MODERACION", font=Small, fill=DIM)
     D.text((W - PAD, Y), now.strftime("%d/%m/%Y %H:%M UTC"), font=Small, fill=DIM, anchor="ra")
     Y += 34
     D.text((PAD, Y), "> TICKETS ACTIVOS", font=Big, fill=GREEN)
@@ -106,7 +106,8 @@ def Draw(rows: list[dict], summary: dict, now: datetime, server: str = "EL SOTAN
     Y += 30
     D.text((PAD, Y), f"MAYOR ESPERA SIN RECLAMAR: {Ago(Oldest, now) if Oldest else '--'}", font=Small, fill=COLORS['unclaimed'] if Oldest else DIM)
     Load = "  ".join(f"{Clean(Name, 16)}:{N}" for Name, N in (summary.get("load_names") or [])[:7])
-    D.text((W - PAD, Y), f"CARGA  {Load}" if Load else "", font=Small, fill=DIM, anchor="ra")
+    Y += 30
+    D.text((PAD, Y), f"CARGA  {Load}" if Load else "CARGA  --", font=Small, fill=DIM)
     Y += 44
 
     # Table
@@ -127,7 +128,7 @@ def Draw(rows: list[dict], summary: dict, now: datetime, server: str = "EL SOTAN
             D.text((Cols[0][0], Y), Tag, font=F(18, True), fill=BG)
         else:
             D.text((Cols[0][0], Y), f"[{TAGS[R['status']]}]", font=F(18, True), fill=C)
-        D.text((Cols[1][0], Y), "#" + Clean(R.get("channel"), 20), font=Mid, fill=GREEN)
+        D.text((Cols[1][0], Y), "#" + Clean(re.sub(r"^claimed-", "", str(R.get("channel") or "")), 20), font=Mid, fill=GREEN)
         D.text((Cols[2][0], Y), Clean(R.get("panel"), 15), font=Mid, fill=GREEN)
         D.text((Cols[3][0], Y), Clean(R.get("user"), 15), font=Mid, fill=GREEN)
         D.text((Cols[4][0], Y), Clean(R.get("claimer"), 15) or "---", font=Mid, fill=GREEN if R.get("claimer") else DIM)
