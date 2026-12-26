@@ -93,7 +93,7 @@ class TicketBoard(commands.Cog):
         Out = []
         for t in tickets:
             Ch = guild.get_channel(t["ChannelID"])
-            Out.append({"status": B.Status(t), "channel": Ch.name if Ch else str(t["ChannelID"]), "panel": t.get("panel") or "",
+            Out.append({"status": B.Status(t), "channel": Ch.name if Ch else str(t["ChannelID"]), "panel": B.Kind(t.get("panel")) or t.get("panel") or "",
                         "user": self.Name(guild, t.get("UserID")), "claimer": self.Name(guild, B.Claimer(t)),
                         "since": B.Since(t), "desc": B.Describe(t)})
         return Out

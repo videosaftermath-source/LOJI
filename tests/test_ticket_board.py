@@ -125,9 +125,11 @@ def test_default_channel_is_seeded_once_and_removal_sticks():
     assert asyncio.run(D[tb.BOARDS].find_one({"_id": 1277841018825478164}))["channel"] is None
 
 
-def test_growth_panels_are_left_out():
-    Ts = [T(1, 5, panel="Partner/Alianzas"), T(2, 5, panel="Postulación Crecimiento.Inc"), T(3, 5, panel="so"), T(4, 5, panel="Postulación Moderación")]
-    assert [t["ChannelID"] for t in B.Moderation(Ts)] == [3, 4]
+def test_only_support_and_reports():
+    Ts = [T(1, 5, panel="Partner/Alianzas"), T(2, 5, panel="Postulación Crecimiento.Inc"), T(3, 5, panel="so"), T(4, 5, panel="Postulación Moderación"),
+          T(5, 5, panel="VERIFICACION SELFIES"), T(6, 5, panel="Soporte General")]
+    assert [t["ChannelID"] for t in B.Moderation(Ts)] == [3, 6]
+    assert B.Kind("so") == "Reporte" and B.Kind("Soporte General") == "Soporte" and B.Kind("Postulación Moderación") is None
 
 
 def test_terminal_draws_a_png():
@@ -136,3 +138,5 @@ def test_terminal_draws_a_png():
                B.Summary([T(1, 120)], [], NOW) | {"load_names": []}, NOW, more=3)
     assert Png[:8] == b"\x89PNG\r\n\x1a\n" and Clean("ʚ🌸ɞ lucy", 20) == "lucy"
     assert Draw([], B.Summary([], [], NOW), NOW)[:4] == b"\x89PNG"
+    from core.ticket_terminal import Wrap
+    assert Wrap("Para avisar de un acosador, pedófilo y groomer", 30) == ("Para avisar de un acosador,", "pedófilo y groomer") and Wrap("corto", 30) == ("corto", "")

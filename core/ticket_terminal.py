@@ -59,6 +59,15 @@ def Dur(seconds: float | None) -> str:
     return f"{D}d{H:02d}h"
 
 
+def Wrap(text: str, width: int) -> tuple[str, str]:
+    """First line (cut at a space) and the rest."""
+    if len(text) <= width:
+        return text, ""
+    Cut = text.rfind(" ", 0, width + 1)
+    Cut = Cut if Cut > width // 2 else width
+    return text[:Cut].rstrip(), text[Cut:].strip()
+
+
 def _bar(d: ImageDraw.ImageDraw, x: int, y: int, w: int, frac: float, color):
     Cells = 24
     Fill = round(Cells * max(0.0, min(1.0, frac)))
@@ -102,7 +111,7 @@ def Draw(rows: list[dict], summary: dict, now: datetime, server: str = "EL SOTAN
     Y += 2 * 44 + 10
     Oldest = summary.get("oldest_unclaimed")
     Panels = "  ".join(f"{Clean(P, 22).upper()}:{N}" for P, N in (summary.get("panels") or [])[:6])
-    D.text((PAD, Y), f"PANELES  {Panels}", font=Small, fill=DIM)
+    D.text((PAD, Y), f"TIPOS  {Panels}", font=Small, fill=DIM)
     Y += 30
     D.text((PAD, Y), f"MAYOR ESPERA SIN RECLAMAR: {Ago(Oldest, now) if Oldest else '--'}", font=Small, fill=COLORS['unclaimed'] if Oldest else DIM)
     Load = "  ".join(f"{Clean(Name, 16)}:{N}" for Name, N in (summary.get("load_names") or [])[:7])
@@ -111,7 +120,7 @@ def Draw(rows: list[dict], summary: dict, now: datetime, server: str = "EL SOTAN
     Y += 44
 
     # Table
-    Cols = [(PAD, "ESTADO"), (PAD + 230, "CANAL"), (PAD + 560, "PANEL"), (PAD + 810, "USUARIO"), (PAD + 1070, "ASIGNADO"), (W - PAD, "TIEMPO")]
+    Cols = [(PAD, "ESTADO"), (PAD + 230, "CANAL"), (PAD + 520, "MOTIVO"), (PAD + 990, "USUARIO"), (PAD + 1200, "ASIGNADO"), (W - PAD, "TIEMPO")]
     D.rectangle([PAD - 10, Y - 6, W - PAD + 10, Y + 30], fill=FAINT)
     for X, Name in Cols:
         D.text((X, Y), Name, font=Small, fill=GREEN, anchor="ra" if Name == "TIEMPO" else "la")
@@ -128,13 +137,16 @@ def Draw(rows: list[dict], summary: dict, now: datetime, server: str = "EL SOTAN
             D.text((Cols[0][0], Y), Tag, font=F(18, True), fill=BG)
         else:
             D.text((Cols[0][0], Y), f"[{TAGS[R['status']]}]", font=F(18, True), fill=C)
-        D.text((Cols[1][0], Y), "#" + Clean(re.sub(r"^claimed-", "", str(R.get("channel") or "")), 20), font=Mid, fill=GREEN)
-        D.text((Cols[2][0], Y), Clean(R.get("panel"), 15), font=Mid, fill=GREEN)
-        D.text((Cols[3][0], Y), Clean(R.get("user"), 15), font=Mid, fill=GREEN)
-        D.text((Cols[4][0], Y), Clean(R.get("claimer"), 15) or "---", font=Mid, fill=GREEN if R.get("claimer") else DIM)
+        Ch = re.sub(r"^claimed-", "", str(R.get("channel") or "")).replace("soporte-general-", "soporte-")
+        D.text((Cols[1][0], Y), "#" + Clean(Ch, 18), font=Mid, fill=GREEN)
+        Why = Clean(R.get("desc"), 200) or f"({Clean(R.get('panel'), 20).lower() or 'sin motivo'})"
+        First, Rest = Wrap(Why, 30)
+        D.text((Cols[2][0], Y), First, font=Mid, fill=GREEN if R.get("desc") else DIM)
+        D.text((Cols[3][0], Y), Clean(R.get("user"), 13), font=Mid, fill=GREEN)
+        D.text((Cols[4][0], Y), Clean(R.get("claimer"), 13) or "---", font=Mid, fill=GREEN if R.get("claimer") else DIM)
         D.text((Cols[5][0], Y), Ago(R.get("since"), now), font=Bold, fill=C, anchor="ra")
-        if R.get("desc"):
-            D.text((Cols[1][0], Y + 28), ">> " + Clean(R["desc"], 110), font=Small, fill=DIM)
+        if Rest:  # the reason goes on underneath
+            D.text((Cols[2][0], Y + 28), Clean(Rest, 44), font=Small, fill=DIM)
         Y += RowH
     if more:
         D.text((PAD, Y), f"... {more} MAS. LISTA COMPLETA: /ticket activos", font=Small, fill=DIM)

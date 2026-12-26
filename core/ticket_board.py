@@ -17,8 +17,8 @@ ORDER = ("unclaimed", "staff", "user", "paused")
 EMOJI = {"unclaimed": "🔴", "staff": "🟠", "user": "🟡", "paused": "⏸️"}
 LABEL = {"unclaimed": "Sin reclamar", "staff": "Esperando al staff", "user": "Esperando al usuario", "paused": "Pausados"}
 PAGE = 8
-# Growth's panels (partners, alliances, Crecimiento applications) are theirs, not moderation's: left out.
-EXCLUDED = ("partner", "alianza", "crecimiento")
+# Only moderation's day-to-day tickets: Soporte General and Reportes (the reports panel is called "so").
+# Applications, selfie verification and Growth's panels (partners, alliances) are left out.
 DESC_MAX = 90
 
 
@@ -64,9 +64,19 @@ def Describe(t: dict) -> str:
     return ""
 
 
+def Kind(panel) -> str | None:
+    """ "Reporte" / "Soporte" for the panels on the board; None for the rest."""
+    P = str(panel or "").strip().lower()
+    if P == "so" or "report" in P:
+        return "Reporte"
+    if "soporte" in P:
+        return "Soporte"
+    return None
+
+
 def Moderation(tickets: list[dict]) -> list[dict]:
-    """Only moderation's tickets: without Growth's panels."""
-    return [t for t in tickets if not any(X in str(t.get("panel") or "").lower() for X in EXCLUDED)]
+    """Only Soporte General and Reportes."""
+    return [t for t in tickets if Kind(t.get("panel"))]
 
 
 def Sort(tickets: list[dict]) -> list[dict]:
@@ -95,7 +105,7 @@ def Stamp(dt: datetime | None, style: str = "R") -> str:
 
 def Line(t: dict) -> str:
     S = Status(t)
-    Parts = [f"{EMOJI[S]} <#{t['ChannelID']}>", str(t.get("panel") or "—"), f"<@{t['UserID']}>"]
+    Parts = [f"{EMOJI[S]} <#{t['ChannelID']}>", Kind(t.get("panel")) or str(t.get("panel") or "—"), f"<@{t['UserID']}>"]
     if S == "unclaimed":
         Parts.append(f"abierto {Stamp(Since(t))}")
     elif S == "staff":
@@ -112,7 +122,7 @@ def Line(t: dict) -> str:
 def Summary(open_tickets: list[dict], closed_recent: list[dict], now: datetime) -> dict:
     """Counts by status and panel, staff load, the oldest unclaimed and the average time to claim (last 7 days)."""
     By = Counter(Status(t) for t in open_tickets)
-    Panels = Counter(str(t.get("panel") or "—") for t in open_tickets)
+    Panels = Counter(Kind(t.get("panel")) or str(t.get("panel") or "—") for t in open_tickets)
     Load = Counter(Claimer(t) for t in open_tickets if Claimer(t))
     Unclaimed = [Since(t) for t in open_tickets if Status(t) == "unclaimed" and Since(t)]
     Waits = []
