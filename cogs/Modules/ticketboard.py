@@ -1,5 +1,7 @@
 """Active tickets: /ticket activos (any ticket staff, private) and a live board LOJI edits every 15 minutes."""
 
+import asyncio
+import io
 import logging
 import time
 from datetime import datetime, timedelta, timezone
@@ -8,6 +10,7 @@ import discord
 from discord.ext import commands, tasks
 
 from core import ticket_board as B
+from core import ticket_terminal as Terminal
 from core.mail.config import Mail
 from core.ticket_access import IsTicketStaff
 
@@ -82,32 +85,47 @@ class TicketBoard(commands.Cog):
         Since = (Now() - timedelta(days=7)).timestamp()
         return B.Moderation(await self.client.db[TICKETS].find({"GuildID": guild.id, "closed": {"$ne": None}, "opened": {"$gte": Since}}).to_list(length=None))
 
-    async def BoardEmbed(self, guild: discord.Guild) -> discord.Embed:
+    def Name(self, guild: discord.Guild, user_id) -> str:
+        M = guild.get_member(user_id) if user_id else None
+        return M.name if M else (str(user_id) if user_id else "")
+
+    def Rows(self, guild: discord.Guild, tickets: list[dict]) -> list[dict]:
+        Out = []
+        for t in tickets:
+            Ch = guild.get_channel(t["ChannelID"])
+            Out.append({"status": B.Status(t), "channel": Ch.name if Ch else str(t["ChannelID"]), "panel": t.get("panel") or "",
+                        "user": self.Name(guild, t.get("UserID")), "claimer": self.Name(guild, B.Claimer(t)),
+                        "since": B.Since(t), "desc": B.Describe(t)})
+        return Out
+
+    async def BoardEmbed(self, guild: discord.Guild) -> tuple[discord.Embed, discord.File]:
         Open = await self.Open(guild)
         S = B.Summary(Open, await self.Recent(guild), Now())
+        S["load_names"] = [(self.Name(guild, U), N) for U, N in S["load"]]
         Sorted = B.Sort(Open)
-        Body = "\n".join(B.Line(t) for t in Sorted[:BOARD_LINES])
-        if len(Sorted) > BOARD_LINES:
-            Body += f"\n\n*…y {len(Sorted) - BOARD_LINES} más. La lista completa, con `/ticket activos`.*"
-        E = discord.Embed(title="🎫 Tickets activos", description=Clip(B.SummaryText(S) + ("\n\n" + Body if Body else "")), color=COLOR)
-        E.set_footer(text=f"Se actualiza cada {EVERY_MINUTES} minutos · sin los paneles de Crecimiento · 🔴 sin reclamar · 🟠 esperando al staff · 🟡 esperando al usuario · ⏸️ pausado")
+        Shown = Sorted[:BOARD_LINES]
+        Png = await asyncio.to_thread(Terminal.Draw, self.Rows(guild, Shown), S, Now(), guild.name, max(0, len(Sorted) - BOARD_LINES))
+        Links = "\n".join(f"{B.EMOJI[B.Status(t)]} <#{t['ChannelID']}> · <@{t['UserID']}>" + (f" → <@{B.Claimer(t)}>" if B.Claimer(t) else "") for t in Shown)
+        E = discord.Embed(title="🎫 Tickets activos", description=Clip(Links or "✅ No hay tickets abiertos."), color=COLOR)
+        E.set_image(url="attachment://tickets.png")
+        E.set_footer(text=f"Se actualiza cada {EVERY_MINUTES} minutos · sin los paneles de Crecimiento · lista completa: /ticket activos")
         E.timestamp = Now()
-        return E
+        return E, discord.File(io.BytesIO(Png), filename="tickets.png")
 
     async def Post(self, guild: discord.Guild, doc: dict) -> bool:
         """Edit the board's message, or send it again if it's gone."""
         Channel = guild.get_channel(doc["channel"])
         if not isinstance(Channel, discord.TextChannel):
             return False
-        Embed = await self.BoardEmbed(guild)
+        Embed, File = await self.BoardEmbed(guild)
         if doc.get("message"):
             try:
                 Msg = Channel.get_partial_message(doc["message"])
-                await Msg.edit(embed=Embed, allowed_mentions=NONE)
+                await Msg.edit(embed=Embed, attachments=[File], allowed_mentions=NONE)
                 return True
             except discord.NotFound:
-                pass
-        Msg = await Channel.send(embed=Embed, allowed_mentions=NONE)
+                Embed, File = await self.BoardEmbed(guild)  # the file was used up
+        Msg = await Channel.send(embed=Embed, file=File, allowed_mentions=NONE)
         await self.client.db[BOARDS].update_one({"_id": guild.id}, {"$set": {"message": Msg.id}})
         return True
 

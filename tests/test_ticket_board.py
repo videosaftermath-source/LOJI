@@ -66,7 +66,7 @@ def test_board_posts_once_then_edits_and_resends_if_deleted():
         def __init__(self, id):
             self.id = id
 
-        async def edit(self, embed=None, allowed_mentions=None):
+        async def edit(self, embed=None, attachments=None, allowed_mentions=None):
             if self.id not in Alive:
                 raise discord.NotFound(N(status=404, reason="x"), "gone")
             Edited.append((self.id, embed.description))
@@ -78,14 +78,15 @@ def test_board_posts_once_then_edits_and_resends_if_deleted():
         def get_partial_message(self, i):
             return Partial(i)
 
-        async def send(self, embed=None, allowed_mentions=None):
+        async def send(self, embed=None, file=None, allowed_mentions=None):
+            assert file.filename == "tickets.png"
             Sent.append(embed.description)
             Alive.add(900 + len(Sent))
             return N(id=900 + len(Sent))
 
     Alive = set()
     Ch = Channel()
-    Guild = N(id=1, get_channel=lambda i: Ch if i == 50 else (N(id=i) if i in (10, 11) else None))
+    Guild = N(id=1, name="Sótano", get_member=lambda i: N(name=f"user{i}"), get_channel=lambda i: Ch if i == 50 else (N(id=i, name=f"reporte-{i}") if i in (10, 11) else None))
     asyncio.run(D["Tickets"].insert_many([
         {"_id": "a", "GuildID": 1, "ChannelID": 10, "UserID": 5, "panel": "Reporte", "opened": 1.0, "closed": None, "claimed": {"claimer": None}},
         {"_id": "b", "GuildID": 1, "ChannelID": 11, "UserID": 6, "panel": "Soporte", "opened": 2.0, "closed": None, "claimed": {"claimer": 7}, "afk": {"pending_since": NOW}},
@@ -95,7 +96,7 @@ def test_board_posts_once_then_edits_and_resends_if_deleted():
     Cog.client = N(db=D)
     Doc = {"_id": 1, "channel": 50, "message": None}
     asyncio.run(D[tb.BOARDS].insert_one(Doc))
-    assert asyncio.run(Cog.Post(Guild, Doc)) and len(Sent) == 1 and "**2** abiertos" in Sent[0] and "<#12>" not in Sent[0]
+    assert asyncio.run(Cog.Post(Guild, Doc)) and len(Sent) == 1 and "<#10>" in Sent[0] and "<#11>" in Sent[0] and "<#12>" not in Sent[0]
     Doc = asyncio.run(D[tb.BOARDS].find_one({"_id": 1}))
     assert Doc["message"] == 901
     asyncio.run(Cog.Post(Guild, Doc))
@@ -126,3 +127,11 @@ def test_default_channel_is_seeded_once_and_removal_sticks():
 def test_growth_panels_are_left_out():
     Ts = [T(1, 5, panel="Partner/Alianzas"), T(2, 5, panel="Postulación Crecimiento.Inc"), T(3, 5, panel="so"), T(4, 5, panel="Postulación Moderación")]
     assert [t["ChannelID"] for t in B.Moderation(Ts)] == [3, 4]
+
+
+def test_terminal_draws_a_png():
+    from core.ticket_terminal import Clean, Draw
+    Png = Draw([{"status": "unclaimed", "channel": "reporte-1", "panel": "so", "user": "ʚ🌸ɞ lucy", "claimer": "", "since": NOW - timedelta(hours=2), "desc": "hola"}],
+               B.Summary([T(1, 120)], [], NOW) | {"load_names": []}, NOW, more=3)
+    assert Png[:8] == b"\x89PNG\r\n\x1a\n" and Clean("ʚ🌸ɞ lucy", 20) == "lucy"
+    assert Draw([], B.Summary([], [], NOW), NOW)[:4] == b"\x89PNG"
