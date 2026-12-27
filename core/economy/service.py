@@ -14,7 +14,7 @@ import contextlib
 import logging
 from datetime import datetime, timezone
 
-from pymongo import ReturnDocument
+from pymongo import ReadPreference, ReturnDocument
 
 from core.economy.constants import CREATED, DESTROYED, LEDGER, TRANSFER, USERS
 
@@ -88,7 +88,7 @@ class EconomyService:
             yield None
             return
         async with self.client.start_session() as Session:
-            async with await Session.start_transaction():
+            async with await Session.start_transaction(read_preference=ReadPreference.PRIMARY):
                 yield Session
 
     def IsLocked(self, guild_id: int, user_id: int) -> bool:
@@ -211,7 +211,7 @@ class EconomyService:
         async with self.Lock(guild_id, sender, receiver):
             if self.transactions:
                 async with self.client.start_session() as Session:
-                    async with await Session.start_transaction():
+                    async with await Session.start_transaction(read_preference=ReadPreference.PRIMARY):
                         From = await self.Change(guild_id, sender, -Total, reason, kind=TRANSFER, ref=Ref, also_set=Active, session=Session, extra=Fee)
                         To = await self.Change(guild_id, receiver, amount, reason, kind=TRANSFER, ref=Ref, session=Session)
                         return From, To
