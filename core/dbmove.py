@@ -16,6 +16,7 @@ import time
 from pymongo import MongoClient
 
 MARKER = "_migration"
+DEADLINE = 600  # seconds: past this, give up and start on the old database
 BATCH = 1000
 TRIES = 4
 
@@ -24,9 +25,15 @@ def Say(text: str):
     print(f"[🗄️ migración] {text}", flush=True)
 
 
-def Copy(src, dst, name: str) -> int:
+class TooSlow(Exception):
+    pass
+
+
+def Copy(src, dst, name: str, deadline: float | None = None) -> int:
     """Copy one collection (dropping whatever the target had). Returns how many documents it holds."""
     for Try in range(1, TRIES + 1):
+        if deadline and time.time() > deadline:
+            raise TooSlow(f"la copia pasó de {DEADLINE // 60} min")
         try:
             dst.drop_collection(name)
             Target = dst[name]
@@ -60,7 +67,9 @@ def Migrate(old_client, new_client, db_name: str) -> dict:
     Say(f"copiando {len(Names)} colecciones de '{db_name}'…")
     Counts, Start = {}, time.time()
     for I, N in enumerate(Names, 1):
-        Counts[N] = Copy(src, dst, N)
+        if time.time() - Start > DEADLINE:
+            raise TooSlow(f"la copia pasó de {DEADLINE // 60} min")
+        Counts[N] = Copy(src, dst, N, Start + DEADLINE)
         Say(f"[{I}/{len(Names)}] {N}: {Counts[N]} documentos")
     dst[MARKER].replace_one({"_id": "done"}, {"_id": "done", "ok": True, "at": time.time(), "collections": len(Counts),
                                               "documents": sum(Counts.values()), "seconds": round(time.time() - Start)}, upsert=True)
@@ -77,7 +86,7 @@ def Resolve(old_url: str, new_url: str | None, db_name: str, client_factory=Mong
         if (New[db_name][MARKER].find_one({"_id": "done"}) or {}).get("ok"):
             Say("la base nueva ya está lista: usando NEW_MONGO_URL")
             return new_url
-        Old = client_factory(old_url, readPreference="primaryPreferred", serverSelectionTimeoutMS=30000, socketTimeoutMS=120000)
+        Old = client_factory(old_url, readPreference="primaryPreferred", serverSelectionTimeoutMS=20000, connectTimeoutMS=20000, socketTimeoutMS=60000)
         Migrate(Old, New, db_name)
         return new_url
     except Exception as e:

@@ -32,3 +32,14 @@ def test_any_failure_keeps_the_old_database():
     assert migrate.Resolve("old", "new", "astro", Factory) == "old"
     assert migrate.Resolve("old", None, "astro", Factory) == "old"
     assert New["astro"][migrate.MARKER].find_one({"_id": "done"}) is None
+
+
+def test_gives_up_when_it_takes_too_long(monkeypatch):
+    monkeypatch.setattr(migrate.time, "sleep", lambda s: None)
+    Clock = iter(range(0, 10**6, 400))  # every call to time() moves 400 s on
+    monkeypatch.setattr(migrate.time, "time", lambda: next(Clock))
+    Old, New = mongomock.MongoClient(), mongomock.MongoClient()
+    for N in ("a", "b", "c", "d"):
+        Old["astro"][N].insert_one({"_id": 1})
+    assert migrate.Resolve("old", "new", "astro", lambda url, **k: {"old": Old, "new": New}[url]) == "old"
+    assert New["astro"][migrate.MARKER].find_one({"_id": "done"}) is None
