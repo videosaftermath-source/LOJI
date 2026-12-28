@@ -91,7 +91,12 @@ def Snapshot(method: str, path: str, body) -> dict:
     P = path.rstrip("/")
     Undo, Before, Irreversible = [], None, False
 
-    if m := re.fullmatch(r"/channels/(\d+)/permissions/(\d+)", P):
+    if m := re.fullmatch(r"/webhooks/(\d+)/([\w-]+)", P.split("?")[0]):
+        # Posting through a webhook (e.g. to sign as another name): undone by deleting that message.
+        if M != "POST":
+            raise Refused("Con un webhook solo sé publicar mensajes (POST).")
+        Undo = [("DELETE", f"/webhooks/{m[1]}/{m[2]}/messages/{{created_id}}", None)]
+    elif m := re.fullmatch(r"/channels/(\d+)/permissions/(\d+)", P):
         Ch = Get(f"/channels/{m[1]}")
         Old = next((O for O in Ch.get("permission_overwrites", []) if O["id"] == m[2]), None)
         Before = Old
