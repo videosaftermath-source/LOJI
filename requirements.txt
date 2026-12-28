@@ -1,4 +1,4 @@
-git+https://github.com/rapptz/discord.py
+discord.py
 jishaku
 python-dotenv
 topggpy

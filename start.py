@@ -11,7 +11,11 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 
 def git(*args):
-    return subprocess.run(["git", *args], capture_output=True, text=True)
+    # A slow or broken network must never keep the bot from starting: give up after 60 s.
+    try:
+        return subprocess.run(["git", *args], capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(args, 1, "", "timed out")
 
 
 def head():
@@ -30,9 +34,10 @@ if fetch.returncode == 0:
     after = head()
     if after != before:
         print(f"[🔄] Updated from GitHub to {after[:7]}", flush=True)
-        subprocess.run(
-            [sys.executable, "-m", "pip", "install", "-q", "-r", "requirements.txt"]
-        )
+        try:
+            subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", "requirements.txt"], timeout=300)
+        except subprocess.TimeoutExpired:
+            print("[⚠️] pip install took too long; starting with what's installed", flush=True)
     else:
         print(f"[✅] Already up to date ({after[:7]})", flush=True)
 else:
